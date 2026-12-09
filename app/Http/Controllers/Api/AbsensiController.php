@@ -1,0 +1,535 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\AbsensiHarian;
+use App\Models\Armada;
+use App\Models\AuditLog;
+use App\Models\Crew;
+use App\Models\Lokasi;
+use App\Models\MutasiCrew;
+use App\Models\ProyekStatus;
+use Carbon\Carbon;
+use Carbon\CarbonPeriod;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class AbsensiController extends Controller
+{
+    public function matrix(Request $request): JsonResponse
+    {
+        $startStr = $request->string('start_date', now()->subDays(6)->toDateString())->toString();
+        $endStr = $request->string('end_date', now()->addDays(7)->toDateString())->toString();
+        $armadaId = $request->integer('armada_id');
+        $lokasiFilter = trim($request->string('lokasi', '')->toString());
+        $search = trim($request->string('search', '')->toString());
+
+        $start = Carbon::parse($startStr)->startOfDay();
+        $end = Carbon::parse($endStr)->startOfDay();
+        if ($end->lt($start)) {
+            $end = $start->copy();
+        }
+        // Cap range to 62 days to keep matrix fast
+        if ($start->diffInDays($end) > 61) {
+            $end = $start->copy()->addDays(61);
+        }
+
+        $dates = [];
+        foreach (CarbonPeriod::create($start, $end) as $dt) {
+            $dates[] = [
+                'date' => $dt->toDateString(),
+                'day' => $dt->format('d'),
+                'month' => $dt->format('M'),
+                'weekday' => $dt->locale('id')->isoFormat('dd'),
+                'is_weekend' => $dt->isWeekend(),
+            ];
+        }
+
+        $crewQuery = Crew::with(['jabatan', 'armada', 'proyekStatus'])
+            ->where('is_active', true)
+            ->orderBy('armada_id')
+            ->orderBy('nama');
+
+        if ($armadaId > 0) {
+            $crewQuery->where('armada_id', $armadaId);
+        }
+        if ($search !== '') {
+            $crewQuery->where('nama', 'like', "%{$search}%");
+        }
+
+        $crews = $crewQuery->get();
+
+        $absensiRows = AbsensiHarian::with(['armada:id,kode,lokasi', 'proyekStatus:id,nama'])
+            ->whereBetween('tanggal', [$start->toDateString(), $end->toDateString()])
+            ->whereIn('crew_id', $crews->pluck('id'))
+            ->get()
+            ->groupBy('crew_id');
+
+        $lokasiMaster = ProyekStatus::where('kategori', 'proyek')->orderBy('nama')->get();
+        $lokasiCodeMap = $lokasiMaster->mapWithKeys(fn (ProyekStatus $p) => [mb_strtolower(trim($p->nama)) => $p->kode ?: strtoupper(mb_substr($p->nama, 0, 1))])->all();
+
+        $lokasiOptions = $lokasiMaster->pluck('nama')
+            ->merge(Armada::whereNotNull('lokasi')->distinct()->pluck('lokasi'))
+            ->merge(AbsensiHarian::whereNotNull('lokasi')->distinct()->pluck('lokasi'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        $matrixRows = [];
+        foreach ($crews as $crew) {
+            $crewAbs = ($absensiRows->get($crew->id) ?? collect())->keyBy(fn ($a) => $a->tanggal->toDateString());
+            $cells = [];
+            $matchesLokasi = $lokasiFilter === '';
+
+            foreach ($dates as $d) {
+                $rec = $crewAbs->get($d['date']);
+                if (! $rec) {
+                    $cells[$d['date']] = null;
+                    continue;
+                }
+
+                $lok = $rec->lokasi ?: $rec->armada?->lokasi;
+                if ($lokasiFilter !== '' && strcasecmp((string) $lok, $lokasiFilter) === 0) {
+                    $matchesLokasi = true;
+                }
+
+                $code = $this->cellCode($rec->status_kehadiran, $lok, $lokasiCodeMap);
+                $cells[$d['date']] = [
+                    'code' => $code,
+                    'status' => $rec->status_kehadiran,
+                    'lokasi' => $lok,
+                    'armada_kode' => $rec->armada?->kode,
+                    'proyek' => $rec->proyekStatus?->nama,
+                    'is_approved' => (bool) $rec->is_approved,
+                ];
+            }
+
+            if (! $matchesLokasi) {
+                continue;
+            }
+
+            $matrixRows[] = [
+                'crew_id' => $crew->id,
+                'nama' => $crew->nama,
+                'jabatan' => $crew->jabatan?->nama,
+                'armada_id' => $crew->armada_id,
+                'armada_kode' => $crew->armada?->kode ?? 'Rumah/HO',
+                'lokasi_default' => $crew->proyekStatus?->nama ?? $crew->armada?->lokasi ?? 'RUMAH',
+                'cells' => $cells,
+            ];
+        }
+
+        return response()->json([
+            'start_date' => $start->toDateString(),
+            'end_date' => $end->toDateString(),
+            'dates' => $dates,
+            'rows' => $matrixRows,
+            'masters' => [
+                'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'armada_id', 'proyek_status_id']),
+                'armada' => Armada::orderBy('kode')->get(),
+                'proyek_status' => $lokasiMaster,
+                'lokasi_list' => $lokasiOptions,
+                'lokasi_master' => $lokasiMaster->map(fn (ProyekStatus $p) => ['id' => $p->id, 'kode' => $p->kode ?: strtoupper(mb_substr($p->nama, 0, 1)), 'nama' => $p->nama])->values(),
+            ],
+        ]);
+    }
+
+    public function storeRange(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'crew_ids' => ['required', 'array', 'min:1'],
+            'crew_ids.*' => ['required', 'exists:crews,id'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+            'armada_id' => ['nullable', 'exists:armada,id'],
+            'proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
+            'lokasi' => ['nullable', 'string', 'max:120'],
+            'status_kehadiran' => ['required', 'in:hadir,alfa,cuti,rumah,ho'],
+        ]);
+
+        $start = Carbon::parse($data['start_date'])->startOfDay();
+        $end = Carbon::parse($data['end_date'])->startOfDay();
+
+        if ($start->diffInDays($end) > 61) {
+            return response()->json(['message' => 'Rentang tanggal maksimal 62 hari per sekali input.'], 422);
+        }
+
+        $armada = ! empty($data['armada_id']) ? Armada::find($data['armada_id']) : null;
+        $proyek = ! empty($data['proyek_status_id']) ? ProyekStatus::find($data['proyek_status_id']) : null;
+
+        $lokasi = trim((string) ($data['lokasi'] ?? ''));
+        if ($proyek) {
+            $lokasi = $proyek->nama;
+        } elseif ($lokasi !== '') {
+            $matchedProyek = ProyekStatus::where('kategori', 'proyek')->whereRaw('LOWER(nama) = ?', [mb_strtolower($lokasi)])->first();
+            if ($matchedProyek) {
+                $proyek = $matchedProyek;
+            }
+        } elseif ($armada && $armada->lokasi) {
+            $lokasi = (string) $armada->lokasi;
+            $proyek = ProyekStatus::where('kategori', 'proyek')->whereRaw('LOWER(nama) = ?', [mb_strtolower($lokasi)])->first();
+        }
+
+        $user = $request->user();
+        $saved = 0;
+        $skippedApproved = 0;
+
+        foreach ($data['crew_ids'] as $crewId) {
+            foreach (CarbonPeriod::create($start, $end) as $dt) {
+                $tgl = $dt->toDateString();
+                $existing = AbsensiHarian::whereDate('tanggal', $tgl)->where('crew_id', $crewId)->first();
+
+                if ($existing && $existing->is_approved && ! $user->isAdmin()) {
+                    $skippedApproved++;
+                    continue;
+                }
+
+                AbsensiHarian::updateOrCreate(
+                    ['tanggal' => $tgl, 'crew_id' => $crewId],
+                    [
+                        'armada_id' => $data['armada_id'] ?? null,
+                        'proyek_status_id' => $proyek?->id ?? ($data['proyek_status_id'] ?? null),
+                        'lokasi' => $lokasi !== '' ? $lokasi : null,
+                        'status_kehadiran' => $data['status_kehadiran'],
+                        'input_by' => $user->id,
+                    ]
+                );
+                $saved++;
+            }
+
+            $this->syncCrewPositionFromLatestAbsensi((int) $crewId);
+        }
+
+        AuditLog::record('input_absensi_range', 'absensi', 'AbsensiHarian', "{$start->toDateString()}..{$end->toDateString()}", null, [
+            'crew_count' => count($data['crew_ids']),
+            'saved_cells' => $saved,
+            'lokasi' => $lokasi,
+            'status' => $data['status_kehadiran'],
+        ]);
+
+        $msg = "{$saved} data absensi rentang tanggal berhasil disimpan.";
+        if ($skippedApproved > 0) {
+            $msg .= " ({$skippedApproved} tanggal dilewati karena sudah di-approve.)";
+        }
+
+        return response()->json(['message' => $msg, 'saved' => $saved]);
+    }
+
+    private function syncCrewPositionFromLatestAbsensi(int $crewId): void
+    {
+        $latest = AbsensiHarian::where('crew_id', $crewId)
+            ->whereIn('status_kehadiran', ['hadir', 'rumah', 'ho'])
+            ->orderByDesc('tanggal')
+            ->first();
+
+        if (! $latest) {
+            return;
+        }
+
+        $crew = Crew::find($crewId);
+        if (! $crew) {
+            return;
+        }
+
+        if ($latest->status_kehadiran === 'hadir') {
+            $crew->update([
+                'armada_id' => $latest->armada_id,
+                'proyek_status_id' => $latest->proyek_status_id,
+            ]);
+        } elseif ($latest->status_kehadiran === 'rumah') {
+            $crew->update([
+                'armada_id' => null,
+                'proyek_status_id' => $latest->proyek_status_id ?? $crew->proyek_status_id,
+            ]);
+        } else {
+            $crew->update([
+                'armada_id' => null,
+                'proyek_status_id' => null,
+            ]);
+        }
+    }
+
+    private function cellCode(string $status, ?string $lokasi, array $lokasiCodeMap = []): string
+    {
+        if ($status !== 'hadir') {
+            return match ($status) {
+                'alfa' => 'A',
+                'cuti' => 'C',
+                'mutasi_out' => 'MO',
+                'mutasi_in' => 'MI',
+                'rumah' => 'R',
+                'ho' => 'HO',
+                default => 'H',
+            };
+        }
+
+        if (! $lokasi) {
+            return 'H';
+        }
+
+        $key = mb_strtolower(trim($lokasi));
+        if (isset($lokasiCodeMap[$key])) {
+            return $lokasiCodeMap[$key];
+        }
+
+        return strtoupper(mb_substr(trim($lokasi), 0, 1));
+    }
+    public function index(Request $request): JsonResponse
+    {
+        $tanggal = $request->string('tanggal', now()->toDateString())->toString();
+        $armadaId = $request->integer('armada_id');
+
+        $query = AbsensiHarian::with(['crew.jabatan', 'armada', 'proyekStatus', 'inputUser:id,name', 'approvedUser:id,name'])
+            ->whereDate('tanggal', $tanggal);
+
+        if ($armadaId > 0) {
+            $query->where('armada_id', $armadaId);
+        }
+
+        $records = $query->orderBy('armada_id')->orderBy('crew_id')->get();
+        $savedCrewIds = $records->pluck('crew_id')->all();
+
+        // Always include active crews that do not yet have a record on this date
+        $defaults = [];
+        $prevMap = AbsensiHarian::whereDate('tanggal', '<', $tanggal)
+            ->whereIn('status_kehadiran', ['hadir', 'rumah', 'ho'])
+            ->orderByDesc('tanggal')
+            ->get()
+            ->unique('crew_id')
+            ->keyBy('crew_id');
+
+        $crewQuery = Crew::with(['jabatan', 'armada', 'proyekStatus'])
+            ->where('is_active', true);
+
+        if (! empty($savedCrewIds)) {
+            $crewQuery->whereNotIn('id', $savedCrewIds);
+        }
+        if ($armadaId > 0) {
+            $crewQuery->where('armada_id', $armadaId);
+        }
+
+        foreach ($crewQuery->orderBy('armada_id')->orderBy('nama')->get() as $crew) {
+            $prev = $prevMap->get($crew->id);
+            $defaults[] = [
+                'crew_id' => $crew->id,
+                'crew_nama' => $crew->nama,
+                'jabatan' => $crew->jabatan?->nama,
+                'armada_id' => $prev?->armada_id ?? $crew->armada_id,
+                'armada_kode' => $crew->armada?->kode ?? 'Rumah/HO',
+                'proyek_status_id' => $prev?->proyek_status_id ?? $crew->proyek_status_id,
+                'lokasi' => $prev?->lokasi ?? $crew->proyekStatus?->nama ?? $crew->armada?->lokasi ?? 'Rumah/HO',
+                'status_kehadiran' => $prev?->status_kehadiran ?? ($crew->armada_id ? 'hadir' : 'rumah'),
+                'is_approved' => false,
+                'from_default' => true,
+            ];
+        }
+
+        $lokasiMaster = ProyekStatus::where('kategori', 'proyek')->orderBy('nama')->get();
+        $lokasiCodeMap = $lokasiMaster->mapWithKeys(fn (ProyekStatus $p) => [mb_strtolower(trim($p->nama)) => $p->kode ?: strtoupper(mb_substr($p->nama, 0, 1))])->all();
+
+        $lokasiOptions = $lokasiMaster->pluck('nama')
+            ->merge(Armada::whereNotNull('lokasi')->distinct()->pluck('lokasi'))
+            ->merge(AbsensiHarian::whereNotNull('lokasi')->distinct()->pluck('lokasi'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        $proyekMaster = ProyekStatus::where('kategori', 'proyek')->orderBy('nama')->get();
+
+        return response()->json([
+            'tanggal' => $tanggal,
+            'records' => $records,
+            'defaults' => $defaults,
+            'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'armada_id', 'proyek_status_id']),
+            'armada' => Armada::orderBy('kode')->get(),
+            'proyek_status' => $proyekMaster,
+            'lokasi_list' => $proyekMaster->pluck('nama')->values(),
+            'lokasi_master' => $proyekMaster->map(fn (ProyekStatus $p) => ['id' => $p->id, 'kode' => $p->kode ?: strtoupper(mb_substr($p->nama, 0, 1)), 'nama' => $p->nama])->values(),
+            'mutasi' => MutasiCrew::with(['crew:id,nama', 'dariArmada:id,kode', 'keArmada:id,kode'])->orderByDesc('tanggal_efektif')->limit(30)->get(),
+        ]);
+    }
+
+    public function storeBatch(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tanggal' => ['required', 'date'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.crew_id' => ['required', 'exists:crews,id'],
+            'items.*.armada_id' => ['nullable', 'exists:armada,id'],
+            'items.*.proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
+            'items.*.lokasi' => ['nullable', 'string', 'max:120'],
+            'items.*.status_kehadiran' => ['required', 'in:hadir,alfa,cuti,rumah,ho'],
+        ]);
+
+        $user = $request->user();
+        $saved = 0;
+
+        foreach ($data['items'] as $item) {
+            $existing = AbsensiHarian::whereDate('tanggal', $data['tanggal'])
+                ->where('crew_id', $item['crew_id'])
+                ->first();
+
+            // FR-CRW-04: Approved attendance is locked unless admin
+            if ($existing && $existing->is_approved && ! $user->isAdmin()) {
+                continue;
+            }
+
+            AbsensiHarian::updateOrCreate(
+                ['tanggal' => $data['tanggal'], 'crew_id' => $item['crew_id']],
+                [
+                    'armada_id' => $item['armada_id'] ?? null,
+                    'proyek_status_id' => $item['proyek_status_id'] ?? null,
+                    'lokasi' => $item['lokasi'] ?? null,
+                    'status_kehadiran' => $item['status_kehadiran'],
+                    'input_by' => $user->id,
+                ]
+            );
+            $this->syncCrewPositionFromLatestAbsensi((int) $item['crew_id']);
+            $saved++;
+        }
+
+        AuditLog::record('input_absensi', 'absensi', 'AbsensiHarian', $data['tanggal'], null, ['count' => $saved]);
+
+        return response()->json(['message' => "{$saved} data absensi harian tersimpan."]);
+    }
+
+    public function accList(Request $request): JsonResponse
+    {
+        $startDate = $request->string('start_date', now()->subDays(7)->toDateString())->toString();
+        $endDate = $request->string('end_date', now()->addDays(7)->toDateString())->toString();
+        $armadaId = $request->integer('armada_id');
+        $status = $request->string('status', 'pending')->toString(); // pending, approved, all
+
+        $baseQuery = AbsensiHarian::with(['crew.jabatan', 'armada', 'proyekStatus', 'inputUser:id,name', 'approvedUser:id,name'])
+            ->whereBetween('tanggal', [$startDate, $endDate]);
+
+        if ($armadaId > 0) {
+            $baseQuery->where('armada_id', $armadaId);
+        }
+
+        $pendingCount = (clone $baseQuery)->where('is_approved', false)->count();
+        $approvedCount = (clone $baseQuery)->where('is_approved', true)->count();
+
+        $listQuery = clone $baseQuery;
+        if ($status === 'pending') {
+            $listQuery->where('is_approved', false);
+        } elseif ($status === 'approved') {
+            $listQuery->where('is_approved', true);
+        }
+
+        $records = $listQuery->orderByDesc('tanggal')->orderBy('armada_id')->orderBy('crew_id')->get();
+
+        return response()->json([
+            'records' => $records,
+            'counts' => [
+                'pending' => $pendingCount,
+                'approved' => $approvedCount,
+                'all' => $pendingCount + $approvedCount,
+            ],
+            'armada' => Armada::orderBy('kode')->get(),
+        ]);
+    }
+
+    public function approveArmada(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['nullable', 'array'],
+            'ids.*' => ['integer', 'exists:absensi_harian,id'],
+            'tanggal' => ['nullable', 'date'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'armada_id' => ['nullable', 'exists:armada,id'],
+        ]);
+
+        $query = AbsensiHarian::where('is_approved', false);
+
+        if (! empty($data['ids'])) {
+            $query->whereIn('id', $data['ids']);
+        } elseif (! empty($data['tanggal'])) {
+            $query->whereDate('tanggal', $data['tanggal']);
+        } elseif (! empty($data['start_date']) && ! empty($data['end_date'])) {
+            $query->whereBetween('tanggal', [$data['start_date'], $data['end_date']]);
+        } else {
+            return response()->json(['message' => 'Pilih data atau rentang tanggal yang akan di-approve.'], 422);
+        }
+
+        if (! empty($data['armada_id'])) {
+            $query->where('armada_id', $data['armada_id']);
+        }
+
+        $count = $query->update([
+            'is_approved' => true,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        AuditLog::record('approve_absensi', 'absensi', 'AbsensiHarian', $data['tanggal'] ?? 'batch', null, [
+            'ids_count' => count($data['ids'] ?? []),
+            'armada_id' => $data['armada_id'] ?? 'all',
+            'approved_rows' => $count,
+        ]);
+
+        return response()->json(['message' => "{$count} data absensi berhasil di-approve dan dikunci."]);
+    }
+
+    public function rejectAbsensi(Request $request, AbsensiHarian $absensi): JsonResponse
+    {
+        if ($absensi->is_approved && ! $request->user()->isAdmin()) {
+            return response()->json(['message' => 'Data yang sudah di-approve hanya dapat dibuka kuncinya oleh Admin.'], 403);
+        }
+
+        if ($absensi->is_approved) {
+            // Admin unlock
+            $absensi->update([
+                'is_approved' => false,
+                'approved_by' => null,
+                'approved_at' => null,
+            ]);
+            AuditLog::record('unlock_absensi', 'absensi', 'AbsensiHarian', (string) $absensi->id);
+
+            return response()->json(['message' => 'Kunci approval dibuka kembali (status: Menunggu Acc).']);
+        }
+
+        $id = (string) $absensi->id;
+        $absensi->delete();
+        AuditLog::record('reject_absensi', 'absensi', 'AbsensiHarian', $id);
+
+        return response()->json(['message' => 'Data absensi ditolak dan dikembalikan untuk diinput ulang.']);
+    }
+
+    public function storeMutasi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'crew_id' => ['required', 'exists:crews,id'],
+            'ke_armada_id' => ['nullable', 'exists:armada,id'],
+            'proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
+            'tanggal_efektif' => ['required', 'date'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $crew = Crew::findOrFail($data['crew_id']);
+        $dariArmadaId = $crew->armada_id;
+
+        $mutasi = MutasiCrew::create([
+            'crew_id' => $crew->id,
+            'dari_armada_id' => $dariArmadaId,
+            'ke_armada_id' => $data['ke_armada_id'] ?? null,
+            'proyek_status_id' => $data['proyek_status_id'] ?? $crew->proyek_status_id,
+            'tanggal_efektif' => $data['tanggal_efektif'],
+            'keterangan' => $data['keterangan'] ?? null,
+            'created_by' => $request->user()->id,
+        ]);
+
+        $crew->update([
+            'armada_id' => $data['ke_armada_id'] ?? null,
+            'proyek_status_id' => $data['ke_armada_id'] ? ($data['proyek_status_id'] ?? $crew->proyek_status_id) : null,
+        ]);
+
+        AuditLog::record('mutasi_crew', 'absensi', 'Crew', (string) $crew->id, ['armada_id' => $dariArmadaId], ['armada_id' => $data['ke_armada_id']]);
+
+        return response()->json(['message' => 'Mutasi crew berhasil dicatat.', 'mutasi' => $mutasi], 201);
+    }
+}

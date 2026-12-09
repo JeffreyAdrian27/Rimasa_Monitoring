@@ -1,0 +1,694 @@
+<template>
+    <div class="min-h-screen flex bg-slate-50">
+        <!-- Sidebar -->
+        <aside
+            :class="[
+                'no-print fixed inset-y-0 left-0 z-40 bg-slate-900 text-slate-100 flex flex-col shrink-0 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen overflow-hidden',
+                mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64',
+                desktopOpen ? 'lg:translate-x-0 lg:w-64 lg:opacity-100' : 'lg:-translate-x-full lg:w-0 lg:opacity-0'
+            ]"
+        >
+            <div class="h-16 px-4 flex items-center justify-between gap-2 border-b border-slate-800 min-w-[16rem]">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 flex items-center justify-center shrink-0">
+                        <img src="/images/rimasa-icon.png?v=2" alt="Rimasa" class="w-full h-full object-contain" />
+                    </div>
+                    <div class="leading-tight">
+                        <div class="font-semibold text-sm tracking-tight text-white">RIMASA</div>
+                        <div class="text-[11px] text-slate-400">Fleet & Crew Monitoring</div>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    @click="closeSidebar"
+                    title="Tutup Sidebar"
+                    aria-label="Tutup sidebar"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-transform duration-200 hover:rotate-90 cursor-pointer shrink-0"
+                >
+                    <X class="w-4 h-4" />
+                </button>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto no-scrollbar px-3 py-4 space-y-3">
+                <template v-for="(items, group) in groupedNav" :key="group">
+                    <!-- Section Heading for Master menus -->
+                    <div
+                        v-if="group === firstMasterGroup"
+                        class="pt-2 px-3 -mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+                    >
+                        Master
+                    </div>
+
+                    <!-- Skip standalone 'Potongan' because it renders nested inside Master Tunjangan & Potongan -->
+                    <template v-if="group === 'Potongan'" />
+
+                    <!-- Standalone Menu Item without group label (e.g. Master Proyek / Lokasi) -->
+                    <div v-else-if="group === 'Standalone'" class="space-y-0.5">
+                        <router-link
+                            v-for="item in items"
+                            :key="item.key"
+                            :to="item.route_path"
+                            @click="mobileOpen = false"
+                            class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+                            :class="
+                                $route.path === item.route_path
+                                    ? 'bg-sky-600 text-white'
+                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            "
+                        >
+                            <component :is="iconFor(item.key)" class="w-4 h-4 shrink-0 text-sky-400" />
+                            <span class="leading-snug text-left">{{ item.name }}</span>
+                        </router-link>
+                    </div>
+
+                    <!-- Collapsible Parent Menu: Master Tunjangan & Potongan (with nested Potongan submenu) -->
+                    <div v-else-if="group === 'Master Tunjangan & Potongan'">
+                        <button
+                            type="button"
+                            @click="toggleGroup(group)"
+                            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                            :class="
+                                isGroupActive([...items, ...potonganItems])
+                                    ? 'bg-slate-800 text-white'
+                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            "
+                        >
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <Coins class="w-4 h-4 shrink-0 text-sky-400" />
+                                <span class="leading-snug text-left">Master Tunjangan & Potongan</span>
+                            </span>
+                            <ChevronDown
+                                class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
+                                :class="openGroups[group] ? 'rotate-180' : ''"
+                            />
+                        </button>
+                        <div v-show="openGroups[group]" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                            <router-link
+                                v-for="item in items"
+                                :key="item.key"
+                                :to="item.route_path"
+                                @click="mobileOpen = false"
+                                class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                                :class="
+                                    $route.path === item.route_path
+                                        ? 'bg-sky-600 text-white'
+                                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                "
+                            >
+                                <component :is="iconFor(item.key)" class="w-3.5 h-3.5 shrink-0" />
+                                <span class="truncate">{{ item.name }}</span>
+                            </router-link>
+
+                            <!-- Nested Collapsible Submenu: Potongan -->
+                            <div v-if="potonganItems.length">
+                                <button
+                                    type="button"
+                                    @click="toggleGroup('Potongan')"
+                                    class="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                                    :class="
+                                        isGroupActive(potonganItems)
+                                            ? 'bg-slate-800 text-white'
+                                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                    "
+                                >
+                                    <span class="flex items-center gap-2.5 min-w-0">
+                                        <Scissors class="w-3.5 h-3.5 shrink-0 text-rose-400" />
+                                        <span class="truncate">Potongan</span>
+                                    </span>
+                                    <ChevronDown
+                                        class="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform duration-150"
+                                        :class="openGroups['Potongan'] ? 'rotate-180' : ''"
+                                    />
+                                </button>
+                                <div v-show="openGroups['Potongan']" class="mt-0.5 ml-3 pl-3 border-l border-slate-800 space-y-0.5">
+                                    <router-link
+                                        v-for="sub in potonganItems"
+                                        :key="sub.key"
+                                        :to="sub.route_path"
+                                        @click="mobileOpen = false"
+                                        class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                                        :class="
+                                            $route.path === sub.route_path
+                                                ? 'bg-sky-600 text-white'
+                                                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                        "
+                                    >
+                                        <component :is="iconFor(sub.key)" class="w-3.5 h-3.5 shrink-0" />
+                                        <span class="truncate">{{ sub.name }}</span>
+                                    </router-link>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Special Collapsible Parent Menu for Master Crew & Master Armada -->
+                    <div v-else-if="group === 'Master Crew' || group === 'Master Armada'">
+                        <button
+                            type="button"
+                            @click="toggleGroup(group)"
+                            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                            :class="
+                                isGroupActive(items)
+                                    ? 'bg-slate-800 text-white'
+                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            "
+                        >
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <component :is="group === 'Master Crew' ? Users : Ship" class="w-4 h-4 shrink-0 text-sky-400" />
+                                <span class="truncate">{{ group }}</span>
+                            </span>
+                            <ChevronDown
+                                class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
+                                :class="openGroups[group] ? 'rotate-180' : ''"
+                            />
+                        </button>
+                        <div v-show="openGroups[group]" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                            <router-link
+                                v-for="item in items"
+                                :key="item.key"
+                                :to="item.route_path"
+                                @click="mobileOpen = false"
+                                class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                                :class="
+                                    $route.path === item.route_path
+                                        ? 'bg-sky-600 text-white'
+                                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                "
+                            >
+                                <component :is="iconFor(item.key)" class="w-3.5 h-3.5 shrink-0" />
+                                <span class="truncate">{{ item.name }}</span>
+                            </router-link>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Parent Menu for Monitoring Dokumen Armada -->
+                    <div v-else-if="group === 'Dokumen'" class="pt-2">
+                        <div class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            {{ group }}
+                        </div>
+                        <button
+                            type="button"
+                            @click="toggleGroup('Monitoring Dokumen Armada')"
+                            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                            :class="
+                                isDokumenActive
+                                    ? 'bg-slate-800 text-white'
+                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            "
+                        >
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <FileText class="w-4 h-4 shrink-0 text-sky-400" />
+                                <span class="leading-snug text-left">Dokumen Armada</span>
+                            </span>
+                            <ChevronDown
+                                class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
+                                :class="openGroups['Monitoring Dokumen Armada'] ? 'rotate-180' : ''"
+                            />
+                        </button>
+                        <div v-show="openGroups['Monitoring Dokumen Armada']" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                            <router-link
+                                v-for="sub in dokumenSubmenus"
+                                :key="sub.route_path"
+                                :to="sub.route_path"
+                                @click="mobileOpen = false"
+                                class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                                :class="
+                                    $route.path === sub.route_path
+                                        ? 'bg-sky-600 text-white'
+                                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                "
+                            >
+                                <component :is="sub.icon" class="w-3.5 h-3.5 shrink-0" />
+                                <span class="leading-snug text-left">{{ sub.name }}</span>
+                            </router-link>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Parent Menu for Asuransi Armada -->
+                    <div v-else-if="group === 'Asuransi'" class="pt-2">
+                        <div class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            {{ group }}
+                        </div>
+                        <button
+                            type="button"
+                            @click="toggleGroup('Asuransi Armada')"
+                            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                            :class="
+                                isAsuransiActive
+                                    ? 'bg-slate-800 text-white'
+                                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                            "
+                        >
+                            <span class="flex items-center gap-2.5 min-w-0">
+                                <ShieldAlert class="w-4 h-4 shrink-0 text-sky-400" />
+                                <span class="leading-snug text-left">Asuransi Armada</span>
+                            </span>
+                            <ChevronDown
+                                class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
+                                :class="openGroups['Asuransi Armada'] ? 'rotate-180' : ''"
+                            />
+                        </button>
+                        <div v-show="openGroups['Asuransi Armada']" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                            <router-link
+                                v-for="sub in asuransiSubmenus"
+                                :key="sub.route_path"
+                                :to="sub.route_path"
+                                @click="mobileOpen = false"
+                                class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
+                                :class="
+                                    $route.path === sub.route_path
+                                        ? 'bg-sky-600 text-white'
+                                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                "
+                            >
+                                <component :is="sub.icon" class="w-3.5 h-3.5 shrink-0" />
+                                <span class="leading-snug text-left">{{ sub.name }}</span>
+                            </router-link>
+                        </div>
+                    </div>
+
+                    <!-- Standard Groups -->
+                    <div v-else class="pt-2">
+                        <div class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            {{ group }}
+                        </div>
+                        <div class="space-y-0.5">
+                            <router-link
+                                v-for="item in items"
+                                :key="item.key"
+                                :to="item.route_path"
+                                @click="mobileOpen = false"
+                                class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+                                :class="
+                                    $route.path === item.route_path
+                                        ? 'bg-sky-600 text-white'
+                                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                "
+                            >
+                                <component :is="iconFor(item.key)" class="w-4 h-4 shrink-0" />
+                                <span class="leading-snug text-left">{{ item.name }}</span>
+                            </router-link>
+                        </div>
+                    </div>
+                </template>
+            </nav>
+
+            <div class="p-4 border-t border-slate-800 bg-slate-950/40">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <div class="min-w-0">
+                        <div class="text-sm font-medium text-white truncate">{{ authStore.user?.name }}</div>
+                        <div class="text-xs text-slate-400 uppercase tracking-wide">{{ roleLabel }}</div>
+                    </div>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/20">
+                        <ShieldCheck class="w-3 h-3" /> Sesi Aman
+                    </span>
+                </div>
+                <div class="space-y-1.5">
+                    <button
+                        @click="openChangePasswordModal"
+                        class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition-colors cursor-pointer"
+                    >
+                        <KeyRound class="w-3.5 h-3.5" />
+                        Ganti Password
+                    </button>
+                    <button
+                        @click="authStore.logout()"
+                        class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white transition-colors cursor-pointer"
+                    >
+                        <LogOut class="w-3.5 h-3.5" />
+                        Keluar (Logout)
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobile overlay -->
+        <transition
+            enter-active-class="transition-opacity duration-200"
+            leave-active-class="transition-opacity duration-200"
+            enter-from-class="opacity-0"
+            leave-to-class="opacity-0"
+        >
+            <div
+                v-if="mobileOpen"
+                class="fixed inset-0 z-30 bg-slate-950/60 lg:hidden"
+                @click="mobileOpen = false"
+            />
+        </transition>
+
+        <!-- Main content -->
+        <div class="flex-1 flex flex-col min-w-0 transition-all duration-300">
+            <header class="no-print h-16 bg-white border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between sticky top-0 z-30">
+                <div class="flex items-center gap-3">
+                    <!-- Animated Hamburger (appears smoothly only when sidebar is closed) -->
+                    <button
+                        type="button"
+                        @click="openSidebar"
+                        title="Buka Sidebar"
+                        aria-label="Buka sidebar"
+                        class="rounded-lg text-slate-700 hover:bg-slate-100 flex flex-col items-center justify-center gap-[5px] transition-all duration-300 ease-in-out overflow-hidden cursor-pointer"
+                        :class="isSidebarOpen ? 'w-0 h-9 opacity-0 scale-75 -mr-3 pointer-events-none' : 'w-9 h-9 opacity-100 scale-100'"
+                    >
+                        <span class="block w-5 h-[2px] bg-current rounded-full" />
+                        <span class="block w-5 h-[2px] bg-current rounded-full" />
+                        <span class="block w-5 h-[2px] bg-current rounded-full" />
+                    </button>
+                    <div>
+                        <h1 class="text-base font-semibold text-slate-900">{{ currentPageTitle }}</h1>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-500">
+                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-600">
+                        <Lock class="w-3.5 h-3.5 text-sky-600" />
+                        Idle timeout {{ authStore.idleTimeoutMinutes >= 60 && authStore.idleTimeoutMinutes % 60 === 0 ? `${authStore.idleTimeoutMinutes / 60} jam` : `${authStore.idleTimeoutMinutes} mnt` }}
+                    </span>
+                </div>
+            </header>
+
+            <main class="relative flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+                <transition
+                    enter-active-class="transition-opacity duration-150"
+                    leave-active-class="transition-opacity duration-150"
+                    enter-from-class="opacity-0"
+                    leave-to-class="opacity-0"
+                >
+                    <div
+                        v-if="loadingState.isLoading"
+                        class="no-print fixed inset-0 top-16 z-30 bg-white/75 backdrop-blur-[2px] flex items-center justify-center transition-all duration-300"
+                        :class="desktopOpen ? 'lg:left-64' : 'lg:left-0'"
+                        role="status"
+                        aria-label="Loading"
+                    >
+                        <svg class="w-12 h-12 spinner-arc" viewBox="0 0 50 50">
+                            <circle
+                                cx="25"
+                                cy="25"
+                                r="20"
+                                fill="none"
+                                stroke="#0061c2"
+                                stroke-width="4.5"
+                            />
+                        </svg>
+                    </div>
+                </transition>
+                <slot />
+            </main>
+        </div>
+
+        <!-- Modal Ganti Password (Self-Service) -->
+        <div v-if="showPwModal" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+            <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <div class="border-b border-slate-200 pb-3">
+                    <h3 class="text-sm font-bold text-slate-900">Ganti Password Akun</h3>
+                    <p class="text-xs text-slate-500">{{ authStore.user?.name }} ({{ authStore.user?.username }})</p>
+                </div>
+
+                <div v-if="pwNotice" class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+                    {{ pwNotice }}
+                </div>
+                <div v-if="pwError" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                    {{ pwError }}
+                </div>
+
+                <form @submit.prevent="submitChangePassword" class="space-y-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Lama</label>
+                        <div class="relative">
+                            <input
+                                v-model="pwForm.current_password"
+                                :type="pwVisible.current ? 'text' : 'password'"
+                                required
+                                autocomplete="current-password"
+                                class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-sm"
+                            />
+                            <button
+                                type="button"
+                                @click="pwVisible.current = !pwVisible.current"
+                                class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                            >
+                                <EyeOff v-if="pwVisible.current" class="w-4 h-4" />
+                                <Eye v-else class="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (min. 8 karakter)</label>
+                        <div class="relative">
+                            <input
+                                v-model="pwForm.new_password"
+                                :type="pwVisible.next ? 'text' : 'password'"
+                                required
+                                minlength="8"
+                                autocomplete="new-password"
+                                class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-sm"
+                            />
+                            <button
+                                type="button"
+                                @click="pwVisible.next = !pwVisible.next"
+                                class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                            >
+                                <EyeOff v-if="pwVisible.next" class="w-4 h-4" />
+                                <Eye v-else class="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Konfirmasi Password Baru</label>
+                        <div class="relative">
+                            <input
+                                v-model="pwForm.new_password_confirmation"
+                                :type="pwVisible.confirm ? 'text' : 'password'"
+                                required
+                                minlength="8"
+                                autocomplete="new-password"
+                                class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-sm"
+                            />
+                            <button
+                                type="button"
+                                @click="pwVisible.confirm = !pwVisible.confirm"
+                                class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                            >
+                                <EyeOff v-if="pwVisible.confirm" class="w-4 h-4" />
+                                <Eye v-else class="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            @click="showPwModal = false"
+                            class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="pwSaving"
+                            class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            {{ pwSaving ? 'Menyimpan...' : 'Simpan Password' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import {
+    Anchor,
+    Banknote,
+    BellRing,
+    Briefcase,
+    Building2,
+    CalendarCheck,
+    CalendarRange,
+    CheckCircle2,
+    ChevronDown,
+    ClipboardCheck,
+    ClipboardList,
+    Coins,
+    Eye,
+    EyeOff,
+    FileSpreadsheet,
+    FileText,
+    HeartPulse,
+    KeyRound,
+    LayoutDashboard,
+    Lock,
+    LogOut,
+    MapPin,
+    Menu,
+    Navigation,
+    ReceiptText,
+    Scissors,
+    ShieldAlert,
+    ShieldCheck,
+    Ship,
+    Table2,
+    Utensils,
+    Users,
+    UserCog,
+    Wallet,
+    X,
+} from 'lucide-vue-next';
+import { authStore } from '@/stores/auth';
+import { apiRequest, loadingState } from '@/services/api';
+
+const route = useRoute();
+const mobileOpen = ref(false);
+const desktopOpen = ref(true);
+const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280);
+
+function onWindowResize() {
+    windowWidth.value = window.innerWidth;
+}
+
+onMounted(() => window.addEventListener('resize', onWindowResize));
+onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
+
+const isSidebarOpen = computed(() => (windowWidth.value < 1024 ? mobileOpen.value : desktopOpen.value));
+
+function openSidebar() {
+    if (windowWidth.value < 1024) {
+        mobileOpen.value = true;
+    } else {
+        desktopOpen.value = true;
+    }
+}
+
+function closeSidebar() {
+    mobileOpen.value = false;
+    desktopOpen.value = false;
+}
+const showPwModal = ref(false);
+const pwSaving = ref(false);
+const pwNotice = ref('');
+const pwError = ref('');
+const pwForm = reactive({ current_password: '', new_password: '', new_password_confirmation: '' });
+const pwVisible = reactive({ current: false, next: false, confirm: false });
+
+function openChangePasswordModal() {
+    mobileOpen.value = false;
+    pwNotice.value = '';
+    pwError.value = '';
+    pwForm.current_password = '';
+    pwForm.new_password = '';
+    pwForm.new_password_confirmation = '';
+    pwVisible.current = false;
+    pwVisible.next = false;
+    pwVisible.confirm = false;
+    showPwModal.value = true;
+}
+
+async function submitChangePassword() {
+    pwNotice.value = '';
+    pwError.value = '';
+    pwSaving.value = true;
+    try {
+        const res = await apiRequest('/api/auth/change-password', {
+            method: 'POST',
+            body: JSON.stringify(pwForm),
+        });
+        pwNotice.value = res.message;
+        pwForm.current_password = '';
+        pwForm.new_password = '';
+        pwForm.new_password_confirmation = '';
+    } catch (e) {
+        pwError.value = e.message || 'Gagal mengganti password.';
+    } finally {
+        pwSaving.value = false;
+    }
+}
+const openGroups = reactive({
+    'Master Crew': true,
+    'Master Armada': true,
+    'Master Tunjangan & Potongan': true,
+    Potongan: true,
+    'Monitoring Dokumen Armada': true,
+    'Asuransi Armada': true,
+});
+
+const dokumenSubmenus = [
+    { name: 'Matriks Lintas Kapal', route_path: '/dokumen/matriks', icon: Table2 },
+    { name: 'Daftar Dokumen', route_path: '/dokumen', icon: FileText },
+    { name: 'Sertifikat Wajib per Kapal', route_path: '/dokumen/kelengkapan', icon: ClipboardCheck },
+    { name: 'Peringatan Dini & PO', route_path: '/dokumen/peringatan', icon: BellRing },
+];
+
+const isDokumenActive = computed(() => dokumenSubmenus.some((s) => s.route_path === route.path));
+
+const asuransiSubmenus = [
+    { name: 'Daftar Polis & Coverage', route_path: '/asuransi', icon: ShieldCheck },
+    { name: 'Klaim Asuransi', route_path: '/asuransi/klaim', icon: ClipboardList },
+    { name: 'Perusahaan & Agen', route_path: '/asuransi/master', icon: Building2 },
+    { name: 'Peringatan & Gap Asuransi', route_path: '/asuransi/peringatan', icon: ShieldAlert },
+];
+
+const isAsuransiActive = computed(() => asuransiSubmenus.some((s) => s.route_path === route.path));
+
+const potonganItems = computed(() => groupedNav.value['Potongan'] || []);
+
+const masterGroupKeys = ['Master Crew', 'Master Armada', 'Standalone', 'Master Tunjangan & Potongan'];
+const firstMasterGroup = computed(() => {
+    const keys = Object.keys(groupedNav.value);
+    return keys.find((k) => masterGroupKeys.includes(k)) || null;
+});
+
+function toggleGroup(group) {
+    openGroups[group] = !openGroups[group];
+}
+
+function isGroupActive(items) {
+    return items.some((i) => i.route_path === route.path);
+}
+
+const groupedNav = computed(() => {
+    const groups = {};
+    for (const perm of Object.values(authStore.permissions)) {
+        if (!perm.can_view) continue;
+        if (!groups[perm.group_name]) groups[perm.group_name] = [];
+        groups[perm.group_name].push(perm);
+    }
+    return groups;
+});
+
+const currentPageTitle = computed(() => {
+    if (route.meta?.title) return route.meta.title;
+    const found = Object.values(authStore.permissions).find((p) => p.route_path === route.path);
+    return found ? found.name : 'Rimasa Monitoring';
+});
+
+const roleLabel = computed(() => (authStore.user?.role_type === 'admin' ? 'Admin' : 'Pegawai'));
+
+function iconFor(key) {
+    const map = {
+        dashboard: LayoutDashboard,
+        dashboard_crew: CalendarRange,
+        master_crew: Users,
+        absensi_harian: CalendarCheck,
+        acc_absensi: CheckCircle2,
+        master_armada: Ship,
+        posisi_armada: Navigation,
+        master_proyek: Briefcase,
+        master_tunjangan: Coins,
+        uang_makan: Utensils,
+        potongan_kasbon: Banknote,
+        potongan_bpjs: HeartPulse,
+        potongan_klaim: ReceiptText,
+        slip_gaji: Wallet,
+        rekap_gaji: FileSpreadsheet,
+        master_dokumen: FileText,
+        master_asuransi: ShieldAlert,
+        hak_akses: UserCog,
+        sesi_audit: ShieldCheck,
+    };
+    return map[key] || LayoutDashboard;
+}
+</script>

@@ -1,0 +1,2425 @@
+<template>
+    <div class="space-y-6">
+        <div v-if="notice" class="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-lg">
+            {{ notice }}
+        </div>
+        <div v-if="errorMsg" class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg">
+            {{ errorMsg }}
+        </div>
+
+        <!-- SECTION 1: CUT OFF & SLIP GAJI -->
+        <div v-if="section === 'slip'" class="space-y-6">
+            <form
+                v-if="authStore.can('slip_gaji', editingPeriodeId ? 'edit' : 'create')"
+                ref="periodeFormRef"
+                @submit.prevent="savePeriode"
+                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+                :class="editingPeriodeId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
+            >
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Periode Cut Off</label>
+                    <input v-model="periodeForm.nama" required placeholder="mis. Cut Off Jan 2027" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Mulai</label>
+                    <input v-model="periodeForm.tanggal_mulai" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Selesai</label>
+                    <input v-model="periodeForm.tanggal_selesai" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer h-[38px]">
+                        {{ editingPeriodeId ? 'Simpan' : '+ Buat Periode' }}
+                    </button>
+                    <button
+                        v-if="editingPeriodeId"
+                        type="button"
+                        @click="cancelEditPeriode"
+                        class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                    >
+                        Batal
+                    </button>
+                </div>
+            </form>
+
+            <!-- Periode Cut Off -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Periode Cut Off Penggajian</h3>
+                        <span class="text-[11px] text-slate-500">Tunjangan &amp; seluruh Potongan (Kasbon, BPJS, Klaim, Cuti) otomatis ditarik saat klik Hitung Slip Gaji</span>
+                    </div>
+                    <input
+                        v-model="periodeSearch"
+                        type="text"
+                        placeholder="Cari periode / tanggal / status..."
+                        class="w-60 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                    />
+                </div>
+                <div class="divide-y divide-slate-100">
+                    <div v-for="p in filteredPeriodes" :key="p.id" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="font-semibold text-sm text-slate-900">{{ p.nama }}</div>
+                            <div class="text-xs text-slate-500 tabular-nums">{{ p.tanggal_mulai }} s/d {{ p.tanggal_selesai }}</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span
+                                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase"
+                                :class="p.status === 'closed' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-700'"
+                            >
+                                {{ p.status }}
+                            </span>
+                            <button
+                                v-if="p.status === 'open' && authStore.can('slip_gaji', 'create')"
+                                @click="generate(p.id)"
+                                class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                            >
+                                Hitung Slip Gaji
+                            </button>
+                            <button
+                                v-if="p.status === 'open' && authStore.can('slip_gaji', 'edit')"
+                                @click="closePeriode(p.id)"
+                                class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+                            >
+                                Close & Kunci
+                            </button>
+                            <button
+                                v-if="p.status === 'closed' && authStore.can('slip_gaji', 'edit')"
+                                @click="reopenPeriode(p)"
+                                class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold cursor-pointer"
+                            >
+                                Buka Kunci
+                            </button>
+                            <button
+                                v-if="p.status === 'open' && authStore.can('slip_gaji', 'edit')"
+                                @click="editPeriode(p)"
+                                title="Edit Periode Cut Off"
+                                class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                            >
+                                <Pencil class="w-4 h-4" />
+                            </button>
+                            <button
+                                v-if="p.status === 'open' && authStore.can('slip_gaji', 'delete')"
+                                @click="deletePeriode(p)"
+                                title="Hapus Periode Cut Off"
+                                class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                                <Trash2 class="w-4 h-4" />
+                            </button>
+                        </div>
+                    </div>
+                    <div v-if="!filteredPeriodes.length" class="px-5 py-6 text-center text-xs text-slate-400">
+                        Tidak ada periode cut off yang cocok dengan pencarian.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Slip Gaji List -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-semibold text-slate-900">Daftar Slip Gaji Crew</h3>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <router-link
+                            v-if="authStore.can('rekap_gaji', 'view')"
+                            to="/penggajian/rekap"
+                            class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold"
+                        >
+                            Lihat Rekap Detail Semua Crew →
+                        </router-link>
+                        <div class="min-w-[200px]">
+                            <SearchableSelect
+                                v-model="slipPeriodeFilter"
+                                :options="periodeOptions"
+                                placeholder="Semua Periode"
+                                :empty-value="''"
+                                compact
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            @click="printAllSlips"
+                            :disabled="filteredSlips.length === 0"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            <Printer class="w-3.5 h-3.5" />
+                            <span>Cetak Semua Slip ({{ filteredSlips.length }})</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">Rentang Tanggal</th>
+                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5 text-right">Total Pendapatan</th>
+                                <th class="px-4 py-2.5 text-right">Total Pengurang</th>
+                                <th class="px-4 py-2.5 text-right">Gaji Bersih</th>
+                                <th class="px-4 py-2.5">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="s in filteredSlips" :key="s.id">
+                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ s.periode?.nama }}</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ s.crew?.nama }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-emerald-700">{{ formatRupiah(s.total_pendapatan) }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-rose-700">{{ formatRupiah(s.total_pengurang) }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-bold text-slate-900">{{ formatRupiah(s.gaji_bersih) }}</td>
+                                <td class="px-4 py-2.5">
+                                    <button @click="selectedSlip = s" class="text-xs font-semibold text-sky-600 hover:underline cursor-pointer">
+                                        Lihat / Cetak
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredSlips.length">
+                                <td colspan="6" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada slip gaji. Klik "Hitung Slip Gaji" pada periode di atas.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 1B: REKAP DETAIL GAJI SEMUA CREW -->
+        <div v-if="section === 'rekap'" class="space-y-5">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div class="min-w-[250px]">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Periode Cut Off</label>
+                        <SearchableSelect
+                            v-model="slipPeriodeFilter"
+                            :options="periodeOptionsFull"
+                            placeholder="Semua Periode"
+                            :empty-value="''"
+                            compact
+                        />
+                    </div>
+                    <div class="min-w-[220px]">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari NIK / Nama / Jabatan Crew</label>
+                        <input
+                            v-model="rekapSearch"
+                            type="text"
+                            placeholder="Ketik NIK atau nama crew..."
+                            class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        />
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <router-link
+                        v-if="authStore.can('slip_gaji', 'view')"
+                        to="/penggajian"
+                        class="px-3 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                    >
+                        ← Cut Off &amp; Slip Gaji
+                    </router-link>
+                    <button
+                        type="button"
+                        @click="exportAllRekapExcel"
+                        :disabled="filteredRekapSlips.length === 0"
+                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-700 text-xs font-semibold cursor-pointer"
+                    >
+                        <Download class="w-3.5 h-3.5" />
+                        <span>Export Excel Semua</span>
+                    </button>
+                    <button
+                        type="button"
+                        @click="printSlips(filteredRekapSlips)"
+                        :disabled="filteredRekapSlips.length === 0"
+                        class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        <Printer class="w-3.5 h-3.5" />
+                        <span>Cetak Semua Slip ({{ filteredRekapSlips.length }})</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Ringkasan Total -->
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-slate-500 uppercase">Jumlah Crew</div>
+                    <div class="text-xl font-bold text-slate-900 mt-1 tabular-nums">{{ filteredRekapSlips.length }} Crew</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-emerald-700 uppercase">Total Pendapatan</div>
+                    <div class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">{{ formatRupiah(rekapSummary.pendapatan) }}</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-rose-700 uppercase">Total Pengurang</div>
+                    <div class="text-xl font-bold text-rose-700 mt-1 tabular-nums">{{ formatRupiah(rekapSummary.pengurang) }}</div>
+                </div>
+                <div class="bg-slate-900 text-white rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-slate-300 uppercase">Total Gaji Bersih</div>
+                    <div class="text-xl font-bold mt-1 tabular-nums">{{ formatRupiah(rekapSummary.bersih) }}</div>
+                </div>
+            </div>
+
+            <!-- Tabel Detail Semua Crew -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200">
+                    <h3 class="text-sm font-semibold text-slate-900">Rincian Pendapatan & Pengurang per Crew</h3>
+                    <p class="text-xs text-slate-500">Menampilkan seluruh komponen yang didapat dan potongan setiap crew secara langsung dalam satu halaman.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left align-top">
+                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-3 w-56">Crew & Periode</th>
+                                <th class="px-4 py-3">Rincian Pendapatan (Yang Didapat)</th>
+                                <th class="px-4 py-3">Rincian Pengurang (Potongan)</th>
+                                <th class="px-4 py-3 text-right w-40">Gaji Bersih</th>
+                                <th class="px-4 py-3 text-right w-40">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr v-for="s in filteredRekapSlips" :key="s.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 align-top">
+                                    <div class="font-semibold text-sm text-slate-900">{{ s.crew?.nama || '-' }}</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        <span class="font-mono">{{ s.crew?.nik || '-' }}</span> · {{ s.crew?.jabatan?.nama || '-' }}
+                                    </div>
+                                    <div class="inline-block mt-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                        {{ s.periode?.nama || '-' }}
+                                    </div>
+                                    <div v-if="s.crew?.nama_bank || s.crew?.no_rekening" class="text-[10px] text-slate-400 mt-1">
+                                        {{ s.crew?.nama_bank }} · {{ s.crew?.no_rekening }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <div class="space-y-1">
+                                        <div
+                                            v-for="d in (s.details || []).filter((x) => x.jenis === 'pendapatan')"
+                                            :key="d.id"
+                                            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-1 last:border-b-0"
+                                        >
+                                            <span class="text-slate-700">{{ d.komponen }}</span>
+                                            <span class="tabular-nums font-medium text-slate-900 whitespace-nowrap">{{ formatRupiah(d.nominal) }}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-4 pt-1.5 border-t border-emerald-200 font-bold text-emerald-700">
+                                            <span>Total Pendapatan</span>
+                                            <span class="tabular-nums whitespace-nowrap">{{ formatRupiah(s.total_pendapatan) }}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <div class="space-y-1">
+                                        <div
+                                            v-for="d in (s.details || []).filter((x) => x.jenis === 'pengurang' && Number(x.nominal) > 0)"
+                                            :key="d.id"
+                                            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-1 last:border-b-0"
+                                        >
+                                            <span class="text-slate-700">{{ d.komponen }}</span>
+                                            <span class="tabular-nums font-medium text-rose-700 whitespace-nowrap">{{ formatRupiah(d.nominal) }}</span>
+                                        </div>
+                                        <div
+                                            v-if="!(s.details || []).some((x) => x.jenis === 'pengurang' && Number(x.nominal) > 0)"
+                                            class="text-slate-400 italic pb-1"
+                                        >
+                                            Tidak ada potongan
+                                        </div>
+                                        <div class="flex items-center justify-between gap-4 pt-1.5 border-t border-rose-200 font-bold text-rose-700">
+                                            <span>Total Pengurang</span>
+                                            <span class="tabular-nums whitespace-nowrap">{{ formatRupiah(s.total_pengurang) }}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 align-top text-right">
+                                    <div class="text-sm font-bold text-slate-900 tabular-nums">{{ formatRupiah(s.gaji_bersih) }}</div>
+                                    <span
+                                        class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase"
+                                        :class="s.status === 'final' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ s.status }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 align-top text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="exportCrewExcel(s)"
+                                            title="Export Excel (CSV) rincian gaji crew ini"
+                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold cursor-pointer"
+                                        >
+                                            <Download class="w-3 h-3" />
+                                            Excel
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="selectedSlip = s"
+                                            class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-semibold cursor-pointer"
+                                        >
+                                            <Printer class="w-3 h-3" />
+                                            Cetak
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredRekapSlips.length">
+                                <td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">
+                                    Belum ada data slip gaji untuk filter ini. Silakan klik <strong>Hitung Slip Gaji</strong> di menu Cut Off & Slip Gaji.
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tfoot v-if="filteredRekapSlips.length" class="bg-slate-900 text-white font-bold text-xs">
+                            <tr>
+                                <td class="px-4 py-3">GRAND TOTAL ({{ filteredRekapSlips.length }} Crew)</td>
+                                <td class="px-4 py-3 text-right tabular-nums text-emerald-300">{{ formatRupiah(rekapSummary.pendapatan) }}</td>
+                                <td class="px-4 py-3 text-right tabular-nums text-rose-300">{{ formatRupiah(rekapSummary.pengurang) }}</td>
+                                <td class="px-4 py-3 text-right tabular-nums text-base">{{ formatRupiah(rekapSummary.bersih) }}</td>
+                                <td class="px-4 py-3"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: TUNJANGAN CREW (GAJI POKOK & UPAH HARIAN DISABLED) -->
+        <div v-if="section === 'tunjangan'" class="grid lg:grid-cols-3 gap-6">
+            <!-- Daftar Crew -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+                <div class="p-3.5 border-b border-slate-200 space-y-2">
+                    <div class="font-semibold text-sm text-slate-900">Pilih Crew</div>
+                    <input
+                        v-model="crewSettingSearch"
+                        type="text"
+                        placeholder="Cari NIK atau nama crew..."
+                        class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                    />
+                </div>
+                <div class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
+                    <div
+                        v-for="c in filteredCrewSettings"
+                        :key="c.id"
+                        @click="selectCrewSetting(c)"
+                        class="p-3.5 cursor-pointer transition-colors"
+                        :class="selectedCrewSetting?.id === c.id ? 'bg-sky-50 border-l-4 border-sky-600' : 'hover:bg-slate-50'"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-medium text-sm text-slate-900 truncate">{{ c.nama }}</div>
+                            <span class="font-mono text-[10px] text-slate-500">{{ c.nik || '-' }}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
+                            <span>{{ c.jabatan }}</span>
+                            <span class="tabular-nums font-semibold text-slate-700">{{ formatRupiah(c.gaji_pokok) }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Tunjangan Crew Terpilih -->
+            <div v-if="selectedCrewSetting" class="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">{{ selectedCrewSetting.nama }}</h3>
+                        <p class="text-xs text-slate-500">{{ selectedCrewSetting.nik || '-' }} · {{ selectedCrewSetting.jabatan }}</p>
+                    </div>
+                    <button
+                        v-if="authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
+                        @click="saveCrewMaster"
+                        class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        Simpan Tunjangan
+                    </button>
+                </div>
+
+                <!-- 1. Gaji Pokok & Upah Harian (Disabled / Read-Only) -->
+                <div class="grid sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Gaji Pokok (Read-Only)</label>
+                        <input
+                            :value="formatRupiah(selectedCrewSetting.gaji_pokok)"
+                            type="text"
+                            disabled
+                            class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-sm font-semibold tabular-nums cursor-not-allowed"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Upah Harian (Gaji Pokok ÷ 30)</label>
+                        <input
+                            :value="`${formatRupiah(Math.round((selectedCrewSetting.gaji_pokok || 0) / 30))} / hari`"
+                            type="text"
+                            disabled
+                            class="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 text-sm font-semibold tabular-nums cursor-not-allowed"
+                        />
+                    </div>
+                </div>
+
+                <!-- 2. Ringkasan Tunjangan Proyek Otomatis dari Absensi Approved -->
+                <div class="border border-sky-200 bg-sky-50/50 rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs font-bold uppercase tracking-wide text-sky-900">Tunjangan Proyek Otomatis (dari Absensi Approved)</h4>
+                            <p class="text-[11px] text-slate-600">
+                                Total hadir approved: <strong class="tabular-nums">{{ selectedCrewSetting.absensi_summary?.total_hari_hadir || 0 }} / 30 hari</strong>
+                            </p>
+                        </div>
+                        <select
+                            v-model="selectedPeriodeId"
+                            @change="load"
+                            class="px-2.5 py-1 rounded-lg border border-sky-200 bg-white text-xs font-medium text-slate-700"
+                        >
+                            <option v-for="p in periodes" :key="p.id" :value="p.id">{{ p.nama }}</option>
+                        </select>
+                    </div>
+
+                    <div v-if="(selectedCrewSetting.absensi_summary?.proyek_items || []).length" class="bg-white border border-sky-100 rounded-lg divide-y divide-slate-100">
+                        <div
+                            v-for="item in selectedCrewSetting.absensi_summary.proyek_items"
+                            :key="item.proyek_status_id"
+                            class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                            <div class="flex items-center gap-2">
+                                <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[11px]">
+                                    {{ item.kode }}
+                                </span>
+                                <span class="font-semibold text-slate-900">{{ item.nama }}</span>
+                                <span class="text-slate-500 tabular-nums">({{ item.hari }} hari × {{ formatRupiah(item.tarif_harian) }})</span>
+                            </div>
+                            <span class="font-bold text-emerald-700 tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
+                        </div>
+                        <div class="px-3.5 py-2 bg-slate-50 flex items-center justify-between text-xs font-bold text-slate-900">
+                            <span>Total Tunjangan Proyek</span>
+                            <span class="tabular-nums text-sky-700">{{ formatRupiah(selectedCrewSetting.absensi_summary.total_tunjangan_proyek) }}</span>
+                        </div>
+                    </div>
+                    <div v-else class="text-xs text-slate-500 bg-white border border-dashed border-sky-200 rounded-lg p-3 text-center">
+                        Belum ada absensi <strong>Hadir & Approved</strong> di proyek pada periode ini.
+                    </div>
+                </div>
+
+                <!-- 3. Tunjangan Kinerja, Tunjangan Komunikasi & Tunjangan Lain -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700">Tunjangan Kinerja, Komunikasi & Tunjangan Lain</h4>
+                            <p class="text-[11px] text-slate-500">Masukkan nominal 1 bulan — pilih <strong>Tetap / Bulan</strong> atau <strong>Prorata (÷ 30 × hari kerja)</strong>.</p>
+                        </div>
+                        <button
+                            type="button"
+                            @click="addCustomTunjangan"
+                            class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            + Tambah Tunjangan Lain
+                        </button>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div
+                            v-for="(tt, idx) in masterForm.tunjangan_tambahan"
+                            :key="idx"
+                            class="grid sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg border border-slate-200 bg-slate-50/60"
+                        >
+                            <div class="sm:col-span-1 flex justify-center">
+                                <input v-model="tt.is_active" type="checkbox" title="Aktif" class="rounded cursor-pointer" />
+                            </div>
+                            <div class="sm:col-span-4">
+                                <input
+                                    v-model="tt.nama"
+                                    required
+                                    placeholder="Nama Tunjangan"
+                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium"
+                                />
+                            </div>
+                            <div class="sm:col-span-3">
+                                <input
+                                    v-model.number="tt.nominal"
+                                    type="number"
+                                    min="0"
+                                    required
+                                    placeholder="Nominal 1 Bulan (Rp)"
+                                    class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-right tabular-nums"
+                                />
+                            </div>
+                            <div class="sm:col-span-3">
+                                <select v-model="tt.tipe" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+                                    <option value="per_periode">Tetap / Bulan</option>
+                                    <option value="per_hari">Prorata (÷ 30 × Hari)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-1 flex justify-end">
+                                <button
+                                    type="button"
+                                    @click="masterForm.tunjangan_tambahan.splice(idx, 1)"
+                                    title="Hapus tunjangan"
+                                    class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                >
+                                    <Trash2 class="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                        <div v-if="!masterForm.tunjangan_tambahan.length" class="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg">
+                            Belum ada tunjangan tambahan. Klik <strong>+ Tambah Tunjangan Lain</strong>.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2B: UANG MAKAN (DARAT & LAUT PER LOKASI) -->
+        <div v-if="section === 'uang_makan'" class="space-y-4">
+            <form
+                v-if="authStore.can('uang_makan', 'create') || authStore.can('slip_gaji', 'create')"
+                @submit.prevent="saveUangMakan"
+                class="bg-white border border-slate-200 rounded-xl p-4 space-y-4"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Input Uang Makan Crew (Darat & Laut per Lokasi)</h3>
+                        <p class="text-xs text-slate-500">Terpisah dari Cut Off & Slip Gaji. Pilih rentang tanggal, jenis (Darat / Laut), lokasi, lalu pilih crew (bisa filter per armada atau semua crew).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" @click="setUangMakanShortcut('1_15')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium cursor-pointer">Tgl 1–15</button>
+                        <button type="button" @click="setUangMakanShortcut('16_end')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium cursor-pointer">Tgl 16–Akhir Bln</button>
+                        <button type="button" @click="setUangMakanShortcut('full')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium cursor-pointer">1 Bulan</button>
+                    </div>
+                </div>
+
+                <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-start">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Dari Tanggal</label>
+                        <input
+                            v-model="uangMakanForm.tanggal_mulai"
+                            @change="onUangMakanDateChange"
+                            type="date"
+                            required
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white h-[38px]"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Sampai Tanggal</label>
+                        <input
+                            v-model="uangMakanForm.tanggal_selesai"
+                            @change="syncUangMakanDays"
+                            type="date"
+                            required
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white h-[38px]"
+                        />
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Jenis Uang Makan</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button
+                                type="button"
+                                @click="uangMakanForm.jenis = 'darat'"
+                                class="h-[38px] rounded-lg border text-xs font-semibold transition-colors cursor-pointer"
+                                :class="
+                                    uangMakanForm.jenis === 'darat'
+                                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                                        : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                                "
+                            >
+                                Darat
+                            </button>
+                            <button
+                                type="button"
+                                @click="uangMakanForm.jenis = 'laut'"
+                                class="h-[38px] rounded-lg border text-xs font-semibold transition-colors cursor-pointer"
+                                :class="
+                                    uangMakanForm.jenis === 'laut'
+                                        ? 'border-sky-600 bg-sky-50 text-sky-800'
+                                        : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                                "
+                            >
+                                Laut
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Lokasi ({{ uangMakanForm.jenis === 'laut' ? 'Tarif Laut' : 'Tarif Darat' }})</label>
+                        <SearchableSelect
+                            v-model="uangMakanForm.proyek_status_id"
+                            :options="uangMakanLokasiOptions"
+                            placeholder="-- Pilih Lokasi --"
+                            :empty-value="null"
+                        />
+                        <div v-if="selectedUangMakanLokasi" class="text-[10px] mt-1 tabular-nums">
+                            <span v-if="selectedUangMakanTarif > 0" class="text-sky-700 font-semibold">
+                                Tarif: {{ formatRupiah(selectedUangMakanTarif) }}/hr
+                            </span>
+                            <span v-else class="text-amber-700 font-medium">
+                                Tarif masih Rp 0. Atur di <router-link to="/proyek" class="underline font-semibold">Master Proyek</router-link>.
+                            </span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Jumlah Hari</label>
+                        <input
+                            v-model.number="uangMakanForm.jumlah_hari"
+                            type="number"
+                            min="1"
+                            max="62"
+                            required
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px] tabular-nums"
+                        />
+                        <div class="text-[10px] text-emerald-700 font-semibold mt-1 tabular-nums">
+                            {{ formatRupiah(uangMakanTotalPreview) }} / crew
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan (opsional)</label>
+                        <input
+                            v-model="uangMakanForm.keterangan"
+                            placeholder="Catatan..."
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]"
+                        />
+                    </div>
+                </div>
+
+                <!-- Filter Armada & Tabel Checklist Pilih Crew (Siap 50–200+ Crew) -->
+                <div class="border-t border-slate-100 pt-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-slate-700">Pilih Crew</span>
+                            <span
+                                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums"
+                                :class="uangMakanForm.crew_ids.length ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-500'"
+                            >
+                                {{ uangMakanForm.crew_ids.length }} dipilih
+                            </span>
+                            <span class="text-[11px] text-slate-400 tabular-nums">
+                                ({{ filteredUangMakanPickerCrews.length }} / {{ crewSettings.length }} crew)
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="min-w-[190px]">
+                                <SearchableSelect
+                                    v-model="uangMakanArmadaFilter"
+                                    :options="armadaFilterOptions"
+                                    placeholder="Semua Armada (Semua Crew)"
+                                    :empty-value="0"
+                                    compact
+                                />
+                            </div>
+                            <input
+                                v-model="uangMakanCrewSearch"
+                                type="text"
+                                placeholder="Cari NIK / nama / jabatan..."
+                                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-48"
+                            />
+                            <button
+                                type="button"
+                                @click="uangMakanOnlySelected = !uangMakanOnlySelected"
+                                class="px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors"
+                                :class="
+                                    uangMakanOnlySelected
+                                        ? 'border-sky-600 bg-sky-50 text-sky-700'
+                                        : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+                                "
+                            >
+                                Hanya Terpilih
+                            </button>
+                            <button
+                                v-if="uangMakanForm.crew_ids.length"
+                                type="button"
+                                @click="uangMakanForm.crew_ids = []"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            >
+                                Kosongkan
+                            </button>
+                            <button
+                                type="submit"
+                                :disabled="!uangMakanForm.tanggal_mulai || !uangMakanForm.tanggal_selesai || uangMakanForm.crew_ids.length === 0 || !uangMakanForm.proyek_status_id || selectedUangMakanTarif <= 0"
+                                class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                            >
+                                + Simpan Uang Makan ({{ uangMakanForm.crew_ids.length }} Crew)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <div class="max-h-72 overflow-y-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-3 py-2 w-10 text-center">
+                                            <input
+                                                type="checkbox"
+                                                :checked="allFilteredUangMakanSelected"
+                                                @change="toggleAllFilteredUangMakan"
+                                                title="Pilih semua yang tampil"
+                                                class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                            />
+                                        </th>
+                                        <th class="px-3 py-2">NIK</th>
+                                        <th class="px-3 py-2">Nama Crew</th>
+                                        <th class="px-3 py-2">Jabatan</th>
+                                        <th class="px-3 py-2">Armada</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr
+                                        v-for="c in filteredUangMakanPickerCrews"
+                                        :key="c.id"
+                                        @click="toggleUangMakanCrew(c.id)"
+                                        class="cursor-pointer transition-colors"
+                                        :class="uangMakanForm.crew_ids.includes(c.id) ? 'bg-sky-50/80' : 'hover:bg-slate-50'"
+                                    >
+                                        <td class="px-3 py-2 text-center" @click.stop>
+                                            <input
+                                                type="checkbox"
+                                                :checked="uangMakanForm.crew_ids.includes(c.id)"
+                                                @change="toggleUangMakanCrew(c.id)"
+                                                class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                            />
+                                        </td>
+                                        <td class="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{{ c.nik || '-' }}</td>
+                                        <td class="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">{{ c.nama }}</td>
+                                        <td class="px-3 py-2 text-slate-500 whitespace-nowrap">{{ c.jabatan || '-' }}</td>
+                                        <td class="px-3 py-2 whitespace-nowrap">
+                                            <span
+                                                v-if="c.armada_kode"
+                                                class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                                            >
+                                                {{ c.armada_kode }} — {{ c.armada_nama }}
+                                            </span>
+                                            <span v-else class="text-slate-400">Rumah / HO</span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!filteredUangMakanPickerCrews.length">
+                                        <td colspan="5" class="px-3 py-6 text-center text-slate-400">
+                                            Crew tidak ditemukan untuk filter ini.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Daftar Uang Makan Crew</h3>
+                        <p class="text-xs text-slate-500">Pembayaran terpisah dari Cut Off & Slip Gaji (2 mingguan atau 1 bulan penuh).</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input
+                            v-model="uangMakanBulanFilter"
+                            type="month"
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-700"
+                        />
+                        <button
+                            v-if="uangMakanBulanFilter"
+                            type="button"
+                            @click="uangMakanBulanFilter = ''"
+                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Semua Bulan
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">Rentang Tanggal</th>
+                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5">Jenis</th>
+                                <th class="px-4 py-2.5">Lokasi</th>
+                                <th class="px-4 py-2.5 text-right">Tarif</th>
+                                <th class="px-4 py-2.5 text-center">Hari</th>
+                                <th class="px-4 py-2.5 text-right">Total</th>
+                                <th class="px-4 py-2.5">Keterangan</th>
+                                <th v-if="authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="um in filteredUangMakanList" :key="um.id" class="hover:bg-slate-50">
+                                <td class="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap">
+                                    <div class="font-medium text-slate-800">{{ um.tanggal_mulai || '-' }} s/d {{ um.tanggal_selesai || '-' }}</div>
+                                </td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ um.crew?.nama || '-' }}</td>
+                                <td class="px-4 py-2.5">
+                                    <span
+                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                        :class="um.jenis === 'laut' ? 'bg-sky-100 text-sky-700' : 'bg-emerald-100 text-emerald-700'"
+                                    >
+                                        {{ um.jenis === 'laut' ? 'Laut' : 'Darat' }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 text-xs font-medium text-slate-700">{{ um.proyek_status?.nama || '-' }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-xs text-slate-600">{{ formatRupiah(um.tarif) }}</td>
+                                <td class="px-4 py-2.5 text-center tabular-nums text-xs font-semibold">{{ um.jumlah_hari }} hr</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-emerald-700">{{ formatRupiah(um.total) }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-500">{{ um.keterangan || '-' }}</td>
+                                <td v-if="authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">
+                                    <button @click="deleteUangMakan(um)" title="Hapus" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
+                                        <Trash2 class="w-4 h-4" />
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredUangMakanList.length">
+                                <td colspan="9" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada data uang makan crew.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 3: POTONGAN — KASBON -->
+        <div v-if="section === 'kasbon'" class="space-y-4">
+            <form
+                v-if="authStore.can('potongan_kasbon', editingKasbonId ? 'edit' : 'create') || authStore.can('slip_gaji', editingKasbonId ? 'edit' : 'create')"
+                ref="kasbonFormRef"
+                @submit.prevent="saveKasbon"
+                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-start"
+                :class="editingKasbonId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
+            >
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
+                    <SearchableSelect v-model="kasbonForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
+                    <input v-model="kasbonForm.tanggal" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Kasbon (Rp)</label>
+                    <input v-model.number="kasbonForm.nominal" type="number" min="1" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
+                    <input v-model.number="kasbonForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                    <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
+                        Potongan: {{ formatRupiah(Math.round((kasbonForm.nominal || 0) / Math.max(1, kasbonForm.jumlah_cicilan || 1))) }}/bln
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
+                    <input v-model="kasbonForm.keterangan" placeholder="Keperluan kasbon" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                </div>
+                <div>
+                    <label class="hidden sm:block text-[11px] font-medium mb-1 select-none">&nbsp;</label>
+                    <div class="flex gap-2">
+                        <button type="submit" :disabled="!kasbonForm.crew_id" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]">
+                            {{ editingKasbonId ? 'Simpan' : '+ Simpan Kasbon' }}
+                        </button>
+                        <button
+                            v-if="editingKasbonId"
+                            type="button"
+                            @click="cancelEditKasbon"
+                            class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                        >
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">Tanggal</th>
+                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5">Keterangan</th>
+                                <th class="px-4 py-2.5 text-right">Total Kasbon</th>
+                                <th class="px-4 py-2.5 text-center">Cicilan</th>
+                                <th class="px-4 py-2.5 text-right">Potongan / Bln</th>
+                                <th class="px-4 py-2.5 text-center">Status</th>
+                                <th
+                                    v-if="authStore.can('potongan_kasbon', 'edit') || authStore.can('potongan_kasbon', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')"
+                                    class="px-4 py-2.5 text-right"
+                                >
+                                    Aksi
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="k in kasbonList" :key="k.id">
+                                <td class="px-4 py-2.5 tabular-nums text-xs">{{ k.tanggal }}</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ k.crew?.nama }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ k.keterangan || '-' }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ formatRupiah(k.nominal) }}</td>
+                                <td class="px-4 py-2.5 text-center text-xs tabular-nums">
+                                    <span class="font-semibold">{{ k.jumlah_cicilan || 1 }}x</span>
+                                    <span class="text-slate-400 ml-1">({{ k.cicilan_terbayar || 0 }}/{{ k.jumlah_cicilan || 1 }})</span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
+                                    {{ formatRupiah(k.nominal_per_bulan ?? Math.round(k.nominal / Math.max(1, k.jumlah_cicilan || 1))) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-center">
+                                    <span
+                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                        :class="(k.cicilan_terbayar || 0) >= (k.jumlah_cicilan || 1) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ (k.cicilan_terbayar || 0) >= (k.jumlah_cicilan || 1) ? 'Lunas' : 'Berjalan' }}
+                                    </span>
+                                </td>
+                                <td
+                                    v-if="authStore.can('potongan_kasbon', 'edit') || authStore.can('potongan_kasbon', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')"
+                                    class="px-4 py-2.5 text-right whitespace-nowrap"
+                                >
+                                    <div class="inline-flex items-center gap-1">
+                                        <button
+                                            v-if="authStore.can('potongan_kasbon', 'edit') || authStore.can('slip_gaji', 'edit')"
+                                            @click="editKasbon(k)"
+                                            title="Edit Kasbon"
+                                            class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                                        >
+                                            <Pencil class="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            v-if="authStore.can('potongan_kasbon', 'delete') || authStore.can('slip_gaji', 'delete')"
+                                            @click="deleteKasbon(k)"
+                                            title="Hapus"
+                                            class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                        >
+                                            <Trash2 class="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="!kasbonList.length">
+                                <td colspan="8" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada data kasbon.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 4: POTONGAN — BPJS TK & BPJS KES -->
+        <div v-if="section === 'bpjs'" class="space-y-4">
+            <form
+                v-if="authStore.can('potongan_bpjs', 'edit') || authStore.can('slip_gaji', 'edit')"
+                ref="bpjsFormRef"
+                @submit.prevent="saveBpjsBulk"
+                class="bg-white border border-slate-200 rounded-xl p-4 space-y-4"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Input / Ubah Potongan BPJS TK & BPJS Kesehatan</h3>
+                        <p class="text-xs text-slate-500">Masukkan nominal sekali lalu pilih satu atau beberapa crew yang akan diubah.</p>
+                    </div>
+                    <div v-if="editingBpjsCrewName" class="flex items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                            Mode Edit: {{ editingBpjsCrewName }}
+                        </span>
+                        <button
+                            type="button"
+                            @click="cancelEditBpjs"
+                            class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid sm:grid-cols-3 gap-3 items-start">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">BPJS TK (Rp)</label>
+                        <input
+                            v-model.number="bpjsForm.bpjs_tk"
+                            type="number"
+                            min="0"
+                            required
+                            placeholder="Contoh: 100000"
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px] tabular-nums"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">BPJS Kesehatan (Rp)</label>
+                        <input
+                            v-model.number="bpjsForm.bpjs_kes"
+                            type="number"
+                            min="0"
+                            required
+                            placeholder="Contoh: 50000"
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px] tabular-nums"
+                        />
+                    </div>
+                    <div>
+                        <label class="hidden sm:block text-[11px] font-medium mb-1 select-none">&nbsp;</label>
+                        <button
+                            type="submit"
+                            :disabled="bpjsForm.crew_ids.length === 0"
+                            class="w-full px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]"
+                        >
+                            Simpan BPJS ({{ bpjsForm.crew_ids.length }} Crew)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-3 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-slate-700">Pilih Crew yang Diubah</span>
+                            <span
+                                class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums"
+                                :class="bpjsForm.crew_ids.length ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-500'"
+                            >
+                                {{ bpjsForm.crew_ids.length }} dipilih
+                            </span>
+                            <span class="text-[11px] text-slate-400 tabular-nums">
+                                ({{ filteredBpjsPickerCrews.length }} / {{ crewSettings.length }} crew)
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="min-w-[190px]">
+                                <SearchableSelect
+                                    v-model="bpjsArmadaFilter"
+                                    :options="armadaFilterOptions"
+                                    placeholder="Semua Armada (Semua Crew)"
+                                    :empty-value="0"
+                                    compact
+                                />
+                            </div>
+                            <input
+                                v-model="bpjsPickerSearch"
+                                type="text"
+                                placeholder="Cari NIK / nama / jabatan..."
+                                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-48"
+                            />
+                            <button
+                                type="button"
+                                @click="bpjsOnlySelected = !bpjsOnlySelected"
+                                class="px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors"
+                                :class="
+                                    bpjsOnlySelected
+                                        ? 'border-sky-600 bg-sky-50 text-sky-700'
+                                        : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+                                "
+                            >
+                                Hanya Terpilih
+                            </button>
+                            <button
+                                v-if="bpjsForm.crew_ids.length"
+                                type="button"
+                                @click="clearBpjsCrews"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            >
+                                Kosongkan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <div class="max-h-72 overflow-y-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="px-3 py-2 w-10 text-center">
+                                            <input
+                                                type="checkbox"
+                                                :checked="allFilteredBpjsSelected"
+                                                @change="toggleAllFilteredBpjs"
+                                                title="Pilih semua yang tampil"
+                                                class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                            />
+                                        </th>
+                                        <th class="px-3 py-2">NIK</th>
+                                        <th class="px-3 py-2">Nama Crew</th>
+                                        <th class="px-3 py-2">Jabatan</th>
+                                        <th class="px-3 py-2">Armada</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr
+                                        v-for="c in filteredBpjsPickerCrews"
+                                        :key="c.id"
+                                        @click="toggleBpjsCrew(c.id)"
+                                        class="cursor-pointer transition-colors"
+                                        :class="bpjsForm.crew_ids.includes(c.id) ? 'bg-sky-50/80' : 'hover:bg-slate-50'"
+                                    >
+                                        <td class="px-3 py-2 text-center" @click.stop>
+                                            <input
+                                                type="checkbox"
+                                                :checked="bpjsForm.crew_ids.includes(c.id)"
+                                                @change="toggleBpjsCrew(c.id)"
+                                                class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                            />
+                                        </td>
+                                        <td class="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{{ c.nik || '-' }}</td>
+                                        <td class="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">{{ c.nama }}</td>
+                                        <td class="px-3 py-2 text-slate-500 whitespace-nowrap">{{ c.jabatan || '-' }}</td>
+                                        <td class="px-3 py-2 whitespace-nowrap">
+                                            <span
+                                                v-if="c.armada_kode"
+                                                class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                                            >
+                                                {{ c.armada_kode }} — {{ c.armada_nama }}
+                                            </span>
+                                            <span v-else class="text-slate-400">Rumah / HO</span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!filteredBpjsPickerCrews.length">
+                                        <td colspan="5" class="px-3 py-6 text-center text-slate-400">
+                                            Crew tidak ditemukan untuk filter ini.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </form>
+
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Daftar Potongan BPJS TK & BPJS Kesehatan</h3>
+                        <p class="text-xs text-slate-500">Data berikut otomatis memotong slip gaji setiap periode.</p>
+                    </div>
+                    <input
+                        v-model="crewSettingSearch"
+                        type="text"
+                        placeholder="Cari NIK / nama crew..."
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56"
+                    />
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">NIK</th>
+                                <th class="px-4 py-2.5">Nama Karyawan</th>
+                                <th class="px-4 py-2.5">Jabatan</th>
+                                <th class="px-4 py-2.5 text-right">BPJS TK</th>
+                                <th class="px-4 py-2.5 text-right">BPJS Kesehatan</th>
+                                <th class="px-4 py-2.5 text-right">Total BPJS</th>
+                                <th
+                                    v-if="authStore.can('potongan_bpjs', 'edit') || authStore.can('potongan_bpjs', 'delete') || authStore.can('slip_gaji', 'edit')"
+                                    class="px-4 py-2.5 text-right"
+                                >
+                                    Aksi
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="c in filteredBpjsTableCrews" :key="c.id" class="hover:bg-slate-50">
+                                <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ c.nik || '-' }}</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ c.nama }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-500">{{ c.jabatan || '-' }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ formatRupiah(c.bpjs_tk) }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ formatRupiah(c.bpjs_kes) }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
+                                    {{ formatRupiah(Number(c.bpjs_tk || 0) + Number(c.bpjs_kes || 0)) }}
+                                </td>
+                                <td
+                                    v-if="authStore.can('potongan_bpjs', 'edit') || authStore.can('potongan_bpjs', 'delete') || authStore.can('slip_gaji', 'edit')"
+                                    class="px-4 py-2.5 text-right"
+                                >
+                                    <div class="inline-flex items-center gap-1">
+                                        <button
+                                            v-if="authStore.can('potongan_bpjs', 'edit') || authStore.can('slip_gaji', 'edit')"
+                                            @click="editBpjsCrew(c)"
+                                            title="Edit BPJS"
+                                            class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                                        >
+                                            <Pencil class="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            v-if="authStore.can('potongan_bpjs', 'delete') || authStore.can('slip_gaji', 'delete')"
+                                            @click="deleteBpjsCrew(c)"
+                                            title="Hapus BPJS"
+                                            class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                        >
+                                            <Trash2 class="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredBpjsTableCrews.length">
+                                <td colspan="7" class="px-4 py-6 text-center text-xs text-slate-400">
+                                    Belum ada data potongan BPJS yang diatur.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 5: POTONGAN — KLAIM -->
+        <div v-if="section === 'klaim'" class="space-y-4">
+            <form
+                v-if="authStore.can('potongan_klaim', editingClaimId ? 'edit' : 'create') || authStore.can('slip_gaji', editingClaimId ? 'edit' : 'create')"
+                ref="claimFormRef"
+                @submit.prevent="saveClaim"
+                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-start"
+                :class="editingClaimId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
+            >
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
+                    <SearchableSelect v-model="claimForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
+                    <input v-model="claimForm.tanggal" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Klaim (Rp)</label>
+                    <input v-model.number="claimForm.nominal" type="number" min="1" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
+                    <input v-model.number="claimForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                    <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
+                        Potongan: {{ formatRupiah(Math.round((claimForm.nominal || 0) / Math.max(1, claimForm.jumlah_cicilan || 1))) }}/bln
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
+                    <input v-model="claimForm.keterangan" placeholder="Detail klaim potongan" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                </div>
+                <div>
+                    <label class="hidden sm:block text-[11px] font-medium mb-1 select-none">&nbsp;</label>
+                    <div class="flex gap-2">
+                        <button type="submit" :disabled="!claimForm.crew_id" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]">
+                            {{ editingClaimId ? 'Simpan' : '+ Simpan Klaim' }}
+                        </button>
+                        <button
+                            v-if="editingClaimId"
+                            type="button"
+                            @click="cancelEditClaim"
+                            class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                        >
+                            Batal
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">Tanggal</th>
+                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5">Keterangan</th>
+                                <th class="px-4 py-2.5 text-right">Total Klaim</th>
+                                <th class="px-4 py-2.5 text-center">Cicilan</th>
+                                <th class="px-4 py-2.5 text-right">Potongan / Bln</th>
+                                <th class="px-4 py-2.5 text-center">Status</th>
+                                <th
+                                    v-if="authStore.can('potongan_klaim', 'edit') || authStore.can('potongan_klaim', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')"
+                                    class="px-4 py-2.5 text-right"
+                                >
+                                    Aksi
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="cl in claimList" :key="cl.id">
+                                <td class="px-4 py-2.5 tabular-nums text-xs">{{ cl.tanggal }}</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ cl.crew?.nama }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ cl.keterangan || '-' }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ formatRupiah(cl.nominal) }}</td>
+                                <td class="px-4 py-2.5 text-center text-xs tabular-nums">
+                                    <span class="font-semibold">{{ cl.jumlah_cicilan || 1 }}x</span>
+                                    <span class="text-slate-400 ml-1">({{ cl.cicilan_terbayar || 0 }}/{{ cl.jumlah_cicilan || 1 }})</span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
+                                    {{ formatRupiah(cl.nominal_per_bulan ?? Math.round(cl.nominal / Math.max(1, cl.jumlah_cicilan || 1))) }}
+                                </td>
+                                <td class="px-4 py-2.5 text-center">
+                                    <span
+                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                        :class="(cl.cicilan_terbayar || 0) >= (cl.jumlah_cicilan || 1) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                    >
+                                        {{ (cl.cicilan_terbayar || 0) >= (cl.jumlah_cicilan || 1) ? 'Lunas' : 'Berjalan' }}
+                                    </span>
+                                </td>
+                                <td
+                                    v-if="authStore.can('potongan_klaim', 'edit') || authStore.can('potongan_klaim', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')"
+                                    class="px-4 py-2.5 text-right whitespace-nowrap"
+                                >
+                                    <div class="inline-flex items-center gap-1">
+                                        <button
+                                            v-if="authStore.can('potongan_klaim', 'edit') || authStore.can('slip_gaji', 'edit')"
+                                            @click="editClaim(cl)"
+                                            title="Edit Klaim"
+                                            class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                                        >
+                                            <Pencil class="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            v-if="authStore.can('potongan_klaim', 'delete') || authStore.can('slip_gaji', 'delete')"
+                                            @click="deleteClaim(cl)"
+                                            title="Hapus"
+                                            class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                        >
+                                            <Trash2 class="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr v-if="!claimList.length">
+                                <td colspan="8" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada data klaim.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 6: POTONGAN — CUTI -->
+        <div v-if="section === 'cuti'" class="space-y-4">
+            <!-- Potongan Cuti Otomatis dari Absensi (Approved) -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Potongan Cuti Otomatis dari Absensi (Approved)</h3>
+                        <p class="text-xs text-slate-500">Dihitung otomatis dari absensi berstatus <strong>Cuti</strong> (hari cuti × upah harian) dan langsung masuk ke Slip Gaji.</p>
+                    </div>
+                    <select
+                        v-model="selectedPeriodeId"
+                        @change="load"
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-700"
+                    >
+                        <option v-for="p in periodes" :key="p.id" :value="p.id">
+                            {{ p.nama }}
+                        </option>
+                    </select>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">NIK</th>
+                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5">Tanggal Cuti</th>
+                                <th class="px-4 py-2.5 text-center">Jumlah Hari</th>
+                                <th class="px-4 py-2.5 text-right">Upah / Hari</th>
+                                <th class="px-4 py-2.5 text-right">Total Potongan Cuti</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="ca in cutiAbsensiList" :key="ca.crew_id">
+                                <td class="px-4 py-2.5 font-mono text-xs text-slate-600">{{ ca.nik || '-' }}</td>
+                                <td class="px-4 py-2.5">
+                                    <div class="font-medium text-slate-900">{{ ca.nama }}</div>
+                                    <div class="text-[11px] text-slate-500">{{ ca.jabatan || '-' }}</div>
+                                </td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600 tabular-nums">{{ (ca.tanggal_list || []).join(', ') }}</td>
+                                <td class="px-4 py-2.5 text-center text-xs font-semibold tabular-nums">{{ ca.hari_cuti }} hr</td>
+                                <td class="px-4 py-2.5 text-right text-xs tabular-nums text-slate-600">{{ formatRupiah(ca.upah_harian) }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">{{ formatRupiah(ca.total_potongan) }}</td>
+                            </tr>
+                            <tr v-if="!cutiAbsensiList.length">
+                                <td colspan="6" class="px-4 py-6 text-center text-xs text-slate-400">
+                                    Belum ada absensi cuti (approved) pada periode ini.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Potongan Cuti Manual (Tambahan) -->
+            <form
+                v-if="authStore.can('potongan_cuti', 'create') || authStore.can('slip_gaji', 'create')"
+                @submit.prevent="savePotonganCuti"
+                class="bg-white border border-slate-200 rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+            >
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
+                    <SearchableSelect v-model="cutiForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
+                    <input v-model="cutiForm.tanggal" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nominal Potongan Cuti (Rp)</label>
+                    <input v-model.number="cutiForm.nominal" type="number" min="1" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
+                    <input v-model="cutiForm.keterangan" placeholder="Detail potongan cuti" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                </div>
+                <button type="submit" :disabled="!cutiForm.crew_id" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]">
+                    + Simpan Potongan Cuti
+                </button>
+            </form>
+
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-2.5">Tanggal</th>
+                            <th class="px-4 py-2.5">Crew</th>
+                            <th class="px-4 py-2.5">Keterangan</th>
+                            <th class="px-4 py-2.5 text-right">Nominal</th>
+                            <th v-if="authStore.can('potongan_cuti', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr v-for="ct in potonganCutiList" :key="ct.id">
+                            <td class="px-4 py-2.5 tabular-nums text-xs">{{ ct.tanggal }}</td>
+                            <td class="px-4 py-2.5 font-medium text-slate-900">{{ ct.crew?.nama }}</td>
+                            <td class="px-4 py-2.5 text-xs text-slate-600">{{ ct.keterangan || '-' }}</td>
+                            <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">{{ formatRupiah(ct.nominal) }}</td>
+                            <td v-if="authStore.can('potongan_cuti', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">
+                                <button @click="deletePotonganCuti(ct)" title="Hapus" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
+                                    <Trash2 class="w-4 h-4" />
+                                </button>
+                            </td>
+                        </tr>
+                        <tr v-if="!potonganCutiList.length">
+                            <td colspan="5" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada data potongan cuti.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Slip Modal -->
+        <div v-if="selectedSlip" class="fixed inset-0 z-40 bg-slate-950/60 flex items-center justify-center p-4">
+            <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+                    <div>
+                        <h4 class="font-bold text-slate-900">SLIP GAJI CREW — RIMASA</h4>
+                        <p class="text-xs text-slate-500">{{ selectedSlip.crew?.nama }} · {{ selectedSlip.periode?.nama }}</p>
+                    </div>
+                    <button @click="selectedSlip = null" class="no-print text-xs text-slate-500 hover:text-slate-900 cursor-pointer">Tutup ✕</button>
+                </div>
+
+                <div class="grid sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <div class="font-semibold text-emerald-700 uppercase mb-2">Pendapatan</div>
+                        <div v-for="d in selectedSlip.details.filter((x) => x.jenis === 'pendapatan')" :key="d.id" class="flex justify-between py-1 border-b border-slate-100">
+                            <span>{{ d.komponen }}</span>
+                            <span class="tabular-nums font-medium">{{ formatRupiah(d.nominal) }}</span>
+                        </div>
+                        <div class="flex justify-between pt-2 font-bold">
+                            <span>Total Pendapatan</span>
+                            <span class="tabular-nums">{{ formatRupiah(selectedSlip.total_pendapatan) }}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-semibold text-rose-700 uppercase mb-2">Pengurang</div>
+                        <div v-for="d in selectedSlip.details.filter((x) => x.jenis === 'pengurang')" :key="d.id" class="flex justify-between py-1 border-b border-slate-100">
+                            <span>{{ d.komponen }}</span>
+                            <span class="tabular-nums font-medium">{{ formatRupiah(d.nominal) }}</span>
+                        </div>
+                        <div class="flex justify-between pt-2 font-bold">
+                            <span>Total Pengurang</span>
+                            <span class="tabular-nums">{{ formatRupiah(selectedSlip.total_pengurang) }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 text-white rounded-lg p-3 flex items-center justify-between">
+                    <span class="text-xs font-medium uppercase tracking-wide">Gaji Bersih Diterima</span>
+                    <span class="text-lg font-bold tabular-nums">{{ formatRupiah(selectedSlip.gaji_bersih) }}</span>
+                </div>
+
+                <div class="no-print flex justify-end gap-2">
+                    <button @click="printSlip" class="px-4 py-2 rounded-lg bg-sky-600 text-white text-xs font-semibold cursor-pointer">Cetak / Simpan PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { Download, Pencil, Printer, Trash2 } from 'lucide-vue-next';
+import SearchableSelect from '@/components/SearchableSelect.vue';
+import { apiRequest, formatRupiah } from '@/services/api';
+import { authStore } from '@/stores/auth';
+
+const props = defineProps({
+    section: { type: String, default: 'slip' },
+});
+
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+const periodes = ref([]);
+const periodeSearch = ref('');
+const selectedPeriodeId = ref(null);
+const slipPeriodeFilter = ref('');
+const rekapSearch = ref('');
+const slips = ref([]);
+
+const filteredPeriodes = computed(() => {
+    const q = periodeSearch.value.trim().toLowerCase();
+    if (!q) return periodes.value;
+    return periodes.value.filter((p) =>
+        [p.nama, p.tanggal_mulai, p.tanggal_selesai, p.status].filter(Boolean).join(' ').toLowerCase().includes(q)
+    );
+});
+
+const periodeOptions = computed(() =>
+    periodes.value.map((p) => ({
+        value: String(p.id),
+        label: p.nama,
+    }))
+);
+
+const periodeOptionsFull = computed(() =>
+    periodes.value.map((p) => ({
+        value: String(p.id),
+        label: `${p.nama} (${p.tanggal_mulai} s/d ${p.tanggal_selesai})`,
+    }))
+);
+
+function csvCell(val) {
+    const s = String(val ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function downloadRekapCsv(slipList, filename) {
+    if (!slipList.length) return;
+    const rows = [
+        ['Periode', 'Rentang Tanggal', 'NIK', 'Nama Crew', 'Jabatan', 'Bank', 'No Rekening', 'Kategori', 'Komponen', 'Nominal (Rp)'],
+    ];
+
+    for (const s of slipList) {
+        const periodeNama = s.periode?.nama || '-';
+        const rentang = s.periode ? `${s.periode.tanggal_mulai || ''} s/d ${s.periode.tanggal_selesai || ''}` : '-';
+        const nik = s.crew?.nik || '-';
+        const nama = s.crew?.nama || '-';
+        const jabatan = s.crew?.jabatan?.nama || '-';
+        const bank = s.crew?.nama_bank || '-';
+        const norek = s.crew?.no_rekening ? `'${s.crew.no_rekening}` : '-';
+
+        const pendapatan = (s.details || []).filter((d) => d.jenis === 'pendapatan');
+        const pengurang = (s.details || []).filter((d) => d.jenis === 'pengurang' && Number(d.nominal) > 0);
+
+        for (const d of pendapatan) {
+            rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'Pendapatan', d.komponen, Number(d.nominal || 0)]);
+        }
+        rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'RINGKASAN', 'Total Pendapatan', Number(s.total_pendapatan || 0)]);
+
+        for (const d of pengurang) {
+            rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'Pengurang', d.komponen, Number(d.nominal || 0)]);
+        }
+        rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'RINGKASAN', 'Total Pengurang', Number(s.total_pengurang || 0)]);
+        rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'RINGKASAN', 'GAJI BERSIH', Number(s.gaji_bersih || 0)]);
+        rows.push([]);
+    }
+
+    const csv = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function exportCrewExcel(slip) {
+    const slugCrew = String(slip.crew?.nama || 'crew').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slugPeriode = String(slip.periode?.nama || 'periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadRekapCsv([slip], `rekap-gaji-${slugCrew}-${slugPeriode}.csv`);
+}
+
+function exportAllRekapExcel() {
+    const selectedP = periodes.value.find((p) => String(p.id) === slipPeriodeFilter.value);
+    const slugPeriode = String(selectedP?.nama || 'semua-periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadRekapCsv(filteredRekapSlips.value, `rekap-detail-gaji-${slugPeriode}.csv`);
+}
+
+const filteredSlips = computed(() => {
+    if (!slipPeriodeFilter.value) return slips.value;
+    return slips.value.filter((s) => String(s.periode_cutoff_id ?? s.periode?.id ?? '') === slipPeriodeFilter.value);
+});
+
+const filteredRekapSlips = computed(() => {
+    const q = rekapSearch.value.trim().toLowerCase();
+    return filteredSlips.value.filter((s) => {
+        if (!q) return true;
+        return (
+            (s.crew?.nama || '').toLowerCase().includes(q) ||
+            (s.crew?.nik || '').toLowerCase().includes(q) ||
+            (s.crew?.jabatan?.nama || '').toLowerCase().includes(q)
+        );
+    });
+});
+
+const rekapSummary = computed(() => {
+    return filteredRekapSlips.value.reduce(
+        (acc, s) => {
+            acc.pendapatan += Number(s.total_pendapatan || 0);
+            acc.pengurang += Number(s.total_pengurang || 0);
+            acc.bersih += Number(s.gaji_bersih || 0);
+            return acc;
+        },
+        { pendapatan: 0, pengurang: 0, bersih: 0 }
+    );
+});
+const kasbonList = ref([]);
+const claimList = ref([]);
+const potonganCutiList = ref([]);
+const cutiAbsensiList = ref([]);
+const uangMakanList = ref([]);
+const proyekMaster = ref([]);
+const armadaList = ref([]);
+const uangMakanBulanFilter = ref('');
+const uangMakanArmadaFilter = ref(0);
+const uangMakanCrewSearch = ref('');
+const uangMakanOnlySelected = ref(false);
+const crewList = ref([]);
+const crewSettings = ref([]);
+const crewSettingSearch = ref('');
+const selectedCrewSetting = ref(null);
+const selectedSlip = ref(null);
+const notice = ref('');
+const errorMsg = ref('');
+
+const masterForm = reactive({
+    tunjangan_tambahan: [],
+});
+
+const crewOptions = computed(() => crewList.value.map((c) => ({ value: c.id, label: c.nama })));
+
+const filteredCrewSettings = computed(() => {
+    const q = crewSettingSearch.value.trim().toLowerCase();
+    if (!q) return crewSettings.value;
+    return crewSettings.value.filter(
+        (c) => (c.nama || '').toLowerCase().includes(q) || (c.nik || '').toLowerCase().includes(q)
+    );
+});
+
+watch(
+    () => props.section,
+    () => {
+        notice.value = '';
+        errorMsg.value = '';
+    }
+);
+
+function selectCrewSetting(c) {
+    selectedCrewSetting.value = c;
+    masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
+}
+
+function addCustomTunjangan() {
+    masterForm.tunjangan_tambahan.push({
+        nama: '',
+        nominal: 0,
+        tipe: 'per_periode',
+        is_active: true,
+    });
+}
+
+const periodeFormRef = ref(null);
+const editingPeriodeId = ref(null);
+const periodeForm = reactive({ nama: '', tanggal_mulai: todayStr(), tanggal_selesai: todayStr() });
+const kasbonFormRef = ref(null);
+const editingKasbonId = ref(null);
+const kasbonForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, keterangan: '' });
+const claimFormRef = ref(null);
+const editingClaimId = ref(null);
+const claimForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, keterangan: '' });
+const cutiForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, keterangan: '' });
+const firstDayOfMonthStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+};
+const fifteenthOfMonthStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-15`;
+};
+
+const uangMakanForm = reactive({
+    tanggal_mulai: firstDayOfMonthStr(),
+    tanggal_selesai: fifteenthOfMonthStr(),
+    crew_ids: [],
+    proyek_status_id: null,
+    jenis: 'darat',
+    jumlah_hari: 15,
+    keterangan: '',
+});
+
+const armadaFilterOptions = computed(() =>
+    armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' }))
+);
+
+const filteredUangMakanPickerCrews = computed(() => {
+    const q = uangMakanCrewSearch.value.trim().toLowerCase();
+    return crewSettings.value.filter((c) => {
+        if (uangMakanOnlySelected.value && !uangMakanForm.crew_ids.includes(c.id)) return false;
+        if (uangMakanArmadaFilter.value && c.armada_id !== uangMakanArmadaFilter.value) return false;
+        if (
+            q &&
+            !(c.nama || '').toLowerCase().includes(q) &&
+            !(c.nik || '').toLowerCase().includes(q) &&
+            !(c.jabatan || '').toLowerCase().includes(q)
+        ) {
+            return false;
+        }
+        return true;
+    });
+});
+
+const allFilteredUangMakanSelected = computed(
+    () =>
+        filteredUangMakanPickerCrews.value.length > 0 &&
+        filteredUangMakanPickerCrews.value.every((c) => uangMakanForm.crew_ids.includes(c.id))
+);
+
+function toggleAllFilteredUangMakan(e) {
+    const visibleIds = filteredUangMakanPickerCrews.value.map((c) => c.id);
+    if (e.target.checked) {
+        uangMakanForm.crew_ids = Array.from(new Set([...uangMakanForm.crew_ids, ...visibleIds]));
+    } else {
+        uangMakanForm.crew_ids = uangMakanForm.crew_ids.filter((id) => !visibleIds.includes(id));
+    }
+}
+
+function toggleUangMakanCrew(id) {
+    const idx = uangMakanForm.crew_ids.indexOf(id);
+    if (idx >= 0) {
+        uangMakanForm.crew_ids.splice(idx, 1);
+    } else {
+        uangMakanForm.crew_ids.push(id);
+    }
+}
+
+function onUangMakanDateChange() {
+    if (uangMakanForm.tanggal_selesai < uangMakanForm.tanggal_mulai) {
+        uangMakanForm.tanggal_selesai = uangMakanForm.tanggal_mulai;
+    }
+    syncUangMakanDays();
+}
+
+function syncUangMakanDays() {
+    if (!uangMakanForm.tanggal_mulai || !uangMakanForm.tanggal_selesai) return;
+    const d1 = new Date(uangMakanForm.tanggal_mulai + 'T00:00:00');
+    const d2 = new Date(uangMakanForm.tanggal_selesai + 'T00:00:00');
+    const diff = Math.round((d2 - d1) / 86400000) + 1;
+    uangMakanForm.jumlah_hari = Math.max(1, diff);
+}
+
+function setUangMakanShortcut(type) {
+    const base = uangMakanForm.tanggal_mulai
+        ? new Date(uangMakanForm.tanggal_mulai + 'T00:00:00')
+        : new Date();
+    const y = base.getFullYear();
+    const m = base.getMonth() + 1;
+    const ym = `${y}-${String(m).padStart(2, '0')}`;
+    const lastDay = new Date(y, m, 0).getDate();
+
+    if (type === '1_15') {
+        uangMakanForm.tanggal_mulai = `${ym}-01`;
+        uangMakanForm.tanggal_selesai = `${ym}-15`;
+    } else if (type === '16_end') {
+        uangMakanForm.tanggal_mulai = `${ym}-16`;
+        uangMakanForm.tanggal_selesai = `${ym}-${String(lastDay).padStart(2, '0')}`;
+    } else {
+        uangMakanForm.tanggal_mulai = `${ym}-01`;
+        uangMakanForm.tanggal_selesai = `${ym}-${String(lastDay).padStart(2, '0')}`;
+    }
+    syncUangMakanDays();
+}
+
+const uangMakanLokasiOptions = computed(() =>
+    proyekMaster.value.map((p) => {
+        const rate = uangMakanForm.jenis === 'laut' ? Number(p.uang_makan_laut || 0) : Number(p.uang_makan_darat || 0);
+        return {
+            value: p.id,
+            label: `${p.nama} — ${formatRupiah(rate)}`,
+            badge: p.kode || '',
+        };
+    })
+);
+
+const selectedUangMakanLokasi = computed(() =>
+    proyekMaster.value.find((p) => p.id === uangMakanForm.proyek_status_id) || null
+);
+
+const selectedUangMakanTarif = computed(() => {
+    if (!selectedUangMakanLokasi.value) return 0;
+    return uangMakanForm.jenis === 'laut'
+        ? Number(selectedUangMakanLokasi.value.uang_makan_laut || 0)
+        : Number(selectedUangMakanLokasi.value.uang_makan_darat || 0);
+});
+
+const uangMakanTotalPreview = computed(() =>
+    Math.round(selectedUangMakanTarif.value * Math.max(1, Number(uangMakanForm.jumlah_hari || 1)))
+);
+
+const filteredUangMakanList = computed(() => {
+    if (!uangMakanBulanFilter.value) return uangMakanList.value;
+    return uangMakanList.value.filter(
+        (um) => (um.bulan || um.tanggal_mulai?.slice(0, 7) || '') === uangMakanBulanFilter.value
+    );
+});
+
+const bpjsFormRef = ref(null);
+const bpjsPickerSearch = ref('');
+const bpjsArmadaFilter = ref(0);
+const bpjsOnlySelected = ref(false);
+const editingBpjsCrewName = ref('');
+const bpjsForm = reactive({
+    bpjs_tk: 0,
+    bpjs_kes: 0,
+    crew_ids: [],
+});
+
+const filteredBpjsPickerCrews = computed(() => {
+    const q = bpjsPickerSearch.value.trim().toLowerCase();
+    return crewSettings.value.filter((c) => {
+        if (bpjsOnlySelected.value && !bpjsForm.crew_ids.includes(c.id)) return false;
+        if (bpjsArmadaFilter.value && c.armada_id !== bpjsArmadaFilter.value) return false;
+        if (
+            q &&
+            !(c.nama || '').toLowerCase().includes(q) &&
+            !(c.nik || '').toLowerCase().includes(q) &&
+            !(c.jabatan || '').toLowerCase().includes(q)
+        ) {
+            return false;
+        }
+        return true;
+    });
+});
+
+const allFilteredBpjsSelected = computed(
+    () =>
+        filteredBpjsPickerCrews.value.length > 0 &&
+        filteredBpjsPickerCrews.value.every((c) => bpjsForm.crew_ids.includes(c.id))
+);
+
+function toggleAllFilteredBpjs(e) {
+    const visibleIds = filteredBpjsPickerCrews.value.map((c) => c.id);
+    if (e.target.checked) {
+        bpjsForm.crew_ids = Array.from(new Set([...bpjsForm.crew_ids, ...visibleIds]));
+    } else {
+        bpjsForm.crew_ids = bpjsForm.crew_ids.filter((id) => !visibleIds.includes(id));
+    }
+}
+
+const filteredBpjsTableCrews = computed(() => {
+    return filteredCrewSettings.value.filter(
+        (c) => Number(c.bpjs_tk || 0) > 0 || Number(c.bpjs_kes || 0) > 0
+    );
+});
+
+function toggleBpjsCrew(id) {
+    const idx = bpjsForm.crew_ids.indexOf(id);
+    if (idx >= 0) {
+        bpjsForm.crew_ids.splice(idx, 1);
+    } else {
+        bpjsForm.crew_ids.push(id);
+    }
+}
+
+function selectAllBpjsCrews() {
+    const visibleIds = filteredBpjsPickerCrews.value.map((c) => c.id);
+    bpjsForm.crew_ids = Array.from(new Set([...bpjsForm.crew_ids, ...visibleIds]));
+}
+
+function clearBpjsCrews() {
+    bpjsForm.crew_ids = [];
+    editingBpjsCrewName.value = '';
+}
+
+function editBpjsCrew(c) {
+    bpjsForm.bpjs_tk = Number(c.bpjs_tk || 0);
+    bpjsForm.bpjs_kes = Number(c.bpjs_kes || 0);
+    bpjsForm.crew_ids = [c.id];
+    editingBpjsCrewName.value = c.nama;
+    bpjsFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEditBpjs() {
+    bpjsForm.bpjs_tk = 0;
+    bpjsForm.bpjs_kes = 0;
+    bpjsForm.crew_ids = [];
+    editingBpjsCrewName.value = '';
+}
+
+async function load() {
+    const q = selectedPeriodeId.value ? `?periode_id=${selectedPeriodeId.value}` : '';
+    const res = await apiRequest(`/api/payroll${q}`);
+    periodes.value = res.periodes || [];
+    if (!selectedPeriodeId.value && res.active_periode_id) {
+        selectedPeriodeId.value = res.active_periode_id;
+    }
+    syncUangMakanDays();
+    slips.value = res.slips || [];
+    kasbonList.value = res.kasbon || [];
+    claimList.value = res.claim || [];
+    potonganCutiList.value = res.potongan_cuti || [];
+    cutiAbsensiList.value = res.cuti_absensi || [];
+    uangMakanList.value = res.uang_makan || [];
+    proyekMaster.value = res.proyek_master || [];
+    armadaList.value = res.armada || [];
+    crewList.value = res.crews || [];
+    crewSettings.value = res.crew_settings || [];
+
+    if (!selectedCrewSetting.value && crewSettings.value.length > 0) {
+        selectCrewSetting(crewSettings.value[0]);
+    } else if (selectedCrewSetting.value) {
+        const refreshed = crewSettings.value.find((x) => x.id === selectedCrewSetting.value.id);
+        if (refreshed) selectCrewSetting(refreshed);
+    }
+}
+
+async function runAction(fn) {
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await fn();
+        notice.value = res.message;
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message;
+    }
+}
+
+const saveCrewMaster = () => {
+    if (!selectedCrewSetting.value) return;
+    return runAction(() =>
+        apiRequest(`/api/payroll/crew/${selectedCrewSetting.value.id}/master`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                tunjangan_tambahan: masterForm.tunjangan_tambahan,
+            }),
+        })
+    );
+};
+
+const saveBpjsBulk = () =>
+    runAction(async () => {
+        const res = await apiRequest('/api/payroll/bpjs/bulk', {
+            method: 'POST',
+            body: JSON.stringify({
+                crew_ids: bpjsForm.crew_ids,
+                bpjs_tk: Number(bpjsForm.bpjs_tk || 0),
+                bpjs_kes: Number(bpjsForm.bpjs_kes || 0),
+            }),
+        });
+        bpjsForm.crew_ids = [];
+        editingBpjsCrewName.value = '';
+        return res;
+    });
+
+const deleteBpjsCrew = (c) => {
+    if (!window.confirm(`Hapus potongan BPJS untuk ${c.nama}?`)) return;
+    runAction(() => apiRequest(`/api/payroll/crew/${c.id}/bpjs`, { method: 'DELETE' }));
+};
+
+function editPeriode(p) {
+    editingPeriodeId.value = p.id;
+    periodeForm.nama = p.nama;
+    periodeForm.tanggal_mulai = p.tanggal_mulai;
+    periodeForm.tanggal_selesai = p.tanggal_selesai;
+    periodeFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEditPeriode() {
+    editingPeriodeId.value = null;
+    periodeForm.nama = '';
+    periodeForm.tanggal_mulai = todayStr();
+    periodeForm.tanggal_selesai = todayStr();
+}
+
+const savePeriode = () =>
+    runAction(async () => {
+        const isEdit = Boolean(editingPeriodeId.value);
+        const url = isEdit ? `/api/payroll/periode/${editingPeriodeId.value}` : '/api/payroll/periode';
+        const method = isEdit ? 'PUT' : 'POST';
+        const res = await apiRequest(url, { method, body: JSON.stringify(periodeForm) });
+        cancelEditPeriode();
+        return res;
+    });
+
+const deletePeriode = (p) => {
+    if (!window.confirm(`Hapus periode "${p.nama}" beserta slip gaji draft di dalamnya?`)) return;
+    if (editingPeriodeId.value === p.id) cancelEditPeriode();
+    runAction(() => apiRequest(`/api/payroll/periode/${p.id}`, { method: 'DELETE' }));
+};
+
+const generate = (id) => runAction(() => apiRequest(`/api/payroll/periode/${id}/generate`, { method: 'POST' }));
+const closePeriode = (id) => runAction(() => apiRequest(`/api/payroll/periode/${id}/close`, { method: 'POST' }));
+const reopenPeriode = (p) => {
+    if (!window.confirm(`Buka kembali periode cut off "${p.nama}" agar slip gaji bisa dihitung ulang?`)) return;
+    runAction(() => apiRequest(`/api/payroll/periode/${p.id}/reopen`, { method: 'POST' }));
+};
+
+function editKasbon(k) {
+    editingKasbonId.value = k.id;
+    kasbonForm.crew_id = k.crew_id;
+    kasbonForm.tanggal = k.tanggal;
+    kasbonForm.nominal = Number(k.nominal || 0);
+    kasbonForm.jumlah_cicilan = Number(k.jumlah_cicilan || 1);
+    kasbonForm.keterangan = k.keterangan || '';
+    kasbonFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEditKasbon() {
+    editingKasbonId.value = null;
+    kasbonForm.crew_id = null;
+    kasbonForm.tanggal = todayStr();
+    kasbonForm.nominal = 0;
+    kasbonForm.jumlah_cicilan = 1;
+    kasbonForm.keterangan = '';
+}
+
+const saveKasbon = () =>
+    runAction(async () => {
+        const isEdit = Boolean(editingKasbonId.value);
+        const url = isEdit ? `/api/payroll/kasbon/${editingKasbonId.value}` : '/api/payroll/kasbon';
+        const method = isEdit ? 'PUT' : 'POST';
+        const res = await apiRequest(url, { method, body: JSON.stringify(kasbonForm) });
+        cancelEditKasbon();
+        return res;
+    });
+
+const deleteKasbon = (k) => {
+    if (!window.confirm(`Hapus kasbon ${k.crew?.nama}?`)) return;
+    if (editingKasbonId.value === k.id) cancelEditKasbon();
+    runAction(() => apiRequest(`/api/payroll/kasbon/${k.id}`, { method: 'DELETE' }));
+};
+
+function editClaim(cl) {
+    editingClaimId.value = cl.id;
+    claimForm.crew_id = cl.crew_id;
+    claimForm.tanggal = cl.tanggal;
+    claimForm.nominal = Number(cl.nominal || 0);
+    claimForm.jumlah_cicilan = Number(cl.jumlah_cicilan || 1);
+    claimForm.keterangan = cl.keterangan || '';
+    claimFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEditClaim() {
+    editingClaimId.value = null;
+    claimForm.crew_id = null;
+    claimForm.tanggal = todayStr();
+    claimForm.nominal = 0;
+    claimForm.jumlah_cicilan = 1;
+    claimForm.keterangan = '';
+}
+
+const saveClaim = () =>
+    runAction(async () => {
+        const isEdit = Boolean(editingClaimId.value);
+        const url = isEdit ? `/api/payroll/claim/${editingClaimId.value}` : '/api/payroll/claim';
+        const method = isEdit ? 'PUT' : 'POST';
+        const res = await apiRequest(url, { method, body: JSON.stringify(claimForm) });
+        cancelEditClaim();
+        return res;
+    });
+
+const deleteClaim = (cl) => {
+    if (!window.confirm(`Hapus klaim ${cl.crew?.nama}?`)) return;
+    if (editingClaimId.value === cl.id) cancelEditClaim();
+    runAction(() => apiRequest(`/api/payroll/claim/${cl.id}`, { method: 'DELETE' }));
+};
+
+const savePotonganCuti = () =>
+    runAction(async () => {
+        const res = await apiRequest('/api/payroll/cuti', { method: 'POST', body: JSON.stringify(cutiForm) });
+        cutiForm.nominal = 0;
+        cutiForm.keterangan = '';
+        return res;
+    });
+
+const deletePotonganCuti = (ct) => {
+    if (!window.confirm(`Hapus potongan cuti ${ct.crew?.nama}?`)) return;
+    runAction(() => apiRequest(`/api/payroll/cuti/${ct.id}`, { method: 'DELETE' }));
+};
+
+const saveUangMakan = () =>
+    runAction(async () => {
+        const res = await apiRequest('/api/payroll/uang-makan', {
+            method: 'POST',
+            body: JSON.stringify(uangMakanForm),
+        });
+        uangMakanForm.crew_ids = [];
+        uangMakanForm.keterangan = '';
+        syncUangMakanDays();
+        return res;
+    });
+
+const deleteUangMakan = (um) => {
+    if (!window.confirm(`Hapus uang makan ${um.crew?.nama} (${um.proyek_status?.nama})?`)) return;
+    runAction(() => apiRequest(`/api/payroll/uang-makan/${um.id}`, { method: 'DELETE' }));
+};
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function formatAngka(val) {
+    return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.round(Number(val || 0)));
+}
+
+function formatPrintTimestamp() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function buildSlipPrintHtml(slipList) {
+    const printedAt = formatPrintTimestamp();
+    const logoFullUrl = `${window.location.origin}/images/rimasa-logo.png`;
+    const logoIconUrl = `${window.location.origin}/images/rimasa-icon.png`;
+
+    const pages = slipList
+        .map((s) => {
+            const pendapatan = (s.details || []).filter((x) => x.jenis === 'pendapatan');
+            const pengurang = (s.details || []).filter((x) => x.jenis === 'pengurang' && Number(x.nominal) > 0);
+
+            const pendapatanRows = pendapatan.length
+                ? pendapatan
+                      .map(
+                          (d) =>
+                              `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`
+                      )
+                      .join('')
+                : `<tr><td colspan="2" class="muted">-</td></tr>`;
+
+            const pengurangRows = pengurang.length
+                ? pengurang
+                      .map(
+                          (d) =>
+                              `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`
+                      )
+                      .join('')
+                : `<tr><td colspan="2" class="muted">-</td></tr>`;
+
+            const armadaLabel = s.crew?.armada ? `${s.crew.armada.kode} - ${s.crew.armada.nama}` : 'Crew';
+            const noRekLabel = [s.crew?.nama_bank, s.crew?.no_rekening].filter(Boolean).join(' ') || '-';
+            const atasNama = (s.crew?.nama_pemilik_rekening || s.crew?.nama || '-').toUpperCase();
+            const crewNama = (s.crew?.nama || '-').toUpperCase();
+            const jabatanNama = (s.crew?.jabatan?.nama || '-').toUpperCase();
+            const periodeNama = s.periode?.nama || '-';
+            const noTransaksi = `SG-${String(s.periode_cutoff_id ?? s.periode?.id ?? 0).padStart(2, '0')}-${String(s.id ?? 0).padStart(5, '0')}`;
+
+            return `
+                <section class="slip-page">
+                    <div class="slip-box">
+                        <!-- Header -->
+                        <div class="slip-head">
+                            <div class="brand">
+                                <img src="${escapeHtml(logoFullUrl)}" alt="RIMASA" class="brand-logo-full" />
+                            </div>
+                            <div class="doc-title">SLIP GAJI</div>
+                        </div>
+
+                        <!-- Metadata 2 Kolom -->
+                        <div class="meta-grid">
+                            <table class="meta-tbl">
+                                <tr><td class="lbl">Armada / Divisi</td><td class="sep">:</td><td>${escapeHtml(armadaLabel)}</td></tr>
+                                <tr><td class="lbl">Periode</td><td class="sep">:</td><td>${escapeHtml(periodeNama)}</td></tr>
+                                <tr><td class="lbl">Jabatan</td><td class="sep">:</td><td>${escapeHtml(jabatanNama)}</td></tr>
+                                <tr><td class="lbl">No Rek</td><td class="sep">:</td><td>${escapeHtml(noRekLabel)}</td></tr>
+                            </table>
+                            <table class="meta-tbl">
+                                <tr><td class="lbl">NIK</td><td class="sep">:</td><td>${escapeHtml(s.crew?.nik || '-')}</td></tr>
+                                <tr><td class="lbl">Nama</td><td class="sep">:</td><td class="bold">${escapeHtml(crewNama)}</td></tr>
+                                <tr><td class="lbl">No Transaksi</td><td class="sep">:</td><td>${escapeHtml(noTransaksi)}</td></tr>
+                                <tr><td class="lbl">Atas Nama</td><td class="sep">:</td><td>${escapeHtml(atasNama)}</td></tr>
+                            </table>
+                        </div>
+
+                        <!-- Rincian Penerimaan & Potongan -->
+                        <div class="body-wrap">
+                            <div class="watermark">
+                                <img src="${escapeHtml(logoIconUrl)}" alt="" class="watermark-img" />
+                            </div>
+                            <div class="columns">
+                                <div>
+                                    <div class="sec-head">Penerimaan ( + )</div>
+                                    <table class="item-tbl">
+                                        <tbody>${pendapatanRows}</tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <td class="tot-lbl">Total Penerimaan</td>
+                                                <td class="num bold">${escapeHtml(formatAngka(s.total_pendapatan))}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                                <div>
+                                    <div class="sec-head">Potongan ( - )</div>
+                                    <table class="item-tbl">
+                                        <tbody>${pengurangRows}</tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <td class="tot-lbl">Total Potongan</td>
+                                                <td class="num bold">${escapeHtml(formatAngka(s.total_pengurang))}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Gaji Diterima & Keterangan -->
+                            <div class="net-row">
+                                <div class="net-left">
+                                    <span class="net-underline">Gaji yang diterima:</span>
+                                    <span class="net-underline num">Rp ${escapeHtml(formatAngka(s.gaji_bersih))}</span>
+                                </div>
+                                <div class="net-right">
+                                    <span>Ket: GAJI CREW ${escapeHtml(periodeNama.toUpperCase())}</span>
+                                    <span>Tgl. Cetak : ${escapeHtml(printedAt)}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Garis Potong -->
+                        <div class="cut-line">
+                            <span class="scissors">&#9986;</span>
+                        </div>
+
+                        <!-- Bagian Bawah (Bukti Penyerahan / Tanda Tangan) -->
+                        <div class="stub-grid">
+                            <table class="meta-tbl stub-meta">
+                                <tr><td class="lbl">Periode</td><td class="sep">:</td><td>${escapeHtml(periodeNama)}</td></tr>
+                                <tr><td class="lbl">NIK</td><td class="sep">:</td><td>${escapeHtml(s.crew?.nik || '-')}</td></tr>
+                                <tr><td class="lbl">Nama</td><td class="sep">:</td><td class="bold">${escapeHtml(crewNama)}</td></tr>
+                                <tr><td class="lbl">Jabatan</td><td class="sep">:</td><td>${escapeHtml(jabatanNama)}</td></tr>
+                                <tr><td class="lbl">Armada</td><td class="sep">:</td><td>${escapeHtml(armadaLabel)}</td></tr>
+                            </table>
+
+                            <div class="stub-right">
+                                <div class="stub-net">
+                                    <span class="net-underline">Gaji yang diterima:</span>
+                                    <span class="net-underline num">Rp ${escapeHtml(formatAngka(s.gaji_bersih))}</span>
+                                </div>
+                                <div class="sign-grid">
+                                    <div class="sign-col">
+                                        <div>Diserahkan oleh,</div>
+                                        <div class="sign-space"></div>
+                                        <div>( .................................... )</div>
+                                    </div>
+                                    <div class="sign-col">
+                                        <div>Diterima oleh,</div>
+                                        <div class="sign-space"></div>
+                                        <div class="bold">${escapeHtml(crewNama)}</div>
+                                        <div class="stamp">Tgl. Cetak : ${escapeHtml(printedAt)}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            `;
+        })
+        .join('');
+
+    return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Slip Gaji Crew — Rimasa</title>
+<style>
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 11px; line-height: 1.35; }
+    .slip-page { page-break-after: always; break-after: page; }
+    .slip-page:last-child { page-break-after: auto; break-after: auto; }
+    .slip-box { border: 1.5px solid #111827; background: #ffffff; }
+    .slip-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1.5px solid #111827; }
+    .brand { display: flex; align-items: center; }
+    .brand-logo-full { height: 26px; width: auto; object-fit: contain; display: block; }
+    .doc-title { font-size: 13px; font-weight: 700; letter-spacing: 0.6px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 8px 14px; border-bottom: 1.5px solid #111827; }
+    .meta-tbl { width: 100%; border-collapse: collapse; }
+    .meta-tbl td { padding: 1.5px 0; vertical-align: top; }
+    .meta-tbl .lbl { width: 92px; color: #374151; }
+    .meta-tbl .sep { width: 10px; text-align: center; }
+    .body-wrap { position: relative; padding: 10px 14px 28px; min-height: 210px; }
+    .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; user-select: none; }
+    .watermark-img { width: 148px; height: 148px; object-fit: contain; opacity: 0.11; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .columns { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .sec-head { font-weight: 700; font-style: italic; margin-bottom: 5px; }
+    .item-tbl { width: 100%; border-collapse: collapse; }
+    .item-tbl td { padding: 2px 0; vertical-align: top; }
+    .item-tbl tfoot td { border-top: 1px solid #111827; padding-top: 4px; }
+    .tot-lbl { font-weight: 700; font-style: italic; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bold { font-weight: 700; }
+    .muted { color: #9ca3af; }
+    .net-row { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 22px; align-items: baseline; }
+    .net-left { display: flex; justify-content: space-between; align-items: baseline; }
+    .net-underline { font-size: 12px; font-weight: 700; font-style: italic; text-decoration: underline; }
+    .net-right { display: flex; justify-content: space-between; font-size: 9.5px; color: #374151; gap: 8px; }
+    .cut-line { position: relative; border-top: 1px dashed #6b7280; margin: 4px 0 0; height: 1px; }
+    .scissors { position: absolute; left: 8px; top: -9px; background: #ffffff; padding: 0 3px; font-size: 13px; color: #111827; line-height: 1; }
+    .stub-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; padding: 12px 14px 10px; }
+    .stub-meta .lbl { width: 64px; }
+    .stub-right { display: flex; flex-direction: column; justify-content: space-between; }
+    .stub-net { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: center; font-size: 10.5px; }
+    .sign-space { height: 42px; }
+    .stamp { font-size: 9px; color: #4b5563; margin-top: 2px; }
+</style>
+</head>
+<body>${pages}</body>
+</html>`;
+}
+
+function printSlips(slipList) {
+    if (!slipList || !slipList.length) return;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(buildSlipPrintHtml(slipList));
+    doc.close();
+
+    const triggerPrint = () => {
+        if (iframe.dataset.printed) return;
+        iframe.dataset.printed = '1';
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+        }, 1200);
+    };
+
+    const imgs = Array.from(doc.images || []);
+    if (imgs.length === 0) {
+        setTimeout(triggerPrint, 150);
+    } else {
+        let loaded = 0;
+        const done = () => {
+            loaded++;
+            if (loaded >= imgs.length) setTimeout(triggerPrint, 80);
+        };
+        imgs.forEach((img) => {
+            if (img.complete) done();
+            else {
+                img.onload = done;
+                img.onerror = done;
+            }
+        });
+        setTimeout(triggerPrint, 1500);
+    }
+}
+
+function printSlip() {
+    if (!selectedSlip.value) return;
+    printSlips([selectedSlip.value]);
+}
+
+function printAllSlips() {
+    printSlips(filteredSlips.value);
+}
+
+onMounted(load);
+</script>
