@@ -127,9 +127,18 @@
                         />
                     </div>
                     <div
-                        class="flex items-center justify-end gap-2"
+                        class="flex flex-wrap items-center justify-end gap-2"
                         :class="canViewSensitive ? 'sm:col-span-2 lg:col-span-2' : 'sm:col-span-2 lg:col-span-4 pt-1 border-t border-slate-100'"
                     >
+                        <button
+                            v-if="!editingCrewId && authStore.can(pageKey, 'create')"
+                            type="button"
+                            @click="openImportCrewModal"
+                            class="inline-flex items-center gap-1.5 px-3.5 h-[38px] rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            <FileSpreadsheet class="w-4 h-4" />
+                            Import Excel
+                        </button>
                         <button
                             v-if="editingCrewId"
                             type="button"
@@ -945,12 +954,169 @@
                 </form>
             </div>
         </div>
+
+        <!-- Modal Import Excel Data Crew -->
+        <div
+            v-if="importModalOpen"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @click.self="closeImportCrewModal"
+        >
+            <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <FileSpreadsheet class="w-4 h-4 text-emerald-600 shrink-0" />
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Import Excel Data Crew</h3>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Unggah file <span class="font-mono">.xlsx</span> atau <span class="font-mono">.csv</span> untuk menambahkan banyak data crew sekaligus. Jabatan baru otomatis ditambahkan.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="downloadCrewTemplate"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer"
+                    >
+                        <Download class="w-3.5 h-3.5" />
+                        Unduh Template Excel (.xlsx)
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                    <!-- Upload Area -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-800">
+                                {{ importFileName || 'Pilih file Excel (.xlsx) atau CSV (.csv)' }}
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                Kolom wajib: <strong>PIN</strong>, <strong>NIK</strong>, <strong>Nama Karyawan</strong>, <strong>Jabatan</strong>. Opsional: Tanggal Join, Nama Bank, Nomor Rekening, Nama Pemilik Rekening<span v-if="canViewSensitive">, Gaji Pokok, PPh</span>.
+                            </div>
+                        </div>
+                        <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer shrink-0">
+                            <Upload class="w-3.5 h-3.5" />
+                            {{ importParsing ? 'Membaca File...' : 'Pilih File Excel' }}
+                            <input
+                                ref="importFileInput"
+                                type="file"
+                                accept=".xlsx,.csv"
+                                class="hidden"
+                                @change="onImportFileChange"
+                            />
+                        </label>
+                    </div>
+
+                    <div v-if="importError" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                        {{ importError }}
+                    </div>
+
+                    <div v-if="importResult" class="p-3.5 rounded-xl border space-y-2 text-xs" :class="importResult.errors?.length ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800'">
+                        <div class="font-bold">{{ importResult.message }}</div>
+                        <ul v-if="importResult.errors?.length" class="list-disc pl-5 space-y-0.5 text-[11px] text-rose-700 max-h-36 overflow-y-auto">
+                            <li v-for="(err, i) in importResult.errors" :key="i">{{ err }}</li>
+                        </ul>
+                    </div>
+
+                    <!-- Opsi Update & Ringkasan Preview -->
+                    <div v-if="importRows.length" class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold tabular-nums">
+                                    Total terbaca: {{ importRows.length }} baris
+                                </span>
+                                <span class="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 font-semibold tabular-nums">
+                                    Siap import: {{ validImportRowsCount }}
+                                </span>
+                                <span v-if="invalidImportRowsCount > 0" class="px-2.5 py-1 rounded-md bg-rose-100 text-rose-700 font-semibold tabular-nums">
+                                    Perlu dicek: {{ invalidImportRowsCount }}
+                                </span>
+                            </div>
+                            <label v-if="authStore.can(pageKey, 'edit')" class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                <input v-model="importUpdateExisting" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+                                Perbarui data jika NIK / PIN sudah terdaftar
+                            </label>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+                                        <tr>
+                                            <th class="px-3 py-2">Baris</th>
+                                            <th class="px-3 py-2">PIN</th>
+                                            <th class="px-3 py-2">NIK</th>
+                                            <th class="px-3 py-2">Nama Karyawan</th>
+                                            <th class="px-3 py-2">Jabatan</th>
+                                            <th class="px-3 py-2">Tgl Join</th>
+                                            <th class="px-3 py-2">Bank &amp; Rekening</th>
+                                            <th v-if="canViewSensitive" class="px-3 py-2 text-right">Gaji Pokok</th>
+                                            <th v-if="canViewSensitive" class="px-3 py-2 text-right">PPh</th>
+                                            <th class="px-3 py-2">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr
+                                            v-for="r in importRows.slice(0, 100)"
+                                            :key="r.row_number"
+                                            :class="r._issue ? 'bg-rose-50/60' : 'hover:bg-slate-50'"
+                                        >
+                                            <td class="px-3 py-1.5 text-slate-400 tabular-nums">{{ r.row_number }}</td>
+                                            <td class="px-3 py-1.5 font-mono font-semibold text-slate-800 whitespace-nowrap">{{ r.pin || '-' }}</td>
+                                            <td class="px-3 py-1.5 font-mono text-slate-700 whitespace-nowrap">{{ r.nik || '-' }}</td>
+                                            <td class="px-3 py-1.5 font-medium text-slate-900 whitespace-nowrap">{{ r.nama || '-' }}</td>
+                                            <td class="px-3 py-1.5 text-slate-700 whitespace-nowrap">{{ r.jabatan || '-' }}</td>
+                                            <td class="px-3 py-1.5 text-slate-600 tabular-nums whitespace-nowrap">{{ r.tgl_hired || '(hari ini)' }}</td>
+                                            <td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">
+                                                {{ r.nama_bank || '-' }} · {{ r.no_rekening || '-' }}
+                                                <div v-if="r.nama_pemilik_rekening" class="text-[10px] text-slate-400">a.n. {{ r.nama_pemilik_rekening }}</div>
+                                            </td>
+                                            <td v-if="canViewSensitive" class="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
+                                                {{ r.gaji_pokok ? formatRupiah(r.gaji_pokok) : '-' }}
+                                            </td>
+                                            <td v-if="canViewSensitive" class="px-3 py-1.5 text-right tabular-nums whitespace-nowrap">
+                                                {{ r.pph ? formatRupiah(r.pph) : '-' }}
+                                            </td>
+                                            <td class="px-3 py-1.5 whitespace-nowrap">
+                                                <span v-if="r._issue" class="text-[11px] font-semibold text-rose-600">{{ r._issue }}</span>
+                                                <span v-else class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold">Valid</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div v-if="importRows.length > 100" class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
+                                Menampilkan 100 baris pertama dari total {{ importRows.length }} baris (semua baris tetap akan di-import).
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="closeImportCrewModal"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                        Tutup
+                    </button>
+                    <button
+                        type="button"
+                        @click="submitCrewImport"
+                        :disabled="!importRows.length || importSubmitting"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        <Upload class="w-3.5 h-3.5" />
+                        {{ importSubmitting ? 'Mengimpor...' : `Import ${importRows.length} Data Crew` }}
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { CalendarDays, Pencil, SlidersHorizontal, Trash2, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
+import { CalendarDays, Download, FileSpreadsheet, Pencil, SlidersHorizontal, Trash2, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
@@ -972,6 +1138,330 @@ const notice = ref('');
 const errorMsg = ref('');
 const crews = ref([]);
 const canViewSensitive = ref(false);
+
+// State Import Excel Crew
+const importModalOpen = ref(false);
+const importFileInput = ref(null);
+const importFileName = ref('');
+const importParsing = ref(false);
+const importSubmitting = ref(false);
+const importUpdateExisting = ref(false);
+const importError = ref('');
+const importResult = ref(null);
+const importRows = ref([]);
+
+const validImportRowsCount = computed(() => importRows.value.filter((r) => !r._issue).length);
+const invalidImportRowsCount = computed(() => importRows.value.filter((r) => Boolean(r._issue)).length);
+
+function openImportCrewModal() {
+    importModalOpen.value = true;
+    importError.value = '';
+    importResult.value = null;
+}
+
+function closeImportCrewModal() {
+    importModalOpen.value = false;
+    importFileName.value = '';
+    importRows.value = [];
+    importError.value = '';
+    importResult.value = null;
+    if (importFileInput.value) importFileInput.value.value = '';
+}
+
+function normalizeHeader(h) {
+    return String(h || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+function cellToText(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'string') return val.trim();
+    if (typeof val === 'number') return String(val).trim();
+    if (val instanceof Date) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    if (typeof val === 'object') {
+        if (val.text !== undefined) return String(val.text).trim();
+        if (Array.isArray(val.richText)) return val.richText.map((x) => x.text || '').join('').trim();
+        if (val.result !== undefined) return cellToText(val.result);
+    }
+    return String(val).trim();
+}
+
+function cellToDateString(val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    const s = cellToText(val);
+    if (!s) return '';
+    // YYYY-MM-DD
+    if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(s)) {
+        const [y, m, d] = s.split('-');
+        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    }
+    // DD/MM/YYYY or DD-MM-YYYY
+    const m1 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (m1) {
+        const d = m1[1].padStart(2, '0');
+        const m = m1[2].padStart(2, '0');
+        const y = m1[3].length === 2 ? `20${m1[3]}` : m1[3];
+        return `${y}-${m}-${d}`;
+    }
+    return s;
+}
+
+function cellToNumber(val) {
+    if (val === null || val === undefined || val === '') return null;
+    if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+    const raw = cellToText(val).replace(/rp\.?/gi, '').replace(/\s+/g, '');
+    if (!raw) return null;
+    // Handle Indonesian thousands dots (e.g. 6.000.000) vs decimals
+    const cleaned = raw.replace(/\.(?=\d{3}(\D|$))/g, '').replace(/,/g, '.').replace(/[^0-9.\-]/g, '');
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num >= 0 ? num : null;
+}
+
+function mapHeaderKey(h) {
+    const n = normalizeHeader(h);
+    if (['pin', 'no pin', 'nomor pin', 'id pin', 'kode pin'].includes(n)) return 'pin';
+    if (['nik', 'no nik', 'nomor nik', 'nomor induk', 'nomor induk karyawan', 'id karyawan'].includes(n)) return 'nik';
+    if (['nama', 'nama karyawan', 'nama crew', 'nama lengkap', 'karyawan'].includes(n)) return 'nama';
+    if (['jabatan', 'posisi', 'position', 'role'].includes(n)) return 'jabatan';
+    if (['tanggal join', 'tgl join', 'tgl masuk', 'tanggal masuk', 'tgl hired', 'tanggal hired', 'join date', 'hire date'].includes(n)) return 'tgl_hired';
+    if (['nama bank', 'bank'].includes(n)) return 'nama_bank';
+    if (['nomor rekening', 'no rekening', 'no rek', 'norek', 'rekening', 'account number'].includes(n)) return 'no_rekening';
+    if (['nama pemilik rekening', 'pemilik rekening', 'atas nama', 'a n', 'an', 'nama rekening', 'account name'].includes(n)) return 'nama_pemilik_rekening';
+    if (['gaji pokok', 'gaji', 'gaji pokok bulan', 'gaji pokok rp', 'basic salary'].includes(n) || n.startsWith('gaji pokok')) return 'gaji_pokok';
+    if (['pph', 'pph 21', 'pph21', 'pajak', 'pph bulan', 'pph rp'].includes(n) || n.startsWith('pph')) return 'pph';
+    return null;
+}
+
+function parseCsvLines(text) {
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() !== '');
+    if (!lines.length) return [];
+    const delim = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
+    return lines.map((line) => {
+        const out = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+                if (inQuotes && line[i + 1] === '"') {
+                    cur += '"';
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (ch === delim && !inQuotes) {
+                out.push(cur.trim());
+                cur = '';
+            } else {
+                cur += ch;
+            }
+        }
+        out.push(cur.trim());
+        return out;
+    });
+}
+
+async function onImportFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    importFileName.value = file.name;
+    importError.value = '';
+    importResult.value = null;
+    importRows.value = [];
+    importParsing.value = true;
+
+    try {
+        let matrix = [];
+        if (file.name.toLowerCase().endsWith('.csv')) {
+            const text = await file.text();
+            matrix = parseCsvLines(text);
+        } else {
+            const ExcelJS = (await import('exceljs')).default;
+            const wb = new ExcelJS.Workbook();
+            await wb.xlsx.load(await file.arrayBuffer());
+            const ws = wb.worksheets[0];
+            if (!ws) throw new Error('Worksheet tidak ditemukan di file Excel.');
+            ws.eachRow({ includeEmpty: false }, (row) => {
+                const vals = [];
+                for (let c = 1; c <= row.cellCount; c++) {
+                    vals.push(row.getCell(c).value);
+                }
+                matrix.push(vals);
+            });
+        }
+
+        if (matrix.length < 2) {
+            throw new Error('File tidak memiliki baris data (minimal 1 baris header + 1 baris data).');
+        }
+
+        const headers = matrix[0].map((h) => mapHeaderKey(cellToText(h)));
+        if (!headers.includes('nik') || !headers.includes('nama') || !headers.includes('pin')) {
+            throw new Error('Header wajib tidak lengkap. Pastikan baris pertama memiliki kolom: PIN, NIK, Nama Karyawan, dan Jabatan (gunakan Template Excel agar format pasti sesuai).');
+        }
+
+        const parsed = [];
+        const seenPin = new Set();
+        const seenNik = new Set();
+
+        for (let i = 1; i < matrix.length; i++) {
+            const rawRow = matrix[i];
+            const obj = {
+                row_number: i + 1,
+                pin: '',
+                nik: '',
+                nama: '',
+                jabatan: '',
+                tgl_hired: '',
+                nama_bank: '',
+                no_rekening: '',
+                nama_pemilik_rekening: '',
+                gaji_pokok: null,
+                pph: null,
+                _issue: '',
+            };
+            headers.forEach((key, colIdx) => {
+                if (!key) return;
+                const val = rawRow[colIdx];
+                if (key === 'tgl_hired') obj[key] = cellToDateString(val);
+                else if (key === 'gaji_pokok' || key === 'pph') obj[key] = cellToNumber(val);
+                else obj[key] = cellToText(val);
+            });
+
+            if (!obj.pin && !obj.nik && !obj.nama && !obj.jabatan) continue;
+
+            const issues = [];
+            if (!obj.pin) issues.push('PIN kosong');
+            if (!obj.nik) issues.push('NIK kosong');
+            if (!obj.nama) issues.push('Nama kosong');
+            if (!obj.jabatan) issues.push('Jabatan kosong');
+            if (obj.pin && seenPin.has(obj.pin.toLowerCase())) issues.push('PIN duplikat di file');
+            if (obj.nik && seenNik.has(obj.nik.toLowerCase())) issues.push('NIK duplikat di file');
+            if (obj.pin) seenPin.add(obj.pin.toLowerCase());
+            if (obj.nik) seenNik.add(obj.nik.toLowerCase());
+
+            obj._issue = issues.join(', ');
+            parsed.push(obj);
+        }
+
+        if (!parsed.length) {
+            throw new Error('Tidak ada baris data crew yang ditemukan di dalam file.');
+        }
+
+        importRows.value = parsed;
+    } catch (err) {
+        importError.value = err?.message || 'Gagal membaca file Excel. Pastikan file berformat .xlsx atau .csv yang valid.';
+    } finally {
+        importParsing.value = false;
+    }
+}
+
+async function downloadCrewTemplate() {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Template Master Crew');
+
+    const columns = [
+        { header: 'PIN', key: 'pin', width: 12 },
+        { header: 'NIK', key: 'nik', width: 18 },
+        { header: 'Nama Karyawan', key: 'nama', width: 26 },
+        { header: 'Jabatan', key: 'jabatan', width: 22 },
+        { header: 'Tanggal Join', key: 'tgl_hired', width: 15 },
+        { header: 'Nama Bank', key: 'nama_bank', width: 16 },
+        { header: 'Nomor Rekening', key: 'no_rekening', width: 22 },
+        { header: 'Nama Pemilik Rekening', key: 'nama_pemilik_rekening', width: 26 },
+    ];
+    if (canViewSensitive.value) {
+        columns.push(
+            { header: 'Gaji Pokok', key: 'gaji_pokok', width: 16 },
+            { header: 'PPh', key: 'pph', width: 14 }
+        );
+    }
+    ws.columns = columns;
+
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+    headerRow.height = 24;
+
+    ws.addRow({
+        pin: '1001',
+        nik: 'RMS-001',
+        nama: 'Budi Santoso',
+        jabatan: 'Nakhoda',
+        tgl_hired: '2026-01-15',
+        nama_bank: 'BCA',
+        no_rekening: '1234567890',
+        nama_pemilik_rekening: 'Budi Santoso',
+        ...(canViewSensitive.value ? { gaji_pokok: 8500000, pph: 150000 } : {}),
+    });
+    ws.addRow({
+        pin: '1002',
+        nik: 'RMS-002',
+        nama: 'Ahmad Fauzi',
+        jabatan: 'Operator Crane',
+        tgl_hired: '2026-02-01',
+        nama_bank: 'Mandiri',
+        no_rekening: '9876543210',
+        nama_pemilik_rekening: 'Ahmad Fauzi',
+        ...(canViewSensitive.value ? { gaji_pokok: 6500000, pph: 75000 } : {}),
+    });
+
+    // Format text columns so Excel doesn't turn long account numbers / PIN into scientific notation
+    ['pin', 'nik', 'no_rekening', 'tgl_hired'].forEach((k) => {
+        ws.getColumn(k).numFmt = '@';
+    });
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Template_Import_Master_Crew.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+async function submitCrewImport() {
+    if (!importRows.value.length || importSubmitting.value) return;
+    importSubmitting.value = true;
+    importError.value = '';
+    importResult.value = null;
+    try {
+        const res = await apiRequest('/api/crews/import', {
+            method: 'POST',
+            body: JSON.stringify({
+                update_existing: importUpdateExisting.value,
+                rows: importRows.value.map(({ _issue, ...clean }) => clean),
+            }),
+        });
+        importResult.value = res;
+        notice.value = res.message;
+        await load();
+        if (!res.errors?.length) {
+            importRows.value = [];
+            importFileName.value = '';
+            if (importFileInput.value) importFileInput.value.value = '';
+        }
+    } catch (err) {
+        importError.value = err?.message || 'Gagal mengimpor data crew.';
+    } finally {
+        importSubmitting.value = false;
+    }
+}
 const masters = reactive({ jabatan: [], armada: [], jenis_aset: [], proyek_status: [], lokasi: [] });
 
 const canEditOrDelete = computed(() => authStore.can(pageKey.value, 'edit') || authStore.can(pageKey.value, 'delete'));

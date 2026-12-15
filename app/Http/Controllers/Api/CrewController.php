@@ -114,6 +114,158 @@ class CrewController extends Controller
         return response()->json(['message' => 'Data crew berhasil ditambahkan.', 'id' => $crew->id], 201);
     }
 
+    public function import(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'update_existing' => ['sometimes', 'boolean'],
+            'rows' => ['required', 'array', 'min:1', 'max:2000'],
+            'rows.*.pin' => ['nullable', 'string', 'max:20'],
+            'rows.*.nik' => ['nullable', 'string', 'max:40'],
+            'rows.*.nama' => ['nullable', 'string', 'max:120'],
+            'rows.*.jabatan' => ['nullable', 'string', 'max:100'],
+            'rows.*.tgl_hired' => ['nullable', 'string', 'max:30'],
+            'rows.*.nama_bank' => ['nullable', 'string', 'max:80'],
+            'rows.*.no_rekening' => ['nullable', 'string', 'max:60'],
+            'rows.*.nama_pemilik_rekening' => ['nullable', 'string', 'max:120'],
+            'rows.*.gaji_pokok' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.pph' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.row_number' => ['nullable', 'integer'],
+        ]);
+
+        $updateExisting = (bool) ($payload['update_existing'] ?? false);
+        $canEdit = $request->user()->hasPagePermission('master_crew', 'edit');
+        $canViewSensitive = $request->user()->hasPagePermission('slip_gaji', 'view');
+
+        // Cache jabatan case-insensitively
+        $jabatanMap = [];
+        foreach (Jabatan::all() as $j) {
+            $jabatanMap[mb_strtolower(trim($j->nama))] = $j->id;
+        }
+
+        $inserted = 0;
+        $updated = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($payload['rows'] as $idx => $r) {
+            $rowNum = $r['row_number'] ?? ($idx + 2);
+            $pin = trim((string) ($r['pin'] ?? ''));
+            $nik = trim((string) ($r['nik'] ?? ''));
+            $nama = trim((string) ($r['nama'] ?? ''));
+            $jabatanNama = trim((string) ($r['jabatan'] ?? ''));
+            $namaBank = trim((string) ($r['nama_bank'] ?? ''));
+            $noRek = trim((string) ($r['no_rekening'] ?? ''));
+            $pemilikRek = trim((string) ($r['nama_pemilik_rekening'] ?? ''));
+            $rawTgl = trim((string) ($r['tgl_hired'] ?? ''));
+
+            if ($pin === '' || $nik === '' || $nama === '') {
+                $skipped++;
+                $errors[] = "Baris {$rowNum}: PIN, NIK, dan Nama Karyawan wajib diisi.";
+                continue;
+            }
+
+            if ($jabatanNama === '') {
+                $skipped++;
+                $errors[] = "Baris {$rowNum} ({$nama}): Jabatan wajib diisi.";
+                continue;
+            }
+
+            $tglHired = null;
+            if ($rawTgl !== '') {
+                try {
+                    $tglHired = Carbon::parse($rawTgl)->toDateString();
+                } catch (\Throwable) {
+                    $skipped++;
+                    $errors[] = "Baris {$rowNum} ({$nama}): Format Tanggal Join tidak valid ({$rawTgl}).";
+                    continue;
+                }
+            } else {
+                $tglHired = now()->toDateString();
+            }
+
+            // Resolve or create Jabatan
+            $jabKey = mb_strtolower($jabatanNama);
+            if (! isset($jabatanMap[$jabKey])) {
+                $newJab = Jabatan::create(['nama' => $jabatanNama]);
+                $jabatanMap[$jabKey] = $newJab->id;
+            }
+            $jabatanId = $jabatanMap[$jabKey];
+
+            $existingByNik = Crew::where('nik', $nik)->first();
+            $existingByPin = Crew::where('pin', $pin)->first();
+
+            if ($existingByNik && $existingByPin && $existingByNik->id !== $existingByPin->id) {
+                $skipped++;
+                $errors[] = "Baris {$rowNum} ({$nama}): Konflik data — NIK {$nik} dan PIN {$pin} terdaftar pada crew yang berbeda.";
+                continue;
+            }
+
+            $existing = $existingByNik ?? $existingByPin;
+
+            if ($existing) {
+                if (! $updateExisting || ! $canEdit) {
+                    $skipped++;
+                    $errors[] = "Baris {$rowNum} ({$nama}): NIK {$nik} / PIN {$pin} sudah terdaftar (dilewati).";
+                    continue;
+                }
+
+                $existing->fill([
+                    'nik' => $nik,
+                    'pin' => $pin,
+                    'nama' => $nama,
+                    'jabatan_id' => $jabatanId,
+                    'nama_bank' => $namaBank !== '' ? $namaBank : ($existing->nama_bank ?: '-'),
+                    'no_rekening' => $noRek !== '' ? $noRek : ($existing->no_rekening ?: '-'),
+                    'nama_pemilik_rekening' => $pemilikRek !== '' ? $pemilikRek : ($existing->nama_pemilik_rekening ?: $nama),
+                    'tgl_hired' => $tglHired,
+                ]);
+                if ($canViewSensitive) {
+                    if (array_key_exists('gaji_pokok', $r) && $r['gaji_pokok'] !== null && $r['gaji_pokok'] !== '') {
+                        $existing->setGajiPokokValue((float) $r['gaji_pokok']);
+                    }
+                    if (array_key_exists('pph', $r) && $r['pph'] !== null && $r['pph'] !== '') {
+                        $existing->pph = (float) $r['pph'];
+                    }
+                }
+                $existing->save();
+                $updated++;
+                continue;
+            }
+
+            $crew = new Crew([
+                'nik' => $nik,
+                'pin' => $pin,
+                'nama' => $nama,
+                'jabatan_id' => $jabatanId,
+                'nama_bank' => $namaBank !== '' ? $namaBank : '-',
+                'no_rekening' => $noRek !== '' ? $noRek : '-',
+                'nama_pemilik_rekening' => $pemilikRek !== '' ? $pemilikRek : $nama,
+                'tgl_hired' => $tglHired,
+                'pph' => ($canViewSensitive && isset($r['pph']) && $r['pph'] !== '') ? (float) $r['pph'] : 0,
+                'is_active' => true,
+            ]);
+            if ($canViewSensitive && isset($r['gaji_pokok']) && $r['gaji_pokok'] !== '') {
+                $crew->setGajiPokokValue((float) $r['gaji_pokok']);
+            }
+            $crew->save();
+            $inserted++;
+        }
+
+        AuditLog::record('import_crew', 'crew', 'Crew', null, null, [
+            'inserted' => $inserted,
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ]);
+
+        return response()->json([
+            'message' => "Import selesai: {$inserted} ditambahkan, {$updated} diperbarui, {$skipped} dilewati.",
+            'inserted' => $inserted,
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'errors' => array_slice($errors, 0, 50),
+        ]);
+    }
+
     public function update(Request $request, Crew $crew): JsonResponse
     {
         $data = $request->validate([
