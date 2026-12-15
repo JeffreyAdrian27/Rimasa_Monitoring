@@ -477,45 +477,7 @@
                     </table>
                 </div>
 
-                <!-- Pagination Master Armada (10 unit per halaman) -->
-                <div
-                    v-if="filteredArmada.length > 0"
-                    class="px-4 py-3 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"
-                >
-                    <div class="tabular-nums">
-                        Menampilkan
-                        <strong>{{ (armadaPage - 1) * armadaPerPage + 1 }}–{{ Math.min(armadaPage * armadaPerPage, filteredArmada.length) }}</strong>
-                        dari <strong>{{ filteredArmada.length }}</strong> armada
-                    </div>
-                    <div class="flex items-center gap-1">
-                        <button
-                            type="button"
-                            @click="armadaPage = Math.max(1, armadaPage - 1)"
-                            :disabled="armadaPage <= 1"
-                            class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium cursor-pointer"
-                        >
-                            Sebelumnya
-                        </button>
-                        <button
-                            v-for="p in armadaTotalPages"
-                            :key="p"
-                            type="button"
-                            @click="armadaPage = p"
-                            class="w-7 h-7 rounded-lg text-xs font-semibold tabular-nums cursor-pointer transition-colors"
-                            :class="p === armadaPage ? 'bg-sky-600 text-white' : 'border border-slate-300 bg-white hover:bg-slate-100 text-slate-700'"
-                        >
-                            {{ p }}
-                        </button>
-                        <button
-                            type="button"
-                            @click="armadaPage = Math.min(armadaTotalPages, armadaPage + 1)"
-                            :disabled="armadaPage >= armadaTotalPages"
-                            class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium cursor-pointer"
-                        >
-                            Berikutnya
-                        </button>
-                    </div>
-                </div>
+                <PaginationBar v-model="armadaPage" :total="filteredArmada.length" :per-page="armadaPerPage" label="armada" />
             </div>
         </div>
 
@@ -990,6 +952,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { CalendarDays, Pencil, SlidersHorizontal, Trash2, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
