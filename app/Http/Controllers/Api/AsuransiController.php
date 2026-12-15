@@ -71,7 +71,7 @@ class AsuransiController extends Controller
                 $k = strtoupper($code);
                 if ($p['status_polis'] === 'not_covered') {
                     $notCoveredByUnitCode[$k][$jenisKode] = true;
-                } elseif (in_array($p['status_berlaku'], ['aktif', 'segera_expired'], true)) {
+                } elseif (in_array($p['status_berlaku'], ['aktif', 'segera_expired', 'belum_lengkap'], true)) {
                     $coveredByUnitCode[$k][$jenisKode] = true;
                 }
             }
@@ -110,13 +110,13 @@ class AsuransiController extends Controller
             ->get();
 
         $summary = [
-            'total_polis_aktif' => $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired'])->count(),
+            'total_polis_aktif' => $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired', 'belum_lengkap'])->count(),
             'expired_count' => $activePolis->where('status_berlaku', 'expired')->count(),
             'expiring_count' => $activePolis->where('status_berlaku', 'segera_expired')->count(),
             'uninsured_units' => collect($uninsuredGaps)->where('fully_uninsured', true)->count(),
             'gap_units' => count($uninsuredGaps),
-            'total_sum_insured' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired'])->sum('nilai_pertanggungan'),
-            'total_premi' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired'])->sum('nilai_premi'),
+            'total_sum_insured' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired', 'belum_lengkap'])->sum('nilai_pertanggungan'),
+            'total_premi' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired', 'belum_lengkap'])->sum('nilai_premi'),
             'klaim_aktif' => $klaimList->whereIn('status_klaim', ['dilaporkan', 'survei_adjuster', 'menunggu_kelengkapan', 'proses_pencairan'])->count(),
         ];
 
@@ -669,9 +669,9 @@ class AsuransiController extends Controller
             $statusLabel = 'Tidak Diambil';
             $bucket = null;
         } elseif ($daysLeft === null) {
-            $status = 'expired';
+            $status = 'belum_lengkap';
             $statusLabel = 'Belum Lengkap';
-            $bucket = 'expired';
+            $bucket = null;
         } elseif ($daysLeft < 0) {
             $status = 'expired';
             $statusLabel = 'Expired';

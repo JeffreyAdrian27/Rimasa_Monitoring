@@ -119,6 +119,7 @@
                         <option value="">Semua Status</option>
                         <option value="aktif">Aktif</option>
                         <option value="segera_expired">Segera Expired</option>
+                        <option value="belum_lengkap">Belum Lengkap (Tgl Kosong)</option>
                         <option value="expired">Expired</option>
                         <option value="dibatalkan">Dibatalkan</option>
                         <option value="superseded">Arsip Perpanjangan</option>
@@ -1913,6 +1914,7 @@ async function submitCancelPolis() {
 function statusBadgeClass(st) {
     if (st === 'aktif') return 'bg-emerald-100 text-emerald-700';
     if (st === 'segera_expired') return 'bg-amber-100 text-amber-700';
+    if (st === 'belum_lengkap') return 'bg-sky-100 text-sky-700';
     if (st === 'expired') return 'bg-rose-100 text-rose-700';
     if (st === 'dibatalkan') return 'bg-rose-100 text-rose-800 border border-rose-200';
     if (st === 'not_covered') return 'bg-slate-200 text-slate-700';
