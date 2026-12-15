@@ -26,7 +26,6 @@ class SecurityController extends Controller
                 'id' => $u->id,
                 'name' => $u->name,
                 'username' => $u->username,
-                'email' => $u->email,
                 'role_type' => $u->role_type,
                 'is_active' => $u->is_active,
                 'permissions' => $u->resolvedPermissions(),
@@ -40,7 +39,6 @@ class SecurityController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:60', 'alpha_dash', 'unique:users,username'],
-            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8'],
             'role_type' => ['nullable', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
         ]);
@@ -48,7 +46,6 @@ class SecurityController extends Controller
         $user = User::create([
             'name' => $data['name'],
             'username' => strtolower($data['username']),
-            'email' => strtolower($data['email']),
             'password' => Hash::make($data['password']),
             'role_type' => $data['role_type'] ?? 'pegawai',
             'is_active' => true,
@@ -65,16 +62,25 @@ class SecurityController extends Controller
     public function updateUser(Request $request, User $user): JsonResponse
     {
         $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:120'],
+            'name' => ['sometimes', 'required', 'string', 'max:120'],
+            'username' => ['sometimes', 'required', 'string', 'max:60', 'alpha_dash', Rule::unique('users', 'username')->ignore($user->id)],
             'role_type' => ['sometimes', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
             'is_active' => ['sometimes', 'boolean'],
             'password' => ['nullable', 'string', 'min:8'],
         ]);
 
-        $old = ['name' => $user->name, 'role_type' => $user->role_type, 'is_active' => $user->is_active];
+        $old = [
+            'name' => $user->name,
+            'username' => $user->username,
+            'role_type' => $user->role_type,
+            'is_active' => $user->is_active,
+        ];
 
         if (isset($data['name'])) {
-            $user->name = $data['name'];
+            $user->name = trim($data['name']);
+        }
+        if (isset($data['username'])) {
+            $user->username = strtolower(trim($data['username']));
         }
         if (isset($data['role_type'])) {
             $user->role_type = $data['role_type'];
@@ -94,6 +100,7 @@ class SecurityController extends Controller
 
         AuditLog::record('update_user', 'pengaturan', 'User', (string) $user->id, $old, [
             'name' => $user->name,
+            'username' => $user->username,
             'role_type' => $user->role_type,
             'is_active' => $user->is_active,
             'password_changed' => ! empty($data['password']),

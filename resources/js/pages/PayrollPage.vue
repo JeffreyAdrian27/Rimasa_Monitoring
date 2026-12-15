@@ -151,7 +151,7 @@
                     <table class="w-full text-sm text-left">
                         <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                             <tr>
-                                <th class="px-4 py-2.5">Rentang Tanggal</th>
+                                <th class="px-4 py-2.5">Periode</th>
                                 <th class="px-4 py-2.5">Crew</th>
                                 <th class="px-4 py-2.5 text-right">Total Pendapatan</th>
                                 <th class="px-4 py-2.5 text-right">Total Pengurang</th>
@@ -215,12 +215,19 @@
                     </router-link>
                     <button
                         type="button"
-                        @click="exportAllRekapExcel"
+                        @click="exportRekapExcelSmart"
                         :disabled="filteredRekapSlips.length === 0"
-                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-700 text-xs font-semibold cursor-pointer"
+                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                        :class="
+                            selectedRekapSlips.length > 0
+                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                                : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                        "
                     >
                         <Download class="w-3.5 h-3.5" />
-                        <span>Export Excel Semua</span>
+                        <span>
+                            {{ selectedRekapSlips.length > 0 ? `Export Excel Terpilih (${selectedRekapSlips.length})` : 'Export Excel Semua' }}
+                        </span>
                     </button>
                     <button
                         type="button"
@@ -256,14 +263,37 @@
 
             <!-- Tabel Detail Semua Crew -->
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div class="px-5 py-3.5 border-b border-slate-200">
-                    <h3 class="text-sm font-semibold text-slate-900">Rincian Pendapatan & Pengurang per Crew</h3>
-                    <p class="text-xs text-slate-500">Menampilkan seluruh komponen yang didapat dan potongan setiap crew secara langsung dalam satu halaman.</p>
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Rincian Pendapatan & Pengurang per Crew</h3>
+                        <p class="text-xs text-slate-500">Centang crew tertentu untuk <strong>Export Excel Terpilih</strong>, atau export semua / per crew.</p>
+                    </div>
+                    <div v-if="selectedRekapSlipIds.length" class="flex items-center gap-2 text-xs">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold tabular-nums">
+                            {{ selectedRekapSlipIds.length }} crew terpilih
+                        </span>
+                        <button
+                            type="button"
+                            @click="selectedRekapSlipIds = []"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium cursor-pointer"
+                        >
+                            Kosongkan
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-xs text-left align-top">
                         <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                             <tr>
+                                <th class="px-3 py-3 w-10 text-center">
+                                    <input
+                                        type="checkbox"
+                                        :checked="allFilteredRekapSelected"
+                                        @change="toggleAllFilteredRekap"
+                                        title="Pilih semua crew yang tampil"
+                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                </th>
                                 <th class="px-4 py-3 w-56">Crew & Periode</th>
                                 <th class="px-4 py-3">Rincian Pendapatan (Yang Didapat)</th>
                                 <th class="px-4 py-3">Rincian Pengurang (Potongan)</th>
@@ -272,7 +302,20 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200">
-                            <tr v-for="s in filteredRekapSlips" :key="s.id" class="hover:bg-slate-50/70">
+                            <tr
+                                v-for="s in filteredRekapSlips"
+                                :key="s.id"
+                                class="transition-colors"
+                                :class="selectedRekapSlipIds.includes(s.id) ? 'bg-emerald-50/40' : 'hover:bg-slate-50/70'"
+                            >
+                                <td class="px-3 py-3 text-center align-top">
+                                    <input
+                                        type="checkbox"
+                                        :checked="selectedRekapSlipIds.includes(s.id)"
+                                        @change="toggleRekapSlip(s.id)"
+                                        class="mt-1 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                </td>
                                 <td class="px-4 py-3 align-top">
                                     <div class="font-semibold text-sm text-slate-900">{{ s.crew?.nama || '-' }}</div>
                                     <div class="text-[11px] text-slate-500 mt-0.5">
@@ -355,14 +398,14 @@
                                 </td>
                             </tr>
                             <tr v-if="!filteredRekapSlips.length">
-                                <td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">
+                                <td colspan="6" class="px-4 py-8 text-center text-xs text-slate-400">
                                     Belum ada data slip gaji untuk filter ini. Silakan klik <strong>Hitung Slip Gaji</strong> di menu Cut Off & Slip Gaji.
                                 </td>
                             </tr>
                         </tbody>
                         <tfoot v-if="filteredRekapSlips.length" class="bg-slate-900 text-white font-bold text-xs">
                             <tr>
-                                <td class="px-4 py-3">GRAND TOTAL ({{ filteredRekapSlips.length }} Crew)</td>
+                                <td colspan="2" class="px-4 py-3">GRAND TOTAL ({{ filteredRekapSlips.length }} Crew)</td>
                                 <td class="px-4 py-3 text-right tabular-nums text-emerald-300">{{ formatRupiah(rekapSummary.pendapatan) }}</td>
                                 <td class="px-4 py-3 text-right tabular-nums text-rose-300">{{ formatRupiah(rekapSummary.pengurang) }}</td>
                                 <td class="px-4 py-3 text-right tabular-nums text-base">{{ formatRupiah(rekapSummary.bersih) }}</td>
@@ -493,7 +536,7 @@
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <h4 class="text-xs font-bold uppercase tracking-wide text-slate-700">Tunjangan Kinerja, Komunikasi & Tunjangan Lain</h4>
-                            <p class="text-[11px] text-slate-500">Masukkan nominal 1 bulan — pilih <strong>Tetap / Bulan</strong> atau <strong>Prorata (÷ 30 × hari kerja)</strong>.</p>
+                            <p class="text-[11px] text-slate-500">Masukkan nominal 1 bulan — otomatis dihitung <strong>÷ 30 × hari kerja</strong> (hanya didapat saat bekerja; cuti/tidak hadir tidak mendapat tunjangan).</p>
                         </div>
                         <button
                             type="button"
@@ -531,11 +574,10 @@
                                     class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-right tabular-nums"
                                 />
                             </div>
-                            <div class="sm:col-span-3">
-                                <select v-model="tt.tipe" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
-                                    <option value="per_periode">Tetap / Bulan</option>
-                                    <option value="per_hari">Prorata (÷ 30 × Hari)</option>
-                                </select>
+                            <div class="sm:col-span-3 flex items-center">
+                                <span class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] font-medium text-sky-700 w-full justify-center tabular-nums">
+                                    ÷ 30 × Hari Kerja
+                                </span>
                             </div>
                             <div class="sm:col-span-1 flex justify-end">
                                 <button
@@ -813,12 +855,49 @@
                         >
                             Semua Bulan
                         </button>
+                        <button
+                            v-if="selectedUangMakanList.length > 0"
+                            type="button"
+                            @click="selectedUangMakanIds = []"
+                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Kosongkan ({{ selectedUangMakanList.length }})
+                        </button>
+                        <button
+                            type="button"
+                            @click="exportUangMakanExcel"
+                            :disabled="filteredUangMakanList.length === 0"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                            :class="
+                                selectedUangMakanList.length > 0
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                                    : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                            "
+                        >
+                            <Download class="w-3.5 h-3.5" />
+                            <span>
+                                {{
+                                    selectedUangMakanList.length > 0
+                                        ? `Export Excel Terpilih (${selectedUangMakanList.length})`
+                                        : `Export Excel Semua (${filteredUangMakanList.length})`
+                                }}
+                            </span>
+                        </button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
                         <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                             <tr>
+                                <th class="px-3 py-2.5 w-10 text-center">
+                                    <input
+                                        type="checkbox"
+                                        :checked="allFilteredUangMakanListSelected"
+                                        @change="toggleAllFilteredUangMakanList"
+                                        title="Pilih semua baris yang tampil"
+                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                </th>
                                 <th class="px-4 py-2.5">Rentang Tanggal</th>
                                 <th class="px-4 py-2.5">Crew</th>
                                 <th class="px-4 py-2.5">Jenis</th>
@@ -831,7 +910,20 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="um in filteredUangMakanList" :key="um.id" class="hover:bg-slate-50">
+                            <tr
+                                v-for="um in filteredUangMakanList"
+                                :key="um.id"
+                                class="transition-colors"
+                                :class="selectedUangMakanIds.includes(um.id) ? 'bg-emerald-50/40' : 'hover:bg-slate-50'"
+                            >
+                                <td class="px-3 py-2.5 text-center">
+                                    <input
+                                        type="checkbox"
+                                        :checked="selectedUangMakanIds.includes(um.id)"
+                                        @change="toggleUangMakanRow(um.id)"
+                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                </td>
                                 <td class="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap">
                                     <div class="font-medium text-slate-800">{{ um.tanggal_mulai || '-' }} s/d {{ um.tanggal_selesai || '-' }}</div>
                                 </td>
@@ -856,7 +948,7 @@
                                 </td>
                             </tr>
                             <tr v-if="!filteredUangMakanList.length">
-                                <td colspan="9" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada data uang makan crew.</td>
+                                <td colspan="10" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada data uang makan crew.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -1542,6 +1634,7 @@ const periodeSearch = ref('');
 const selectedPeriodeId = ref(null);
 const slipPeriodeFilter = ref('');
 const rekapSearch = ref('');
+const selectedRekapSlipIds = ref([]);
 const slips = ref([]);
 
 const filteredPeriodes = computed(() => {
@@ -1566,64 +1659,110 @@ const periodeOptionsFull = computed(() =>
     }))
 );
 
-function csvCell(val) {
-    const s = String(val ?? '');
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function downloadRekapCsv(slipList, filename) {
-    if (!slipList.length) return;
-    const rows = [
-        ['Periode', 'Rentang Tanggal', 'NIK', 'Nama Crew', 'Jabatan', 'Bank', 'No Rekening', 'Kategori', 'Komponen', 'Nominal (Rp)'],
-    ];
-
-    for (const s of slipList) {
-        const periodeNama = s.periode?.nama || '-';
-        const rentang = s.periode ? `${s.periode.tanggal_mulai || ''} s/d ${s.periode.tanggal_selesai || ''}` : '-';
-        const nik = s.crew?.nik || '-';
-        const nama = s.crew?.nama || '-';
-        const jabatan = s.crew?.jabatan?.nama || '-';
-        const bank = s.crew?.nama_bank || '-';
-        const norek = s.crew?.no_rekening ? `'${s.crew.no_rekening}` : '-';
-
-        const pendapatan = (s.details || []).filter((d) => d.jenis === 'pendapatan');
-        const pengurang = (s.details || []).filter((d) => d.jenis === 'pengurang' && Number(d.nominal) > 0);
-
-        for (const d of pendapatan) {
-            rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'Pendapatan', d.komponen, Number(d.nominal || 0)]);
-        }
-        rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'RINGKASAN', 'Total Pendapatan', Number(s.total_pendapatan || 0)]);
-
-        for (const d of pengurang) {
-            rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'Pengurang', d.komponen, Number(d.nominal || 0)]);
-        }
-        rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'RINGKASAN', 'Total Pengurang', Number(s.total_pengurang || 0)]);
-        rows.push([periodeNama, rentang, nik, nama, jabatan, bank, norek, 'RINGKASAN', 'GAJI BERSIH', Number(s.gaji_bersih || 0)]);
-        rows.push([]);
-    }
-
-    const csv = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-}
-
-function exportCrewExcel(slip) {
+async function exportCrewExcel(slip) {
+    if (!slip) return;
     const slugCrew = String(slip.crew?.nama || 'crew').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const slugPeriode = String(slip.periode?.nama || 'periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    downloadRekapCsv([slip], `rekap-gaji-${slugCrew}-${slugPeriode}.csv`);
+    const periodeLabel = slip.periode
+        ? `${slip.periode.nama} (${slip.periode.tanggal_mulai || ''} s/d ${slip.periode.tanggal_selesai || ''})`
+        : '-';
+    const { exportRekapGajiXlsx } = await import('@/utils/payrollExcel');
+    await exportRekapGajiXlsx([slip], `rekap-gaji-${slugCrew}-${slugPeriode}.xlsx`, periodeLabel);
 }
 
-function exportAllRekapExcel() {
+async function exportAllRekapExcel() {
+    if (!filteredRekapSlips.value.length) return;
     const selectedP = periodes.value.find((p) => String(p.id) === slipPeriodeFilter.value);
     const slugPeriode = String(selectedP?.nama || 'semua-periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    downloadRekapCsv(filteredRekapSlips.value, `rekap-detail-gaji-${slugPeriode}.csv`);
+    const periodeLabel = selectedP
+        ? `${selectedP.nama} (${selectedP.tanggal_mulai || ''} s/d ${selectedP.tanggal_selesai || ''})`
+        : 'Semua Periode';
+    const { exportRekapGajiXlsx } = await import('@/utils/payrollExcel');
+    await exportRekapGajiXlsx(filteredRekapSlips.value, `rekap-detail-gaji-${slugPeriode}.xlsx`, periodeLabel);
+}
+
+const allFilteredRekapSelected = computed(
+    () =>
+        filteredRekapSlips.value.length > 0 &&
+        filteredRekapSlips.value.every((s) => selectedRekapSlipIds.value.includes(s.id))
+);
+
+function toggleRekapSlip(id) {
+    const idx = selectedRekapSlipIds.value.indexOf(id);
+    if (idx === -1) selectedRekapSlipIds.value.push(id);
+    else selectedRekapSlipIds.value.splice(idx, 1);
+}
+
+function toggleAllFilteredRekap() {
+    if (allFilteredRekapSelected.value) {
+        const visibleIds = new Set(filteredRekapSlips.value.map((s) => s.id));
+        selectedRekapSlipIds.value = selectedRekapSlipIds.value.filter((id) => !visibleIds.has(id));
+    } else {
+        const merged = new Set([...selectedRekapSlipIds.value, ...filteredRekapSlips.value.map((s) => s.id)]);
+        selectedRekapSlipIds.value = Array.from(merged);
+    }
+}
+
+const selectedRekapSlips = computed(() =>
+    filteredRekapSlips.value.filter((s) => selectedRekapSlipIds.value.includes(s.id))
+);
+
+async function exportRekapExcelSmart() {
+    if (selectedRekapSlips.value.length > 0) {
+        await exportSelectedRekapExcel();
+    } else {
+        await exportAllRekapExcel();
+    }
+}
+
+async function exportSelectedRekapExcel() {
+    const chosen = selectedRekapSlips.value;
+    if (!chosen.length) return;
+    const selectedP = periodes.value.find((p) => String(p.id) === slipPeriodeFilter.value);
+    const slugPeriode = String(selectedP?.nama || 'terpilih').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const periodeLabel = selectedP
+        ? `${selectedP.nama} (${selectedP.tanggal_mulai || ''} s/d ${selectedP.tanggal_selesai || ''}) — ${chosen.length} Crew Terpilih`
+        : `${chosen.length} Crew Terpilih`;
+    const { exportRekapGajiXlsx } = await import('@/utils/payrollExcel');
+    await exportRekapGajiXlsx(chosen, `rekap-gaji-terpilih-${slugPeriode}.xlsx`, periodeLabel);
+}
+
+const selectedUangMakanIds = ref([]);
+
+const selectedUangMakanList = computed(() =>
+    filteredUangMakanList.value.filter((um) => selectedUangMakanIds.value.includes(um.id))
+);
+
+const allFilteredUangMakanListSelected = computed(
+    () =>
+        filteredUangMakanList.value.length > 0 &&
+        filteredUangMakanList.value.every((um) => selectedUangMakanIds.value.includes(um.id))
+);
+
+function toggleUangMakanRow(id) {
+    const idx = selectedUangMakanIds.value.indexOf(id);
+    if (idx === -1) selectedUangMakanIds.value.push(id);
+    else selectedUangMakanIds.value.splice(idx, 1);
+}
+
+function toggleAllFilteredUangMakanList() {
+    if (allFilteredUangMakanListSelected.value) {
+        const visibleIds = new Set(filteredUangMakanList.value.map((um) => um.id));
+        selectedUangMakanIds.value = selectedUangMakanIds.value.filter((id) => !visibleIds.has(id));
+    } else {
+        const merged = new Set([...selectedUangMakanIds.value, ...filteredUangMakanList.value.map((um) => um.id)]);
+        selectedUangMakanIds.value = Array.from(merged);
+    }
+}
+
+async function exportUangMakanExcel() {
+    const targetList = selectedUangMakanList.value.length > 0 ? selectedUangMakanList.value : filteredUangMakanList.value;
+    if (!targetList.length) return;
+    const baseLabel = uangMakanBulanFilter.value ? `Bulan ${uangMakanBulanFilter.value}` : 'Semua Bulan';
+    const filterLabel = selectedUangMakanList.value.length > 0 ? `${baseLabel} — ${targetList.length} Data Terpilih` : baseLabel;
+    const slug = `${uangMakanBulanFilter.value || 'semua-bulan'}${selectedUangMakanList.value.length > 0 ? '-terpilih' : ''}`;
+    const { exportUangMakanXlsx } = await import('@/utils/payrollExcel');
+    await exportUangMakanXlsx(targetList, `rekap-uang-makan-${slug}.xlsx`, filterLabel);
 }
 
 const filteredSlips = computed(() => {
@@ -1704,7 +1843,7 @@ function addCustomTunjangan() {
     masterForm.tunjangan_tambahan.push({
         nama: '',
         nominal: 0,
-        tipe: 'per_periode',
+        tipe: 'per_hari',
         is_active: true,
     });
 }

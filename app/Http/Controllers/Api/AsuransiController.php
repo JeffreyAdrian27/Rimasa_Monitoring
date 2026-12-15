@@ -117,7 +117,7 @@ class AsuransiController extends Controller
             'gap_units' => count($uninsuredGaps),
             'total_sum_insured' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired'])->sum('nilai_pertanggungan'),
             'total_premi' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired'])->sum('nilai_premi'),
-            'klaim_aktif' => $klaimList->whereIn('status_klaim', ['dilaporkan', 'survei_adjuster', 'proses_pencairan'])->count(),
+            'klaim_aktif' => $klaimList->whereIn('status_klaim', ['dilaporkan', 'survei_adjuster', 'menunggu_kelengkapan', 'proses_pencairan'])->count(),
         ];
 
         return response()->json([
@@ -339,7 +339,7 @@ class AsuransiController extends Controller
             'deskripsi_kejadian' => ['required', 'string', 'max:2000'],
             'estimasi_klaim' => ['nullable', 'numeric', 'min:0'],
             'nilai_disetujui' => ['nullable', 'numeric', 'min:0'],
-            'status_klaim' => ['required', 'in:dilaporkan,survei_adjuster,proses_pencairan,cair,ditolak'],
+            'status_klaim' => ['required', 'in:dilaporkan,survei_adjuster,menunggu_kelengkapan,proses_pencairan,cair,ditolak'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -365,7 +365,7 @@ class AsuransiController extends Controller
             'deskripsi_kejadian' => ['required', 'string', 'max:2000'],
             'estimasi_klaim' => ['nullable', 'numeric', 'min:0'],
             'nilai_disetujui' => ['nullable', 'numeric', 'min:0'],
-            'status_klaim' => ['required', 'in:dilaporkan,survei_adjuster,proses_pencairan,cair,ditolak'],
+            'status_klaim' => ['required', 'in:dilaporkan,survei_adjuster,menunggu_kelengkapan,proses_pencairan,cair,ditolak'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -373,6 +373,19 @@ class AsuransiController extends Controller
         AuditLog::record('update_klaim_asuransi', 'asuransi', 'KlaimAsuransi', (string) $klaim->id, null, $data);
 
         return response()->json(['message' => 'Data klaim asuransi berhasil diperbarui.']);
+    }
+
+    public function updateKlaimStatus(Request $request, KlaimAsuransi $klaim): JsonResponse
+    {
+        $data = $request->validate([
+            'status_klaim' => ['required', 'in:dilaporkan,survei_adjuster,menunggu_kelengkapan,proses_pencairan,cair,ditolak'],
+        ]);
+
+        $old = ['status_klaim' => $klaim->status_klaim];
+        $klaim->update(['status_klaim' => $data['status_klaim']]);
+        AuditLog::record('update_klaim_status', 'asuransi', 'KlaimAsuransi', (string) $klaim->id, $old, $data);
+
+        return response()->json(['message' => 'Status klaim berhasil diperbarui.']);
     }
 
     public function destroyKlaim(KlaimAsuransi $klaim): JsonResponse

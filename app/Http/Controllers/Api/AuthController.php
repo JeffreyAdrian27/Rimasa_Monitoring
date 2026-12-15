@@ -35,9 +35,7 @@ class AuthController extends Controller
             ], 429);
         }
 
-        $user = User::where('username', $username)
-            ->orWhere('email', $username)
-            ->first();
+        $user = User::where('username', $username)->first();
 
         $validCredentials = $user && $user->is_active && Hash::check($validated['password'], $user->password);
 
@@ -165,7 +163,6 @@ class AuthController extends Controller
             'id' => $user->id,
             'name' => $user->name,
             'username' => $user->username,
-            'email' => $user->email,
             'role_type' => $user->role_type,
             'is_admin' => $user->isAdmin(),
             'can_be_approver' => $user->canBeApprover(),

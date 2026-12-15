@@ -9,6 +9,7 @@ import ArmadaPosisiPage from '@/pages/ArmadaPosisiPage.vue';
 import AbsensiPage from '@/pages/AbsensiPage.vue';
 import AbsensiAccPage from '@/pages/AbsensiAccPage.vue';
 import PayrollPage from '@/pages/PayrollPage.vue';
+import ResignSettlementPage from '@/pages/ResignSettlementPage.vue';
 import DokumenPage from '@/pages/DokumenPage.vue';
 import AsuransiPage from '@/pages/AsuransiPage.vue';
 import AccessControlPage from '@/pages/AccessControlPage.vue';
@@ -32,6 +33,7 @@ const routes = [
     { path: '/potongan/klaim', name: 'potongan-klaim', component: PayrollPage, props: { section: 'klaim' }, meta: { pageKey: 'potongan_klaim' } },
     { path: '/penggajian', name: 'penggajian', component: PayrollPage, props: { section: 'slip' }, meta: { pageKey: 'slip_gaji' } },
     { path: '/penggajian/rekap', name: 'penggajian-rekap', component: PayrollPage, props: { section: 'rekap' }, meta: { pageKey: 'rekap_gaji' } },
+    { path: '/penggajian/resign', name: 'penggajian-resign', component: ResignSettlementPage, meta: { pageKey: 'resign_settlement', title: 'Final Settlement (Resign)' } },
     { path: '/dokumen', name: 'dokumen', component: DokumenPage, props: { section: 'list' }, meta: { pageKey: 'master_dokumen', title: 'Daftar Dokumen' } },
     { path: '/dokumen/kelengkapan', name: 'dokumen-kelengkapan', component: DokumenPage, props: { section: 'checklist' }, meta: { pageKey: 'master_dokumen', title: 'Sertifikat Wajib per Kapal' } },
     { path: '/dokumen/matriks', name: 'dokumen-matriks', component: DokumenPage, props: { section: 'matrix' }, meta: { pageKey: 'master_dokumen', title: 'Matriks Lintas Kapal' } },

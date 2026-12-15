@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CrewController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DokumenController;
 use App\Http\Controllers\Api\PayrollController;
+use App\Http\Controllers\Api\ResignSettlementController;
 use App\Http\Controllers\Api\SecurityController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,11 +28,17 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
     // Modul Crew, Armada & Proyek/Lokasi
     Route::get('/crews', [CrewController::class, 'index'])
         ->middleware('permission:master_crew|master_armada|posisi_armada|master_proyek,view');
+    Route::get('/crews/{crew}/leave-detail', [CrewController::class, 'leaveDetail'])
+        ->middleware('permission:master_crew,view');
+    Route::put('/jabatan/leave-rules', [CrewController::class, 'updateJabatanLeaveRules'])
+        ->middleware('permission:master_crew,edit');
     Route::post('/crews', [CrewController::class, 'store'])
         ->middleware('permission:master_crew,create');
     Route::put('/crews/{crew}', [CrewController::class, 'update'])
         ->middleware('permission:master_crew,edit');
     Route::patch('/crews/{crew}/toggle-active', [CrewController::class, 'toggleActive'])
+        ->middleware('permission:master_crew,edit');
+    Route::post('/crews/{crew}/resign', [CrewController::class, 'markResign'])
         ->middleware('permission:master_crew,edit');
     Route::delete('/crews/{crew}', [CrewController::class, 'destroy'])
         ->middleware('permission:master_crew,delete');
@@ -120,6 +127,24 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
     Route::post('/payroll/periode/{periode}/reopen', [PayrollController::class, 'reopenPeriode'])
         ->middleware('permission:slip_gaji,edit');
 
+    // Final Settlement (Crew Resign — terpisah dari Slip Gaji crew aktif)
+    Route::get('/payroll/resign', [ResignSettlementController::class, 'index'])
+        ->middleware('permission:resign_settlement|slip_gaji,view');
+    Route::post('/payroll/resign/preview', [ResignSettlementController::class, 'preview'])
+        ->middleware('permission:resign_settlement|slip_gaji,view');
+    Route::post('/payroll/resign', [ResignSettlementController::class, 'store'])
+        ->middleware('permission:resign_settlement|slip_gaji,create');
+    Route::post('/payroll/resign/{settlement}/settle', [ResignSettlementController::class, 'settle'])
+        ->middleware('permission:resign_settlement|slip_gaji,edit');
+    Route::post('/payroll/resign/{settlement}/pay', [ResignSettlementController::class, 'recordDirectPayment'])
+        ->middleware('permission:resign_settlement|slip_gaji,edit');
+    Route::post('/payroll/resign/{settlement}/cancel', [ResignSettlementController::class, 'cancel'])
+        ->middleware('permission:resign_settlement|slip_gaji,edit');
+    Route::post('/payroll/resign/crew/{crew}/cancel-resign', [ResignSettlementController::class, 'cancelCrewResign'])
+        ->middleware('permission:resign_settlement|slip_gaji,edit');
+    Route::delete('/payroll/resign/{settlement}', [ResignSettlementController::class, 'destroy'])
+        ->middleware('permission:resign_settlement|slip_gaji,delete');
+
     // Monitoring Dokumen Armada
     Route::get('/dokumen', [DokumenController::class, 'index'])
         ->middleware('permission:master_dokumen,view');
@@ -158,6 +183,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
 
     Route::post('/asuransi/klaim', [AsuransiController::class, 'storeKlaim'])
         ->middleware('permission:master_asuransi,create');
+    Route::patch('/asuransi/klaim/{klaim}/status', [AsuransiController::class, 'updateKlaimStatus'])
+        ->middleware('permission:master_asuransi,edit');
     Route::put('/asuransi/klaim/{klaim}', [AsuransiController::class, 'updateKlaim'])
         ->middleware('permission:master_asuransi,edit');
     Route::delete('/asuransi/klaim/{klaim}', [AsuransiController::class, 'destroyKlaim'])

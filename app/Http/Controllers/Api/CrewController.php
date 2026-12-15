@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AbsensiHarian;
 use App\Models\Armada;
 use App\Models\ArmadaLokasiHistory;
 use App\Models\AuditLog;
@@ -15,6 +16,7 @@ use App\Models\ProyekStatus;
 use App\Models\StandarDokumen;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +33,7 @@ class CrewController extends Controller
                 $row = [
                     'id' => $c->id,
                     'nik' => $c->nik,
+                    'pin' => $c->pin,
                     'nama' => $c->nama,
                     'jabatan_id' => $c->jabatan_id,
                     'jabatan' => $c->jabatan?->nama,
@@ -42,12 +45,15 @@ class CrewController extends Controller
                     'proyek_status_id' => $c->proyek_status_id,
                     'proyek_nama' => $c->proyekStatus?->nama,
                     'tgl_hired' => $c->tgl_hired?->toDateString(),
+                    'tgl_resign' => $c->tgl_resign?->toDateString(),
+                    'catatan_resign' => $c->catatan_resign,
                     'cuti_quota' => $c->leaveQuotaForDate(),
                     'is_active' => $c->is_active,
                 ];
 
                 if ($canViewSensitive) {
                     $row['gaji_pokok'] = $c->gaji_pokok;
+                    $row['pph'] = (float) ($c->pph ?? 0);
                 }
 
                 return $row;
@@ -72,6 +78,7 @@ class CrewController extends Controller
     {
         $data = $request->validate([
             'nik' => ['required', 'string', 'max:40', 'unique:crews,nik'],
+            'pin' => ['required', 'string', 'max:20', 'unique:crews,pin'],
             'nama' => ['required', 'string', 'max:120'],
             'jabatan_id' => ['required', 'exists:jabatan,id'],
             'nama_bank' => ['required', 'string', 'max:80'],
@@ -79,19 +86,25 @@ class CrewController extends Controller
             'nama_pemilik_rekening' => ['required', 'string', 'max:120'],
             'tgl_hired' => ['nullable', 'date'],
             'gaji_pokok' => ['nullable', 'numeric', 'min:0'],
+            'pph' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        $tglHired = $data['tgl_hired'] ?? now()->toDateString();
+        $pin = trim((string) $data['pin']);
 
         $crew = new Crew([
             'nik' => trim($data['nik']),
+            'pin' => $pin,
             'nama' => trim($data['nama']),
             'jabatan_id' => $data['jabatan_id'],
             'nama_bank' => trim($data['nama_bank']),
             'no_rekening' => trim($data['no_rekening']),
             'nama_pemilik_rekening' => trim($data['nama_pemilik_rekening']),
-            'tgl_hired' => $data['tgl_hired'] ?? now()->toDateString(),
+            'tgl_hired' => $tglHired,
+            'pph' => ($request->user()->hasPagePermission('slip_gaji', 'view') && isset($data['pph'])) ? (float) $data['pph'] : 0,
             'is_active' => true,
         ]);
-        if (isset($data['gaji_pokok'])) {
+        if (isset($data['gaji_pokok']) && $request->user()->hasPagePermission('slip_gaji', 'view')) {
             $crew->setGajiPokokValue($data['gaji_pokok']);
         }
         $crew->save();
@@ -105,19 +118,25 @@ class CrewController extends Controller
     {
         $data = $request->validate([
             'nik' => ['required', 'string', 'max:40', Rule::unique('crews', 'nik')->ignore($crew->id)],
+            'pin' => ['required', 'string', 'max:20', Rule::unique('crews', 'pin')->ignore($crew->id)],
             'nama' => ['required', 'string', 'max:120'],
             'jabatan_id' => ['required', 'exists:jabatan,id'],
             'nama_bank' => ['required', 'string', 'max:80'],
             'no_rekening' => ['required', 'string', 'max:60'],
             'nama_pemilik_rekening' => ['required', 'string', 'max:120'],
             'tgl_hired' => ['nullable', 'date'],
+            'gaji_pokok' => ['nullable', 'numeric', 'min:0'],
+            'pph' => ['nullable', 'numeric', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $old = $crew->only(['nik', 'nama', 'jabatan_id', 'nama_bank', 'no_rekening', 'nama_pemilik_rekening', 'tgl_hired']);
+        $old = $crew->only(['nik', 'pin', 'nama', 'jabatan_id', 'nama_bank', 'no_rekening', 'nama_pemilik_rekening', 'tgl_hired']);
+
+        $pinValue = trim((string) $data['pin']);
 
         $crew->fill([
             'nik' => trim($data['nik']),
+            'pin' => $pinValue,
             'nama' => trim($data['nama']),
             'jabatan_id' => $data['jabatan_id'],
             'nama_bank' => trim($data['nama_bank']),
@@ -125,6 +144,12 @@ class CrewController extends Controller
             'nama_pemilik_rekening' => trim($data['nama_pemilik_rekening']),
             'tgl_hired' => $data['tgl_hired'] ?? $crew->tgl_hired,
         ]);
+        if (array_key_exists('gaji_pokok', $data) && $data['gaji_pokok'] !== null && $request->user()->hasPagePermission('slip_gaji', 'view')) {
+            $crew->setGajiPokokValue($data['gaji_pokok']);
+        }
+        if (array_key_exists('pph', $data) && $data['pph'] !== null && $request->user()->hasPagePermission('slip_gaji', 'view')) {
+            $crew->pph = (float) $data['pph'];
+        }
         if (array_key_exists('is_active', $data)) {
             $crew->is_active = (bool) $data['is_active'];
         }
@@ -135,8 +160,156 @@ class CrewController extends Controller
         return response()->json(['message' => 'Data crew berhasil diperbarui.']);
     }
 
+    public function leaveDetail(Request $request, Crew $crew): JsonResponse
+    {
+        $monthParam = (string) $request->query('month', '');
+        if (preg_match('/^\d{4}-\d{2}$/', $monthParam)) {
+            $refMonth = Carbon::createFromFormat('Y-m-d', $monthParam . '-01')->startOfMonth();
+        } else {
+            $refMonth = Carbon::today()->startOfMonth();
+        }
+
+        $bulanNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        $monthDefs = [
+            ['key' => 'prev', 'tag' => 'Bulan Kemarin', 'start' => $refMonth->copy()->subMonthNoOverflow()->startOfMonth()],
+            ['key' => 'current', 'tag' => 'Bulan Ini', 'start' => $refMonth->copy()->startOfMonth()],
+            ['key' => 'next', 'tag' => 'Bulan Depan', 'start' => $refMonth->copy()->addMonthNoOverflow()->startOfMonth()],
+        ];
+
+        $currentCycle = $crew->leaveQuotaForDate($refMonth->copy()->endOfMonth());
+
+        $months = [];
+        foreach ($monthDefs as $def) {
+            $mStart = $def['start'];
+            $mEnd = $mStart->copy()->endOfMonth();
+            $quotaAtEnd = $crew->leaveQuotaForDate($mEnd);
+
+            $records = AbsensiHarian::where('crew_id', $crew->id)
+                ->where('status_kehadiran', 'cuti')
+                ->whereDate('tanggal', '>=', $mStart->toDateString())
+                ->whereDate('tanggal', '<=', $mEnd->toDateString())
+                ->orderBy('tanggal')
+                ->get(['tanggal', 'is_approved']);
+
+            $approvedDays = $records->where('is_approved', true)->count();
+            $pendingDays = $records->where('is_approved', false)->count();
+
+            // Sisa jatah mengikuti total siklus 6 bulan yang menaungi bulan tersebut
+            // (semua bulan dalam 1 siklus menampilkan sisa jatah siklus yang sama)
+            $months[] = [
+                'key' => $def['key'],
+                'tag' => $def['tag'],
+                'month' => $mStart->format('Y-m'),
+                'label' => ($bulanNames[(int) $mStart->month] ?? $mStart->format('F')) . ' ' . $mStart->year,
+                'approved_days' => $approvedDays,
+                'pending_days' => $pendingDays,
+                'dates' => $records->map(fn ($r) => [
+                    'tanggal' => $r->tanggal->toDateString(),
+                    'is_approved' => (bool) $r->is_approved,
+                ])->values(),
+                'cycle_start' => $quotaAtEnd['cycle_start'],
+                'cycle_end' => $quotaAtEnd['cycle_end'],
+                'jatah' => $quotaAtEnd['jatah'],
+                'terpakai_sd_bulan' => $quotaAtEnd['terpakai'],
+                'sisa_akhir_bulan' => $quotaAtEnd['sisa'],
+                'lebih_akhir_bulan' => $quotaAtEnd['lebih'],
+                'is_cycle_reset' => $def['key'] === 'next' && $quotaAtEnd['cycle_start'] !== $currentCycle['cycle_start'],
+            ];
+        }
+
+        $cycleHistory = AbsensiHarian::where('crew_id', $crew->id)
+            ->where('status_kehadiran', 'cuti')
+            ->whereDate('tanggal', '>=', $currentCycle['cycle_start'])
+            ->whereDate('tanggal', '<=', $currentCycle['cycle_end'])
+            ->orderByDesc('tanggal')
+            ->get(['tanggal', 'is_approved'])
+            ->map(fn ($r) => [
+                'tanggal' => $r->tanggal->toDateString(),
+                'is_approved' => (bool) $r->is_approved,
+            ])
+            ->values();
+
+        $nextResetDate = Carbon::parse($currentCycle['cycle_end'])->addDay()->toDateString();
+
+        return response()->json([
+            'crew' => [
+                'id' => $crew->id,
+                'nik' => $crew->nik,
+                'nama' => $crew->nama,
+                'jabatan' => $crew->jabatan?->nama,
+                'kategori_cuti' => $currentCycle['kategori_cuti'],
+                'tgl_hired' => $crew->tgl_hired?->toDateString(),
+            ],
+            'selected_month' => $refMonth->format('Y-m'),
+            'months' => $months,
+            'active_cycle' => [
+                'is_first_cycle' => $currentCycle['is_first_cycle'],
+                'jatah_dasar' => $currentCycle['jatah_dasar'],
+                'extra_cuti' => $currentCycle['extra_cuti'],
+                'extra_aturan' => $currentCycle['extra_aturan'],
+                'extra_eligible' => $currentCycle['extra_eligible'],
+                'next_cycle_extra_eligible' => $currentCycle['next_cycle_extra_eligible'],
+                'kategori_cuti' => $currentCycle['kategori_cuti'],
+                'bulan_proyek' => $currentCycle['bulan_proyek'],
+                'syarat_bulan_proyek' => $currentCycle['syarat_bulan_proyek'],
+                'bulan_proyek_list' => $currentCycle['bulan_proyek_list'],
+                'bulan_proyek_current' => $currentCycle['bulan_proyek_current'],
+                'bulan_proyek_current_list' => $currentCycle['bulan_proyek_current_list'],
+                'prev_cycle_start' => $currentCycle['prev_cycle_start'],
+                'prev_cycle_end' => $currentCycle['prev_cycle_end'],
+                'jatah' => $currentCycle['jatah'],
+                'terpakai' => $currentCycle['terpakai'],
+                'sisa' => $currentCycle['sisa'],
+                'lebih' => $currentCycle['lebih'],
+                'cycle_start' => $currentCycle['cycle_start'],
+                'cycle_end' => $currentCycle['cycle_end'],
+                'next_reset_date' => $nextResetDate,
+                'history' => $cycleHistory,
+            ],
+        ]);
+    }
+
+    public function updateJabatanLeaveRules(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'rules' => ['required', 'array', 'min:1'],
+            'rules.*.id' => ['required', 'integer', 'exists:jabatan,id'],
+            'rules.*.kategori_cuti' => ['required', 'in:A,B'],
+        ]);
+
+        foreach ($data['rules'] as $rule) {
+            $kategori = strtoupper($rule['kategori_cuti']);
+            $extra = $kategori === 'B' ? 2 : 1;
+
+            Jabatan::where('id', $rule['id'])->update([
+                'kategori_cuti' => $kategori,
+                'extra_cuti_hari' => $extra,
+            ]);
+        }
+
+        AuditLog::record('update_jabatan_leave_rules', 'crew', 'Jabatan', 'bulk', null, [
+            'updated_count' => count($data['rules']),
+        ]);
+
+        return response()->json([
+            'message' => 'Aturan cuti extra per jabatan berhasil disimpan.',
+            'jabatan' => Jabatan::orderBy('nama')->get(),
+        ]);
+    }
+
     public function toggleActive(Crew $crew): JsonResponse
     {
+        if (! $crew->is_active && $crew->tgl_resign) {
+            return response()->json([
+                'message' => "Crew {$crew->nama} sudah berstatus Resign. Jika direkrut lagi, tambahkan sebagai crew baru dengan NIK/PIN dan Tanggal Join baru.",
+            ], 422);
+        }
+
         $old = ['is_active' => (bool) $crew->is_active];
         $newStatus = ! $crew->is_active;
         $crew->update(['is_active' => $newStatus]);
@@ -148,6 +321,30 @@ class CrewController extends Controller
             : "Crew {$crew->nama} dinonaktifkan (Not Recruited).";
 
         return response()->json(['message' => $msg, 'is_active' => $newStatus]);
+    }
+
+    public function markResign(Request $request, Crew $crew): JsonResponse
+    {
+        $data = $request->validate([
+            'tgl_resign' => ['required', 'date'],
+            'catatan_resign' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $old = ['is_active' => (bool) $crew->is_active, 'tgl_resign' => $crew->tgl_resign?->toDateString()];
+        $crew->update([
+            'is_active' => false,
+            'tgl_resign' => $data['tgl_resign'],
+            'catatan_resign' => isset($data['catatan_resign']) ? trim((string) $data['catatan_resign']) : null,
+        ]);
+
+        AuditLog::record('resign_crew', 'crew', 'Crew', (string) $crew->id, $old, [
+            'is_active' => false,
+            'tgl_resign' => $data['tgl_resign'],
+        ]);
+
+        return response()->json([
+            'message' => "Crew {$crew->nama} ditandai Resign per {$data['tgl_resign']}. Lanjutkan perhitungan di Penggajian → Final Settlement (Resign).",
+        ]);
     }
 
     public function destroy(Crew $crew): JsonResponse

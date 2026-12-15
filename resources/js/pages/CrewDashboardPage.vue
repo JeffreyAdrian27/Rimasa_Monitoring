@@ -79,7 +79,6 @@
             </span>
             <span class="px-2 py-0.5 rounded font-semibold bg-rose-100 text-rose-800">A = Alfa</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-purple-100 text-purple-800">C = Cuti</span>
-            <span class="px-2 py-0.5 rounded font-semibold bg-slate-200 text-slate-700">R = Rumah</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-indigo-100 text-indigo-800">HO = Head Office</span>
             <span class="ml-auto text-slate-400">Titik hijau = Approved</span>
         </div>
@@ -153,16 +152,18 @@ import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
 const today = new Date();
-const fmt = (d) => d.toISOString().slice(0, 10);
+const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => {
     const copy = new Date(d);
     copy.setDate(copy.getDate() + n);
     return copy;
 };
+const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
 
 const filters = reactive({
-    start_date: fmt(addDays(today, -6)),
-    end_date: fmt(addDays(today, 7)),
+    start_date: fmt(firstDayOfMonth),
+    end_date: fmt(lastDayOfMonth),
     armada_id: 0,
     lokasi: '',
     search: '',

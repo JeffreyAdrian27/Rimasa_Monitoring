@@ -12,63 +12,148 @@
             <form
                 v-if="authStore.can(pageKey, editingCrewId ? 'edit' : 'create')"
                 @submit.prevent="saveCrew"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+                class="bg-white border rounded-xl p-4 space-y-3.5"
                 :class="editingCrewId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">NIK</label>
-                    <input v-model="crewForm.nik" required placeholder="Nomor Induk Karyawan" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Karyawan</label>
-                    <input v-model="crewForm.nama" required placeholder="Nama Karyawan" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Jabatan</label>
-                    <select v-model="crewForm.jabatan_id" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
-                        <option value="">-- Pilih Jabatan --</option>
-                        <option v-for="j in masters.jabatan" :key="j.id" :value="j.id">{{ j.nama }}</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Bank</label>
-                    <input v-model="crewForm.nama_bank" required placeholder="mis. BCA, Mandiri, BRI" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nomor Rekening</label>
-                    <input v-model="crewForm.no_rekening" required placeholder="Nomor Rekening" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Join</label>
-                    <input v-model="crewForm.tgl_hired" type="date" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Pemilik Rekening</label>
-                    <input v-model="crewForm.nama_pemilik_rekening" required placeholder="Nama sesuai buku rekening" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                        {{ editingCrewId ? 'Simpan Perubahan' : '+ Tambah Crew' }}
-                    </button>
+                <div v-if="editingCrewId" class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                    <span class="text-xs font-semibold text-sky-700">Mode Edit Data Crew</span>
                     <button
-                        v-if="editingCrewId"
                         type="button"
                         @click="resetCrewForm"
-                        class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                        class="text-xs font-medium text-slate-500 hover:text-slate-700 cursor-pointer"
                     >
-                        Batal
+                        Batal Edit
                     </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-end">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">PIN</label>
+                        <input
+                            v-model="crewForm.pin"
+                            required
+                            placeholder="Masukkan PIN"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">NIK</label>
+                        <input
+                            v-model="crewForm.nik"
+                            required
+                            placeholder="Nomor Induk Karyawan"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Karyawan</label>
+                        <input
+                            v-model="crewForm.nama"
+                            required
+                            placeholder="Nama Karyawan"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Jabatan</label>
+                        <select
+                            v-model="crewForm.jabatan_id"
+                            required
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        >
+                            <option value="">-- Pilih Jabatan --</option>
+                            <option v-for="j in masters.jabatan" :key="j.id" :value="j.id">{{ j.nama }}</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Join</label>
+                        <input
+                            v-model="crewForm.tgl_hired"
+                            type="date"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Bank</label>
+                        <input
+                            v-model="crewForm.nama_bank"
+                            required
+                            placeholder="mis. BCA, Mandiri, BRI"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nomor Rekening</label>
+                        <input
+                            v-model="crewForm.no_rekening"
+                            required
+                            placeholder="Nomor Rekening"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Pemilik Rekening</label>
+                        <input
+                            v-model="crewForm.nama_pemilik_rekening"
+                            required
+                            placeholder="Nama sesuai buku rekening"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+
+                    <div v-if="canViewSensitive">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Gaji Pokok / Bulan (Rp)</label>
+                        <input
+                            v-model.number="crewForm.gaji_pokok"
+                            type="number"
+                            min="0"
+                            step="1000"
+                            placeholder="mis. 6000000"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div v-if="canViewSensitive">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">PPh / Bulan (Rp)</label>
+                        <input
+                            v-model.number="crewForm.pph"
+                            type="number"
+                            min="0"
+                            step="1000"
+                            placeholder="mis. 100000"
+                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                    </div>
+                    <div
+                        class="flex items-center justify-end gap-2"
+                        :class="canViewSensitive ? 'sm:col-span-2 lg:col-span-2' : 'sm:col-span-2 lg:col-span-4 pt-1 border-t border-slate-100'"
+                    >
+                        <button
+                            v-if="editingCrewId"
+                            type="button"
+                            @click="resetCrewForm"
+                            class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition-colors cursor-pointer"
+                        >
+                            {{ editingCrewId ? 'Simpan Perubahan' : '+ Tambah Crew' }}
+                        </button>
+                    </div>
                 </div>
             </form>
 
             <!-- Filter Master Crew -->
             <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-end gap-3">
                 <div class="flex-1 min-w-[180px]">
-                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari NIK / Nama Karyawan</label>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari PIN / NIK / Nama Karyawan</label>
                     <input
                         v-model="crewFilter.search"
                         type="text"
-                        placeholder="Ketik NIK atau nama..."
+                        placeholder="Ketik PIN, NIK, atau nama..."
                         class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
                     />
                 </div>
@@ -110,6 +195,15 @@
                     >
                         Reset
                     </button>
+                    <button
+                        v-if="authStore.can('master_crew', 'edit')"
+                        type="button"
+                        @click="openJabatanRulesModal"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        <SlidersHorizontal class="w-3.5 h-3.5" />
+                        Aturan Cuti Jabatan
+                    </button>
                 </div>
             </div>
 
@@ -118,51 +212,80 @@
                     <table class="w-full text-sm text-left">
                         <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                             <tr>
+                                <th class="px-4 py-2.5">PIN</th>
                                 <th class="px-4 py-2.5">NIK</th>
                                 <th class="px-4 py-2.5">Nama Karyawan</th>
                                 <th class="px-4 py-2.5">Jabatan</th>
                                 <th class="px-4 py-2.5">Nama Bank</th>
                                 <th class="px-4 py-2.5">Nomor Rekening</th>
                                 <th class="px-4 py-2.5">Nama Pemilik Rekening</th>
-                                <th class="px-4 py-2.5">Tgl Join &amp; Jatah Cuti (6 Bln)</th>
+                                <th v-if="canViewSensitive" class="px-4 py-2.5 text-right">Gaji Pokok &amp; PPh</th>
+                                <th class="px-4 py-2.5">Tgl Join</th>
+                                <th class="px-4 py-2.5 text-center">Detail Cuti</th>
                                 <th class="px-4 py-2.5 text-center">Status</th>
                                 <th v-if="canEditOrDelete" class="px-4 py-2.5 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="c in filteredCrews" :key="c.id" class="hover:bg-slate-50" :class="!c.is_active ? 'opacity-60 bg-slate-50/60' : ''">
+                                <td class="px-4 py-2.5 font-mono text-xs font-bold text-sky-700 whitespace-nowrap">{{ c.pin || '-' }}</td>
                                 <td class="px-4 py-2.5 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">{{ c.nik || '-' }}</td>
                                 <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">{{ c.nama }}</td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">{{ c.jabatan }}</td>
                                 <td class="px-4 py-2.5 text-xs font-semibold text-slate-700">{{ c.nama_bank || '-' }}</td>
                                 <td class="px-4 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap">{{ c.no_rekening || '-' }}</td>
                                 <td class="px-4 py-2.5 text-slate-700 whitespace-nowrap">{{ c.nama_pemilik_rekening || '-' }}</td>
-                                <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <div class="text-xs font-medium text-slate-700 tabular-nums">{{ c.tgl_hired || '-' }}</div>
-                                    <div v-if="c.cuti_quota" class="flex items-center gap-1.5 mt-0.5">
-                                        <span
-                                            class="px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums"
-                                            :class="c.cuti_quota.sisa > 0 ? 'bg-sky-50 text-sky-700' : 'bg-rose-50 text-rose-700'"
-                                        >
-                                            Sisa {{ c.cuti_quota.sisa }}/{{ c.cuti_quota.jatah }} hr
-                                        </span>
-                                        <span class="text-[10px] text-slate-400 tabular-nums" :title="'Siklus 6 bulan aktif'">
-                                            ({{ c.cuti_quota.cycle_start }} s/d {{ c.cuti_quota.cycle_end }})
-                                        </span>
-                                    </div>
+                                <td v-if="canViewSensitive" class="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                                    <div class="font-semibold text-slate-800">{{ formatRupiah(c.gaji_pokok || 0) }}</div>
+                                    <div class="text-[11px] text-rose-600">PPh: {{ formatRupiah(c.pph || 0) }}</div>
+                                </td>
+                                <td class="px-4 py-2.5 text-xs font-medium text-slate-700 tabular-nums whitespace-nowrap">
+                                    {{ c.tgl_hired || '-' }}
+                                </td>
+                                <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                    <button
+                                        type="button"
+                                        @click="openLeaveDetail(c)"
+                                        title="Lihat Detail Cuti (Bulan Kemarin, Bulan Ini, Bulan Depan & Sisa)"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-semibold transition-colors cursor-pointer"
+                                    >
+                                        <CalendarDays class="w-3.5 h-3.5" />
+                                        Detail Cuti
+                                    </button>
                                 </td>
                                 <td class="px-4 py-2.5 text-center whitespace-nowrap">
                                     <span
-                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
-                                        :class="c.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'"
+                                        v-if="c.is_active"
+                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700"
                                     >
-                                        {{ c.is_active ? 'Aktif' : 'Not Recruited' }}
+                                        Aktif
+                                    </span>
+                                    <div v-else-if="c.tgl_resign" class="inline-flex flex-col items-center">
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
+                                            Resign
+                                        </span>
+                                        <span class="text-[10px] text-slate-400 tabular-nums mt-0.5">{{ c.tgl_resign }}</span>
+                                    </div>
+                                    <span
+                                        v-else
+                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-600"
+                                    >
+                                        Not Recruited
                                     </span>
                                 </td>
                                 <td v-if="canEditOrDelete" class="px-4 py-2.5 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1">
                                         <button
-                                            v-if="authStore.can(pageKey, 'edit')"
+                                            v-if="c.is_active && authStore.can(pageKey, 'edit')"
+                                            @click="openResignModal(c)"
+                                            title="Proses Resign Crew"
+                                            aria-label="Proses Resign crew"
+                                            class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                        >
+                                            <UserMinus class="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            v-if="authStore.can(pageKey, 'edit') && (c.is_active || !c.tgl_resign)"
                                             @click="toggleCrewActive(c)"
                                             :title="c.is_active ? 'Nonaktifkan (Not Recruited)' : 'Aktifkan kembali'"
                                             :aria-label="c.is_active ? 'Nonaktifkan crew' : 'Aktifkan crew'"
@@ -194,7 +317,7 @@
                                 </td>
                             </tr>
                             <tr v-if="!filteredCrews.length">
-                                <td colspan="8" class="px-4 py-6 text-center text-xs text-slate-400">
+                                <td :colspan="canViewSensitive ? 12 : 11" class="px-4 py-6 text-center text-xs text-slate-400">
                                     Tidak ada data crew yang cocok dengan filter.
                                 </td>
                             </tr>
@@ -496,12 +619,374 @@
                 </div>
             </div>
         </div>
+        <!-- Modal Detail Cuti Crew (Bulan Kemarin, Bulan Ini, Bulan Depan & Sisa Jatah) -->
+        <div
+            v-if="leaveModalOpen"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+            @click.self="closeLeaveDetail"
+        >
+            <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+                <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Detail Cuti Crew</h3>
+                        <p v-if="leaveDetail" class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span class="font-semibold text-slate-800">{{ leaveDetail.crew.nama }}</span>
+                            <span>· NIK {{ leaveDetail.crew.nik || '-' }}</span>
+                            <span>· {{ leaveDetail.crew.jabatan || '-' }}</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                :class="leaveDetail.crew.kategori_cuti === 'B' ? 'bg-indigo-100 text-indigo-800' : 'bg-sky-100 text-sky-800'"
+                            >
+                                Kategori {{ leaveDetail.crew.kategori_cuti || 'A' }}
+                            </span>
+                            <span>· Tgl Join: <span class="font-medium text-slate-700 tabular-nums">{{ leaveDetail.crew.tgl_hired || 'Belum diisi' }}</span></span>
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] font-medium text-slate-500">Bulan Acuan:</label>
+                        <input
+                            v-model="leaveMonth"
+                            type="month"
+                            @change="fetchLeaveDetail"
+                            class="h-[34px] px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
+                        />
+                    </div>
+                </div>
+
+                <div class="p-6 overflow-y-auto space-y-5">
+                    <div v-if="leaveLoading" class="py-10 text-center text-xs text-slate-400">
+                        Memuat data cuti...
+                    </div>
+                    <div v-else-if="leaveError" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                        {{ leaveError }}
+                    </div>
+                    <template v-else-if="leaveDetail">
+                        <!-- 3 Kartu: Bulan Kemarin, Bulan Ini, Bulan Depan -->
+                        <div class="grid sm:grid-cols-3 gap-3.5">
+                            <div
+                                v-for="m in leaveDetail.months"
+                                :key="m.key"
+                                class="rounded-xl border p-4 space-y-2.5"
+                                :class="m.key === 'current' ? 'border-sky-400 bg-sky-50/40 ring-1 ring-sky-200' : 'border-slate-200 bg-white'"
+                            >
+                                <div class="flex items-center justify-between gap-2">
+                                    <span
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide"
+                                        :class="
+                                            m.key === 'current'
+                                                ? 'bg-sky-600 text-white'
+                                                : m.key === 'prev'
+                                                    ? 'bg-slate-100 text-slate-600'
+                                                    : 'bg-indigo-50 text-indigo-700'
+                                        "
+                                    >
+                                        {{ m.tag }}
+                                    </span>
+                                    <span
+                                        v-if="m.is_cycle_reset"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700"
+                                    >
+                                        Reset 6 hr baru
+                                    </span>
+                                </div>
+
+                                <div class="text-sm font-bold text-slate-900">{{ m.label }}</div>
+
+                                <div class="grid grid-cols-2 gap-2 pt-1">
+                                    <div class="rounded-lg bg-white border border-slate-200/80 p-2.5">
+                                        <div class="text-[10px] text-slate-500">Cuti Dipakai</div>
+                                        <div class="text-base font-bold text-slate-900 tabular-nums mt-0.5">
+                                            {{ m.approved_days }} <span class="text-xs font-normal text-slate-500">hr</span>
+                                        </div>
+                                        <div v-if="m.pending_days > 0" class="text-[10px] text-amber-600 font-medium mt-0.5">
+                                            +{{ m.pending_days }} pending
+                                        </div>
+                                    </div>
+                                    <div class="rounded-lg bg-white border border-slate-200/80 p-2.5">
+                                        <div class="text-[10px] text-slate-500">Sisa Jatah</div>
+                                        <div
+                                            class="text-base font-bold tabular-nums mt-0.5"
+                                            :class="m.sisa_akhir_bulan > 0 ? 'text-emerald-700' : 'text-rose-600'"
+                                        >
+                                            {{ m.sisa_akhir_bulan }}/{{ m.jatah }} <span class="text-xs font-normal text-slate-500">hr</span>
+                                        </div>
+                                        <div v-if="m.lebih_akhir_bulan > 0" class="text-[10px] text-rose-600 font-semibold mt-0.5">
+                                            {{ m.lebih_akhir_bulan }} hr → Alpha
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pt-1 border-t border-slate-100">
+                                    <div v-if="m.dates.length" class="flex flex-wrap gap-1">
+                                        <span
+                                            v-for="d in m.dates"
+                                            :key="d.tanggal"
+                                            class="px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums"
+                                            :class="d.is_approved ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800'"
+                                            :title="d.is_approved ? 'Approved' : 'Menunggu Acc'"
+                                        >
+                                            {{ d.tanggal }}
+                                        </span>
+                                    </div>
+                                    <div v-else class="text-[11px] text-slate-400">Tidak ada cuti di bulan ini.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ringkasan Siklus 6 Bulan Aktif -->
+                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-bold text-slate-800">Siklus Jatah Cuti 6 Bulan Aktif</div>
+                                    <div class="text-[11px] text-slate-500 tabular-nums">
+                                        Periode: <strong>{{ leaveDetail.active_cycle.cycle_start }}</strong> s/d <strong>{{ leaveDetail.active_cycle.cycle_end }}</strong>
+                                        · Reset berikutnya: <strong class="text-sky-700">{{ leaveDetail.active_cycle.next_reset_date }}</strong>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
+                                    <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+                                        Dasar: {{ leaveDetail.active_cycle.jatah_dasar }} hr
+                                    </span>
+                                    <span
+                                        v-if="leaveDetail.active_cycle.extra_eligible"
+                                        class="px-2.5 py-1 rounded-lg bg-sky-100 border border-sky-200 text-sky-800"
+                                    >
+                                        Extra: +{{ leaveDetail.active_cycle.extra_cuti }} hr
+                                    </span>
+                                    <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+                                        Terpakai: {{ leaveDetail.active_cycle.terpakai }}/{{ leaveDetail.active_cycle.jatah }} hr
+                                    </span>
+                                    <span
+                                        class="px-2.5 py-1 rounded-lg border"
+                                        :class="leaveDetail.active_cycle.sisa > 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-rose-50 border-rose-200 text-rose-700'"
+                                    >
+                                        Sisa: {{ leaveDetail.active_cycle.sisa }} hr
+                                    </span>
+                                    <span
+                                        v-if="leaveDetail.active_cycle.lebih > 0"
+                                        class="px-2.5 py-1 rounded-lg bg-rose-600 text-white"
+                                        title="Kelebihan cuti dihitung Alpha (memotong gaji pokok & tunjangan)"
+                                    >
+                                        Alpha: {{ leaveDetail.active_cycle.lebih }} hr
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- Status Syarat Cuti & Cuti Extra (Next Periode setelah 6 bulan dari join) -->
+                            <div class="rounded-lg bg-white border border-slate-200/80 px-3 py-2.5 space-y-1.5 text-xs">
+                                <div v-if="leaveDetail.active_cycle.is_first_cycle" class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-slate-600">
+                                        <span class="font-semibold text-amber-800">Masa 6 Bulan Pertama Sejak Join:</span>
+                                        <span class="ml-1">Belum dapat jatah cuti. Jatah 6 hr mulai aktif pada <strong class="tabular-nums">{{ leaveDetail.active_cycle.next_reset_date }}</strong>.</span>
+                                    </div>
+                                    <span
+                                        class="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums"
+                                        :class="leaveDetail.active_cycle.next_cycle_extra_eligible ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'"
+                                    >
+                                        Proyek 6 bln ini: {{ leaveDetail.active_cycle.bulan_proyek_current }}/{{ leaveDetail.active_cycle.syarat_bulan_proyek }} bln
+                                        {{ leaveDetail.active_cycle.next_cycle_extra_eligible ? `(Next periode +${leaveDetail.active_cycle.extra_aturan} hr extra)` : '' }}
+                                    </span>
+                                </div>
+                                <div v-else class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-slate-600">
+                                        <span class="font-semibold text-slate-800">Proyek Siklus Sebelumnya</span>
+                                        <span v-if="leaveDetail.active_cycle.prev_cycle_start" class="text-[11px] text-slate-400 tabular-nums ml-1">
+                                            ({{ leaveDetail.active_cycle.prev_cycle_start }} s/d {{ leaveDetail.active_cycle.prev_cycle_end }}):
+                                        </span>
+                                        <span class="ml-1.5 font-bold tabular-nums text-slate-900">
+                                            {{ leaveDetail.active_cycle.bulan_proyek }} / {{ leaveDetail.active_cycle.syarat_bulan_proyek }} bulan
+                                        </span>
+                                        <span v-if="(leaveDetail.active_cycle.bulan_proyek_list || []).length" class="text-[11px] text-slate-400 ml-1 tabular-nums">
+                                            ({{ leaveDetail.active_cycle.bulan_proyek_list.join(', ') }})
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <span
+                                            v-if="leaveDetail.active_cycle.extra_eligible"
+                                            class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700"
+                                        >
+                                            Kategori {{ leaveDetail.active_cycle.kategori_cuti }} · Dapat Extra +{{ leaveDetail.active_cycle.extra_cuti }} hr (Total {{ leaveDetail.active_cycle.jatah }} hr)
+                                        </span>
+                                        <span
+                                            v-else
+                                            class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 tabular-nums"
+                                        >
+                                            Kategori {{ leaveDetail.active_cycle.kategori_cuti }} · Belum dapat extra (proyek siklus lalu &lt; 3 bln)
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-if="leaveDetail.active_cycle.history.length" class="pt-2 border-t border-slate-200/80">
+                                <div class="text-[11px] font-semibold text-slate-600 mb-1.5">Riwayat Tanggal Cuti Siklus Ini:</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="h in leaveDetail.active_cycle.history"
+                                        :key="h.tanggal"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums"
+                                        :class="h.is_approved ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800'"
+                                    >
+                                        {{ h.tanggal }}
+                                        <span class="text-[9px] font-sans font-semibold uppercase">{{ h.is_approved ? 'ACC' : 'Pending' }}</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div v-else class="text-xs text-slate-400 pt-1">
+                                Belum ada cuti yang diambil pada siklus 6 bulan ini.
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+                    <button
+                        type="button"
+                        @click="closeLeaveDetail"
+                        class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Aturan Cuti Extra per Jabatan (Kategori A / B) -->
+        <div
+            v-if="jabatanRulesModalOpen"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+            @click.self="jabatanRulesModalOpen = false"
+        >
+            <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+                <div class="px-6 py-4 border-b border-slate-200 bg-slate-50">
+                    <h3 class="text-base font-bold text-slate-900">Aturan Cuti Extra per Jabatan</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                        Jatah cuti dasar <strong>6 hari</strong> mulai didapat pada <strong>next periode setelah 6 bulan dari Tanggal Join</strong> (reset tiap 6 bulan). Jika pada siklus 6 bulan sebelumnya crew bekerja di proyek minimal <strong>3 bulan</strong>, maka di periode 6 bulan berikutnya mendapat extra <strong>+1 hari</strong> (Kategori A → total 7 hr) atau <strong>+2 hari</strong> (Kategori B → total 8 hr).
+                    </p>
+                </div>
+
+                <div class="p-5 overflow-y-auto space-y-3">
+                    <div v-if="jabatanRulesError" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                        {{ jabatanRulesError }}
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-4 py-2.5">Jabatan</th>
+                                    <th class="px-4 py-2.5 text-center">Kategori Cuti</th>
+                                    <th class="px-4 py-2.5 text-center">Cuti Extra (Jika ≥ 3 Bln Proyek)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="r in jabatanRulesForm" :key="r.id" class="hover:bg-slate-50/70">
+                                    <td class="px-4 py-2.5 font-semibold text-slate-900">{{ r.nama }}</td>
+                                    <td class="px-4 py-2.5">
+                                        <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden mx-auto w-full max-w-[190px]">
+                                            <button
+                                                type="button"
+                                                @click="setJabatanKategori(r, 'A')"
+                                                class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                                                :class="r.kategori_cuti === 'A' ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                            >
+                                                Kategori A
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="setJabatanKategori(r, 'B')"
+                                                class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer border-l border-slate-200"
+                                                :class="r.kategori_cuti === 'B' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                            >
+                                                Kategori B
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-2.5 text-center">
+                                        <span
+                                            class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums"
+                                            :class="r.kategori_cuti === 'B' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'"
+                                        >
+                                            +{{ r.kategori_cuti === 'B' ? 2 : 1 }} Hari
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr v-if="!jabatanRulesForm.length">
+                                    <td colspan="3" class="px-4 py-6 text-center text-slate-400">Belum ada data jabatan.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="jabatanRulesModalOpen = false"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="jabatanRulesSaving"
+                        @click="saveJabatanRules"
+                        class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        {{ jabatanRulesSaving ? 'Menyimpan...' : 'Simpan Aturan' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Modal Proses Resign Crew -->
+        <div
+            v-if="resignModalCrew"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+            @click.self="resignModalCrew = null"
+        >
+            <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 bg-rose-50">
+                    <h3 class="text-base font-bold text-rose-900">Proses Resign Crew</h3>
+                    <p class="text-xs text-rose-700 mt-0.5">
+                        {{ resignModalCrew.nama }} (NIK {{ resignModalCrew.nik || '-' }})
+                    </p>
+                </div>
+                <form @submit.prevent="submitResignCrew" class="p-6 space-y-4">
+                    <p class="text-xs text-slate-600">
+                        Crew akan ditandai <strong>Resign</strong> dan tidak masuk lagi ke Slip Gaji crew aktif. Pelunasan sisa Kasbon/Klaim &amp; gaji terakhir diproses di menu <strong>Penggajian → Final Settlement (Resign)</strong>.
+                    </p>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Resign</label>
+                        <input v-model="resignForm.tgl_resign" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Catatan (opsional)</label>
+                        <input v-model="resignForm.catatan_resign" placeholder="Alasan / keterangan resign..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            @click="resignModalCrew = null"
+                            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="resignSaving"
+                            class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            {{ resignSaving ? 'Memproses...' : 'Konfirmasi Resign' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { Pencil, Trash2, UserCheck, UserX } from 'lucide-vue-next';
+import { CalendarDays, Pencil, SlidersHorizontal, Trash2, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
@@ -549,6 +1034,7 @@ const filteredCrews = computed(() => {
             q &&
             !(c.nama || '').toLowerCase().includes(q) &&
             !(c.nik || '').toLowerCase().includes(q) &&
+            !(c.pin || '').toLowerCase().includes(q) &&
             !(c.jabatan || '').toLowerCase().includes(q) &&
             !(c.nama_bank || '').toLowerCase().includes(q)
         ) {
@@ -575,10 +1061,95 @@ watch(
 );
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
+const currentMonthStr = () => new Date().toISOString().slice(0, 7);
+
+// Detail Cuti modal state
+const leaveModalOpen = ref(false);
+const leaveCrewId = ref(null);
+const leaveMonth = ref(currentMonthStr());
+const leaveLoading = ref(false);
+const leaveError = ref('');
+const leaveDetail = ref(null);
+
+async function openLeaveDetail(crew) {
+    leaveCrewId.value = crew.id;
+    leaveMonth.value = currentMonthStr();
+    leaveModalOpen.value = true;
+    await fetchLeaveDetail();
+}
+
+async function fetchLeaveDetail() {
+    if (!leaveCrewId.value) return;
+    leaveLoading.value = true;
+    leaveError.value = '';
+    try {
+        const q = leaveMonth.value ? `?month=${encodeURIComponent(leaveMonth.value)}` : '';
+        leaveDetail.value = await apiRequest(`/api/crews/${leaveCrewId.value}/leave-detail${q}`);
+    } catch (e) {
+        leaveError.value = e.message || 'Gagal memuat detail cuti.';
+    } finally {
+        leaveLoading.value = false;
+    }
+}
+
+function closeLeaveDetail() {
+    leaveModalOpen.value = false;
+    leaveDetail.value = null;
+    leaveError.value = '';
+}
+
+// Aturan Cuti Jabatan modal state
+const jabatanRulesModalOpen = ref(false);
+const jabatanRulesSaving = ref(false);
+const jabatanRulesError = ref('');
+const jabatanRulesForm = ref([]);
+
+function openJabatanRulesModal() {
+    jabatanRulesError.value = '';
+    jabatanRulesForm.value = (masters.jabatan || []).map((j) => {
+        const kat = (j.kategori_cuti || 'A').toUpperCase() === 'B' ? 'B' : 'A';
+        return {
+            id: j.id,
+            nama: j.nama,
+            kategori_cuti: kat,
+            extra_cuti_hari: kat === 'B' ? 2 : 1,
+        };
+    });
+    jabatanRulesModalOpen.value = true;
+}
+
+function setJabatanKategori(rule, kat) {
+    rule.kategori_cuti = kat;
+    rule.extra_cuti_hari = kat === 'B' ? 2 : 1;
+}
+
+async function saveJabatanRules() {
+    jabatanRulesError.value = '';
+    jabatanRulesSaving.value = true;
+    try {
+        const res = await apiRequest('/api/jabatan/leave-rules', {
+            method: 'PUT',
+            body: JSON.stringify({
+                rules: jabatanRulesForm.value.map((r) => ({
+                    id: r.id,
+                    kategori_cuti: r.kategori_cuti,
+                })),
+            }),
+        });
+        masters.jabatan = res.jabatan || masters.jabatan;
+        notice.value = res.message;
+        jabatanRulesModalOpen.value = false;
+        await load();
+    } catch (e) {
+        jabatanRulesError.value = e.message || 'Gagal menyimpan aturan cuti jabatan.';
+    } finally {
+        jabatanRulesSaving.value = false;
+    }
+}
 
 // Crew state
 const editingCrewId = ref(null);
-const crewForm = reactive({ nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr() });
+const crewForm = reactive({ pin: '', nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr(), gaji_pokok: 0, pph: 0 });
 
 // Armada state
 const editingArmadaId = ref(null);
@@ -650,6 +1221,7 @@ async function load() {
 function editCrew(c) {
     editingCrewId.value = c.id;
     Object.assign(crewForm, {
+        pin: c.pin || '',
         nik: c.nik || '',
         nama: c.nama || '',
         jabatan_id: c.jabatan_id || '',
@@ -657,11 +1229,13 @@ function editCrew(c) {
         no_rekening: c.no_rekening || '',
         nama_pemilik_rekening: c.nama_pemilik_rekening || '',
         tgl_hired: c.tgl_hired || '',
+        gaji_pokok: Number(c.gaji_pokok || 0),
+        pph: Number(c.pph || 0),
     });
 }
 function resetCrewForm() {
     editingCrewId.value = null;
-    Object.assign(crewForm, { nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr() });
+    Object.assign(crewForm, { pin: '', nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr(), gaji_pokok: 0, pph: 0 });
 }
 async function saveCrew() {
     notice.value = '';
@@ -669,7 +1243,12 @@ async function saveCrew() {
     try {
         const url = editingCrewId.value ? `/api/crews/${editingCrewId.value}` : '/api/crews';
         const method = editingCrewId.value ? 'PUT' : 'POST';
-        const res = await apiRequest(url, { method, body: JSON.stringify(crewForm) });
+        const payload = { ...crewForm };
+        if (!canViewSensitive.value) {
+            delete payload.gaji_pokok;
+            delete payload.pph;
+        }
+        const res = await apiRequest(url, { method, body: JSON.stringify(payload) });
         notice.value = res.message;
         resetCrewForm();
         await load();
@@ -688,6 +1267,36 @@ async function toggleCrewActive(c) {
         await load();
     } catch (e) {
         errorMsg.value = e.message;
+    }
+}
+
+const resignModalCrew = ref(null);
+const resignSaving = ref(false);
+const resignForm = reactive({ tgl_resign: todayStr(), catatan_resign: '' });
+
+function openResignModal(c) {
+    resignModalCrew.value = c;
+    resignForm.tgl_resign = todayStr();
+    resignForm.catatan_resign = '';
+}
+
+async function submitResignCrew() {
+    if (!resignModalCrew.value) return;
+    notice.value = '';
+    errorMsg.value = '';
+    resignSaving.value = true;
+    try {
+        const res = await apiRequest(`/api/crews/${resignModalCrew.value.id}/resign`, {
+            method: 'POST',
+            body: JSON.stringify(resignForm),
+        });
+        notice.value = res.message;
+        resignModalCrew.value = null;
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal memproses resign crew.';
+    } finally {
+        resignSaving.value = false;
     }
 }
 

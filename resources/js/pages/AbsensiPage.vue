@@ -79,7 +79,6 @@
                         <option value="hadir">Hadir di Proyek</option>
                         <option value="alfa">Alfa (A)</option>
                         <option value="cuti">Cuti (C)</option>
-                        <option value="rumah">Rumah (R)</option>
                         <option value="ho">HO</option>
                     </select>
                 </div>
@@ -100,7 +99,7 @@
                         :options="proyekOptions"
                         placeholder="-- Pilih Proyek / Lokasi --"
                         :empty-value="null"
-                        :disabled="form.status_kehadiran !== 'hadir' && form.status_kehadiran !== 'rumah'"
+                        :disabled="form.status_kehadiran !== 'hadir'"
                         @change="syncFormArmadaFromLokasi"
                     />
                 </div>
@@ -236,12 +235,14 @@ import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
 const today = new Date();
-const fmt = (d) => d.toISOString().slice(0, 10);
+const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (d, n) => {
     const copy = new Date(d);
     copy.setDate(copy.getDate() + n);
     return copy;
 };
+const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
 
 const tanggal = ref(fmt(today));
 const filterArmadaId = ref(0);
@@ -258,8 +259,8 @@ const errorMsg = ref('');
 const saving = ref(false);
 
 const form = reactive({
-    start_date: fmt(today),
-    end_date: fmt(today),
+    start_date: fmt(firstDayOfMonth),
+    end_date: fmt(lastDayOfMonth),
     armada_id: null,
     proyek_status_id: null,
     lokasi: '',

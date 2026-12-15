@@ -364,3 +364,285 @@ export async function scanDocumentFile(file, armadaList, jenisDokumenList, onPro
     onProgress?.(100, 'Selesai membaca dokumen.');
     return parseMaritimeDocumentText(rawText, armadaList, jenisDokumenList, file.name);
 }
+
+function parseCurrencyIdr(raw) {
+    if (!raw) return 0;
+    let s = String(raw).trim();
+    // Strip trailing decimals like .00 or ,00
+    s = s.replace(/[.,]\d{2}$/, '');
+    const digits = s.replace(/[^\d]/g, '');
+    const num = Number(digits);
+    return Number.isFinite(num) && num > 0 ? num : 0;
+}
+
+function parseInsurancePolicyText(rawText, { armadaList = [], jenisAsuransiList = [], perusahaanList = [] } = {}, fileName = '') {
+    const clean = String(rawText || '').replace(/\r/g, '\n');
+    const upper = clean.toUpperCase();
+    const combinedUpper = `${upper}\n${String(fileName || '').toUpperCase()}`;
+
+    const result = {
+        no_polis: '',
+        perusahaan_asuransi_id: '',
+        jenis_asuransi_id: '',
+        armada_id: '',
+        shared_armada_ids: [],
+        berlaku_on: '',
+        berlaku_off: '',
+        nilai_pertanggungan: 0,
+        raw_text: clean,
+    };
+
+    // 1. Policy Number (resilient to OCR spaces around dots/newlines; skip EX.POLICY NO)
+    const textWithoutExPolicy = clean.replace(/EX\.?\s*POLICY\s*(?:NO\.?|NUMBER)?\s*[:.\-]?\s*[A-Z0-9.\-\/\s]{6,45}/gi, ' ');
+    const noPolisPatterns = [
+        /POLICY\s+SCHEDULE\s+NUMBER\s*[:.\-\s]{0,12}([0-9O]{2,4}(?:\s*\.\s*[0-9O]{2,7}){3,6})/i,
+        /POLICY\s+SCHEDULE\s+NUMBER\s*[:.\-\s]{0,12}([A-Z0-9][A-Z0-9.\-\/]{5,40})/i,
+        /POLICY\s*(?:NO\.?|NUMBER)\s*[:.\-\s]{0,12}([A-Z0-9][A-Z0-9.\-\/]{5,40})/i,
+        /NO\.?\s*POLIS\s*[:.\-\s]{0,12}([A-Z0-9][A-Z0-9.\-\/]{5,40})/i,
+        /NOMOR\s*POLIS\s*[:.\-\s]{0,12}([A-Z0-9][A-Z0-9.\-\/]{5,40})/i,
+        // Aswata dotted numeric policy number like 098.4050.302.2025.000310.00 (even with OCR spaces or O/0)
+        /\b([0-9O]{3}\s*\.\s*[0-9O]{4}\s*\.\s*[0-9O]{3}\s*\.\s*[0-9O]{4}\s*\.\s*[0-9O]{5,7}\s*\.\s*[0-9O]{2})\b/i,
+    ];
+    for (const re of noPolisPatterns) {
+        const m = textWithoutExPolicy.match(re);
+        if (m && m[1]) {
+            let candidate = m[1].trim().replace(/\s*\.\s*/g, '.').replace(/[.,;:]+$/, '');
+            // If mostly numeric dotted format, normalize OCR O -> 0
+            if (/^[0-9O.]+$/i.test(candidate)) {
+                candidate = candidate.replace(/O/gi, '0');
+            }
+            if (candidate.length >= 6 && !/^(SEE|ATTACHMENT|RENEWAL|SCHEDULE)$/i.test(candidate)) {
+                result.no_polis = candidate;
+                break;
+            }
+        }
+    }
+
+    // 2. Period of Insurance: "From May 1, 2025 To May 1, 2026" / "Dari ... s/d ..."
+    const periodBlockMatch = clean.match(/PERIOD\s+OF\s+INSURANCE[\s\S]{0,260}/i) || clean.match(/MASA\s+(?:PERTANGGUNGAN|BERLAKU)[\s\S]{0,200}/i);
+    if (periodBlockMatch) {
+        const datesInBlock = extractAllDates(periodBlockMatch[0]).map((d) => d.iso);
+        const uniq = Array.from(new Set(datesInBlock));
+        if (uniq.length >= 2) {
+            result.berlaku_on = uniq[0];
+            result.berlaku_off = uniq[1];
+        } else if (uniq.length === 1) {
+            result.berlaku_on = uniq[0];
+        }
+    }
+    if (!result.berlaku_on || !result.berlaku_off) {
+        const fromToMatch = clean.match(/FROM\s+([^\n]{4,35}?)\s+(?:TO|UNTIL|S\/D|HINGGA)\s+([^\n]{4,35})/i);
+        if (fromToMatch) {
+            const d1 = extractAllDates(fromToMatch[1])[0]?.iso || '';
+            const d2 = extractAllDates(fromToMatch[2])[0]?.iso || '';
+            if (d1) result.berlaku_on = d1;
+            if (d2) result.berlaku_off = d2;
+        }
+    }
+
+    // 3. Perusahaan Asuransi match (Aswata / PT Asuransi Wahana Tata, MSIG, Jasindo, Sinar Mas, Sompo, Zurich, Chubb, etc.)
+    const insurerAliases = [
+        { keywords: ['ASWATA', 'WAHANA TATA'], match: ['aswata', 'wahana tata'] },
+        { keywords: ['MSIG', 'MITSUI SUMITOMO'], match: ['msig', 'mitsui'] },
+        { keywords: ['JASINDO', 'JASA INDONESIA'], match: ['jasindo', 'jasa indonesia'] },
+        { keywords: ['SINAR MAS', 'SINARMAS', 'ASM'], match: ['sinar mas', 'sinarmas'] },
+        { keywords: ['SOMPO'], match: ['sompo'] },
+        { keywords: ['ZURICH'], match: ['zurich'] },
+        { keywords: ['CHUBB'], match: ['chubb'] },
+        { keywords: ['ALLIANZ'], match: ['allianz'] },
+        { keywords: ['TOB', 'TUGU'], match: ['tugu'] },
+        { keywords: ['BINTANG'], match: ['bintang'] },
+        { keywords: ['RAMAYANA'], match: ['ramayana'] },
+        { keywords: ['ACA', 'CENTRAL ASIA'], match: ['aca', 'central asia'] },
+    ];
+
+    for (const p of perusahaanList) {
+        const pName = String(p.nama || '').toUpperCase().trim();
+        if (pName.length >= 3 && combinedUpper.includes(pName)) {
+            result.perusahaan_asuransi_id = p.id;
+            break;
+        }
+    }
+    if (!result.perusahaan_asuransi_id) {
+        for (const alias of insurerAliases) {
+            if (alias.keywords.some((kw) => combinedUpper.includes(kw))) {
+                const found = perusahaanList.find((p) => {
+                    const low = String(p.nama || '').toLowerCase();
+                    return alias.match.some((m) => low.includes(m));
+                });
+                if (found) {
+                    result.perusahaan_asuransi_id = found.id;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 4. Jenis Pertanggungan (Coverage) match
+    const coverageKeywords = [
+        { test: /CONTRACTOR['’`]?S?\s+PLANT\s*(?:AND|&)?\s*MACHINERY|MACHINERY\s+POLICY|\bCPM\b|HEAVY\s+EQUIPMENT/i, codes: ['CPM', 'HE', 'ALAT'] },
+        { test: /MARINE\s+CRANE/i, codes: ['MARINE'] },
+        { test: /\bWOB\b|WRECK\s+OR\s+BARGE|WORK\s+ON\s+BARGE/i, codes: ['WOB'] },
+        { test: /MARINE\s+HULL|HULL\s*(?:AND|&)\s*MACHINERY|\bMHL\b|\bH\s*&\s*M\b|\bHNM\b/i, codes: ['MHL', 'H&M', 'HM', 'HULL'] },
+        { test: /PROTECTION\s*(?:AND|&)\s*INDEMNITY|\bP\s*&\s*I\b|\bPNI\b/i, codes: ['PNI', 'P&I', 'PI'] },
+        { test: /MARINE\s+CARGO|CARGO\s+POLICY/i, codes: ['CARGO', 'MC'] },
+    ];
+    for (const rule of coverageKeywords) {
+        if (rule.test.test(combinedUpper)) {
+            const found = jenisAsuransiList.find((j) => {
+                const kode = String(j.kode || '').toUpperCase();
+                const nama = String(j.nama || '').toUpperCase();
+                return rule.codes.some((c) => kode === c || kode.includes(c) || nama.includes(c));
+            });
+            if (found) {
+                result.jenis_asuransi_id = found.id;
+                break;
+            }
+        }
+    }
+    if (!result.jenis_asuransi_id) {
+        for (const j of jenisAsuransiList) {
+            const nama = String(j.nama || '').toUpperCase();
+            if (nama.length >= 4 && combinedUpper.includes(nama)) {
+                result.jenis_asuransi_id = j.id;
+                break;
+            }
+        }
+    }
+
+    // 5. Nilai (Rp) — prioritize TOTAL (Premium + Admin + Stamp Duty), fallback to PREMIUM or TOTAL SUM INSURED
+    const amountPatterns = [
+        /\bTOTAL\s*[:.\-]?\s*(?:IDR|RP\.?)\s*([\d.,]{5,})/i,
+        /\bPREMIUM\s*[:.\-]?\s*(?:IDR|RP\.?)\s*([\d.,]{5,})/i,
+        /\bTOTAL\s+SUM\s+INSURED\s*[:.\-]?\s*(?:IDR|RP\.?)\s*([\d.,]{5,})/i,
+        /\bPREMI\s*[:.\-]?\s*(?:IDR|RP\.?)\s*([\d.,]{5,})/i,
+    ];
+    for (const re of amountPatterns) {
+        const m = clean.match(re);
+        if (m && m[1]) {
+            const val = parseCurrencyIdr(m[1]);
+            if (val > 0) {
+                result.nilai_pertanggungan = val;
+                break;
+            }
+        }
+    }
+
+    // 6. Armada match (collect ALL matched units by serial_number, kode, or nama — supports Polis Bareng Crane!)
+    const matchedArmadaIds = [];
+    const pushArmada = (id) => {
+        if (id && !matchedArmadaIds.includes(id)) matchedArmadaIds.push(id);
+    };
+
+    for (const a of armadaList) {
+        const sn = String(a.serial_number || '').trim().toUpperCase();
+        if (sn.length >= 4 && combinedUpper.includes(sn)) {
+            pushArmada(a.id);
+            continue;
+        }
+        const nama = String(a.nama || '').trim().toUpperCase();
+        if (nama.length >= 4 && combinedUpper.includes(nama)) {
+            pushArmada(a.id);
+            continue;
+        }
+        const kode = String(a.kode || '').trim().toUpperCase();
+        if (kode.length >= 3 && new RegExp(`\\b${kode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(combinedUpper)) {
+            pushArmada(a.id);
+            continue;
+        }
+        // Also match crane merk + tipe_unit (e.g. "KATO" + "KR 25H V" / "KR25HV")
+        const tipe = String(a.tipe_unit || '').trim().toUpperCase().replace(/\s+/g, '');
+        if (tipe.length >= 4 && combinedUpper.replace(/\s+/g, '').includes(tipe)) {
+            pushArmada(a.id);
+        }
+    }
+
+    if (matchedArmadaIds.length > 0) {
+        result.armada_id = matchedArmadaIds[0];
+        if (matchedArmadaIds.length > 1) {
+            result.shared_armada_ids = matchedArmadaIds.slice(1);
+        }
+    }
+
+    return result;
+}
+
+async function renderPdfPageToCanvas(pdf, pageNumber, scale = 2.0, rotateDeg = 0) {
+    const page = await pdf.getPage(pageNumber);
+    const viewport = page.getViewport({ scale, rotation: ((page.rotate || 0) + rotateDeg) % 360 });
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return canvas;
+}
+
+export async function scanInsuranceFile(file, masters, onProgress) {
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    let rawText = '';
+
+    if (isPdf) {
+        onProgress?.(10, 'Membuka file PDF polis...');
+        const pdfjsLib = await import('pdfjs-dist');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+            'pdfjs-dist/build/pdf.worker.min.mjs',
+            import.meta.url
+        ).toString();
+
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const maxPages = Math.min(4, pdf.numPages);
+
+        for (let p = 1; p <= maxPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            rawText += content.items.map((item) => item.str || '').join(' ') + '\n';
+        }
+
+        const meaningfulText = rawText
+            .replace(/dipindai\s+dengan\s+camscanner|scanned\s+with\s+camscanner|\bcs\b/gi, '')
+            .trim();
+
+        if (meaningfulText.length < 100) {
+            // Scanned PDF: OCR page 1 (Policy No, Period, Insurer, Coverage)
+            onProgress?.(20, 'PDF scan terdeteksi, membaca halaman 1 (OCR)...');
+            const canvas1 = await renderPdfPageToCanvas(pdf, 1, 2.0);
+            const text1 = await runImageOcr(canvas1, (pct) => {
+                onProgress?.(20 + Math.round(pct * 0.45), `Membaca halaman 1 (OCR ${pct}%)...`);
+            });
+            rawText = text1;
+
+            // If Nilai/Total not on page 1 and PDF has page 3 (like Aswata schedule), OCR page 3 too
+            const hasAmountOnP1 = /\b(?:TOTAL|PREMIUM|PREMI)\s*[:.\-]?\s*(?:IDR|RP\.?)\s*[\d.,]{5,}/i.test(text1);
+            if (!hasAmountOnP1 && pdf.numPages >= 2) {
+                const targetPage = pdf.numPages >= 3 ? 3 : 2;
+                onProgress?.(55, `Membaca halaman ${targetPage} untuk nilai premi/total...`);
+                const canvasNext = await renderPdfPageToCanvas(pdf, targetPage, 2.0);
+                const textNext = await runImageOcr(canvasNext, (pct) => {
+                    onProgress?.(55 + Math.round(pct * 0.2), `Membaca halaman ${targetPage} (OCR ${pct}%)...`);
+                });
+                rawText += '\n' + textNext;
+            }
+
+            // If attachment pages exist (e.g. pages 4-7 with rotated crane list), OCR rotated 90° CW to detect Aset/Serial Number
+            if (pdf.numPages >= 4 && /SEE\s+ATTACHMENT|SPECIFICATION\s+OF\s+EQUIPMENTS/i.test(text1)) {
+                const attachEnd = Math.min(pdf.numPages, 7);
+                for (let p = 4; p <= attachEnd; p++) {
+                    onProgress?.(75 + Math.round(((p - 4) / (attachEnd - 3)) * 20), `Membaca lampiran unit halaman ${p}/${attachEnd}...`);
+                    const canvasAtt = await renderPdfPageToCanvas(pdf, p, 1.8, 90);
+                    const textAtt = await runImageOcr(canvasAtt);
+                    rawText += '\n' + textAtt;
+                }
+            }
+        } else {
+            onProgress?.(90, 'Mengekstrak data polis...');
+        }
+    } else {
+        onProgress?.(15, 'Menyiapkan OCR gambar polis...');
+        rawText = await runImageOcr(file, onProgress);
+    }
+
+    onProgress?.(100, 'Selesai membaca polis.');
+    return parseInsurancePolicyText(rawText, masters, file.name);
+}

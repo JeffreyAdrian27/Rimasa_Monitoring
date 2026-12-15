@@ -29,8 +29,34 @@
                 </button>
             </div>
 
-            <nav class="flex-1 overflow-y-auto no-scrollbar px-3 py-4 space-y-3">
-                <template v-for="(items, group) in groupedNav" :key="group">
+            <!-- Sidebar Menu Search -->
+            <div class="px-3 pt-3 pb-1 min-w-[16rem]">
+                <div class="relative">
+                    <Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                        v-model="menuSearch"
+                        type="text"
+                        placeholder="Cari menu..."
+                        aria-label="Cari menu sidebar"
+                        @keydown.esc="menuSearch = ''"
+                        @keydown.enter.prevent="navigateFirstMatch"
+                        class="w-full h-8 pl-8 pr-7 rounded-lg bg-slate-800/80 border border-slate-700/80 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors"
+                    />
+                    <button
+                        v-if="menuSearch"
+                        type="button"
+                        @click="menuSearch = ''"
+                        title="Hapus pencarian"
+                        aria-label="Hapus pencarian menu"
+                        class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                        <X class="w-3.5 h-3.5" />
+                    </button>
+                </div>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto no-scrollbar px-3 py-3 space-y-3">
+                <template v-for="(items, group) in filteredGroupedNav" :key="group">
                     <!-- Section Heading for Master menus -->
                     <div
                         v-if="group === firstMasterGroup"
@@ -68,7 +94,7 @@
                             @click="toggleGroup(group)"
                             class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
                             :class="
-                                isGroupActive([...items, ...potonganItems])
+                                isGroupActive([...items, ...filteredPotonganItems])
                                     ? 'bg-slate-800 text-white'
                                     : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                             "
@@ -79,10 +105,10 @@
                             </span>
                             <ChevronDown
                                 class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
-                                :class="openGroups[group] ? 'rotate-180' : ''"
+                                :class="isGroupOpen(group) ? 'rotate-180' : ''"
                             />
                         </button>
-                        <div v-show="openGroups[group]" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                        <div v-show="isGroupOpen(group)" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
                             <router-link
                                 v-for="item in items"
                                 :key="item.key"
@@ -100,13 +126,13 @@
                             </router-link>
 
                             <!-- Nested Collapsible Submenu: Potongan -->
-                            <div v-if="potonganItems.length">
+                            <div v-if="filteredPotonganItems.length">
                                 <button
                                     type="button"
                                     @click="toggleGroup('Potongan')"
                                     class="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                                     :class="
-                                        isGroupActive(potonganItems)
+                                        isGroupActive(filteredPotonganItems)
                                             ? 'bg-slate-800 text-white'
                                             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                                     "
@@ -117,12 +143,12 @@
                                     </span>
                                     <ChevronDown
                                         class="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform duration-150"
-                                        :class="openGroups['Potongan'] ? 'rotate-180' : ''"
+                                        :class="isGroupOpen('Potongan') ? 'rotate-180' : ''"
                                     />
                                 </button>
-                                <div v-show="openGroups['Potongan']" class="mt-0.5 ml-3 pl-3 border-l border-slate-800 space-y-0.5">
+                                <div v-show="isGroupOpen('Potongan')" class="mt-0.5 ml-3 pl-3 border-l border-slate-800 space-y-0.5">
                                     <router-link
-                                        v-for="sub in potonganItems"
+                                        v-for="sub in filteredPotonganItems"
                                         :key="sub.key"
                                         :to="sub.route_path"
                                         @click="mobileOpen = false"
@@ -159,10 +185,10 @@
                             </span>
                             <ChevronDown
                                 class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
-                                :class="openGroups[group] ? 'rotate-180' : ''"
+                                :class="isGroupOpen(group) ? 'rotate-180' : ''"
                             />
                         </button>
-                        <div v-show="openGroups[group]" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                        <div v-show="isGroupOpen(group)" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
                             <router-link
                                 v-for="item in items"
                                 :key="item.key"
@@ -202,12 +228,12 @@
                             </span>
                             <ChevronDown
                                 class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
-                                :class="openGroups['Monitoring Dokumen Armada'] ? 'rotate-180' : ''"
+                                :class="isGroupOpen('Monitoring Dokumen Armada') ? 'rotate-180' : ''"
                             />
                         </button>
-                        <div v-show="openGroups['Monitoring Dokumen Armada']" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                        <div v-show="isGroupOpen('Monitoring Dokumen Armada')" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
                             <router-link
-                                v-for="sub in dokumenSubmenus"
+                                v-for="sub in filteredDokumenSubmenus"
                                 :key="sub.route_path"
                                 :to="sub.route_path"
                                 @click="mobileOpen = false"
@@ -245,12 +271,12 @@
                             </span>
                             <ChevronDown
                                 class="w-4 h-4 shrink-0 text-slate-400 transition-transform duration-150"
-                                :class="openGroups['Asuransi Armada'] ? 'rotate-180' : ''"
+                                :class="isGroupOpen('Asuransi Armada') ? 'rotate-180' : ''"
                             />
                         </button>
-                        <div v-show="openGroups['Asuransi Armada']" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
+                        <div v-show="isGroupOpen('Asuransi Armada')" class="mt-1 ml-4 pl-3 border-l border-slate-800 space-y-0.5">
                             <router-link
-                                v-for="sub in asuransiSubmenus"
+                                v-for="sub in filteredAsuransiSubmenus"
                                 :key="sub.route_path"
                                 :to="sub.route_path"
                                 @click="mobileOpen = false"
@@ -291,6 +317,21 @@
                         </div>
                     </div>
                 </template>
+
+                <!-- Empty state when search yields no menu -->
+                <div
+                    v-if="isMenuSearching && Object.keys(filteredGroupedNav).length === 0"
+                    class="px-3 py-6 text-center space-y-2"
+                >
+                    <div class="text-xs text-slate-400">Menu "<span class="text-slate-200 font-medium">{{ menuSearch.trim() }}</span>" tidak ditemukan.</div>
+                    <button
+                        type="button"
+                        @click="menuSearch = ''"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-sky-400 transition-colors cursor-pointer"
+                    >
+                        Reset pencarian
+                    </button>
+                </div>
             </nav>
 
             <div class="p-4 border-t border-slate-800 bg-slate-950/40">
@@ -357,10 +398,24 @@
                         <h1 class="text-base font-semibold text-slate-900">{{ currentPageTitle }}</h1>
                     </div>
                 </div>
-                <div class="flex items-center gap-3 text-xs text-slate-500">
-                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 text-slate-600">
-                        <Lock class="w-3.5 h-3.5 text-sky-600" />
-                        Idle timeout {{ authStore.idleTimeoutMinutes >= 60 && authStore.idleTimeoutMinutes % 60 === 0 ? `${authStore.idleTimeoutMinutes / 60} jam` : `${authStore.idleTimeoutMinutes} mnt` }}
+                <div class="flex items-center gap-3 text-xs text-slate-600">
+                    <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900 tabular-nums tracking-tight select-none">
+                        <span
+                            v-for="(ch, idx) in clockChars"
+                            :key="idx"
+                            class="relative inline-flex items-center justify-center overflow-hidden h-5"
+                            :class="ch === ':' ? 'w-2 text-slate-400' : 'w-[10px]'"
+                        >
+                            <span v-if="ch === ':'" class="leading-5">:</span>
+                            <transition v-else name="digit-roll" mode="out-in">
+                                <span :key="ch" class="inline-block leading-5">{{ ch }}</span>
+                            </transition>
+                        </span>
+                    </div>
+                    <span class="hidden sm:block h-3.5 w-px bg-slate-200" />
+                    <span class="hidden sm:inline-flex items-center gap-1.5 font-medium text-slate-600 tabular-nums">
+                        <CalendarDays class="w-3.5 h-3.5 text-slate-400" />
+                        {{ todayDateLabel }}
                     </span>
                 </div>
             </header>
@@ -500,7 +555,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import {
     Anchor,
     Banknote,
@@ -508,11 +563,13 @@ import {
     Briefcase,
     Building2,
     CalendarCheck,
+    CalendarDays,
     CalendarRange,
     CheckCircle2,
     ChevronDown,
     ClipboardCheck,
     ClipboardList,
+    Clock,
     Coins,
     Eye,
     EyeOff,
@@ -528,6 +585,7 @@ import {
     Navigation,
     ReceiptText,
     Scissors,
+    Search,
     ShieldAlert,
     ShieldCheck,
     Ship,
@@ -535,6 +593,7 @@ import {
     Utensils,
     Users,
     UserCog,
+    UserMinus,
     Wallet,
     X,
 } from 'lucide-vue-next';
@@ -542,16 +601,29 @@ import { authStore } from '@/stores/auth';
 import { apiRequest, loadingState } from '@/services/api';
 
 const route = useRoute();
+const router = useRouter();
 const mobileOpen = ref(false);
 const desktopOpen = ref(true);
+const menuSearch = ref('');
 const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280);
 
 function onWindowResize() {
     windowWidth.value = window.innerWidth;
 }
 
-onMounted(() => window.addEventListener('resize', onWindowResize));
-onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
+const nowTick = ref(new Date());
+let clockTimer = null;
+
+onMounted(() => {
+    window.addEventListener('resize', onWindowResize);
+    clockTimer = setInterval(() => {
+        nowTick.value = new Date();
+    }, 1000);
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', onWindowResize);
+    if (clockTimer) clearInterval(clockTimer);
+});
 
 const isSidebarOpen = computed(() => (windowWidth.value < 1024 ? mobileOpen.value : desktopOpen.value));
 
@@ -636,10 +708,109 @@ const isAsuransiActive = computed(() => asuransiSubmenus.some((s) => s.route_pat
 const potonganItems = computed(() => groupedNav.value['Potongan'] || []);
 
 const masterGroupKeys = ['Master Crew', 'Master Armada', 'Standalone', 'Master Tunjangan & Potongan'];
+const menuSearchQuery = computed(() => menuSearch.value.trim().toLowerCase());
+const isMenuSearching = computed(() => menuSearchQuery.value.length > 0);
+
+function isGroupOpen(group) {
+    return isMenuSearching.value || !!openGroups[group];
+}
+
+const filteredPotonganItems = computed(() => {
+    const q = menuSearchQuery.value;
+    if (!q) return potonganItems.value;
+    if ('potongan'.includes(q)) return potonganItems.value;
+    return potonganItems.value.filter((item) => item.name.toLowerCase().includes(q));
+});
+
+const filteredDokumenSubmenus = computed(() => {
+    const q = menuSearchQuery.value;
+    if (!q) return dokumenSubmenus;
+    if ('dokumen armada'.includes(q)) return dokumenSubmenus;
+    return dokumenSubmenus.filter((sub) => sub.name.toLowerCase().includes(q));
+});
+
+const filteredAsuransiSubmenus = computed(() => {
+    const q = menuSearchQuery.value;
+    if (!q) return asuransiSubmenus;
+    if ('asuransi armada'.includes(q)) return asuransiSubmenus;
+    return asuransiSubmenus.filter((sub) => sub.name.toLowerCase().includes(q));
+});
+
+const filteredGroupedNav = computed(() => {
+    const q = menuSearchQuery.value;
+    if (!q) return groupedNav.value;
+
+    const result = {};
+    for (const [group, items] of Object.entries(groupedNav.value)) {
+        if (group === 'Potongan') continue;
+
+        if (group === 'Dokumen') {
+            if (filteredDokumenSubmenus.value.length > 0) {
+                result[group] = items;
+            }
+            continue;
+        }
+
+        if (group === 'Asuransi') {
+            if (filteredAsuransiSubmenus.value.length > 0) {
+                result[group] = items;
+            }
+            continue;
+        }
+
+        if (group === 'Master Tunjangan & Potongan') {
+            const matchedDirect = 'master tunjangan'.includes(q)
+                ? items
+                : items.filter((item) => item.name.toLowerCase().includes(q));
+            if (matchedDirect.length > 0 || filteredPotonganItems.value.length > 0) {
+                result[group] = matchedDirect;
+            }
+            continue;
+        }
+
+        if (group !== 'Standalone' && group.toLowerCase().includes(q)) {
+            result[group] = items;
+            continue;
+        }
+
+        const matched = items.filter((item) => item.name.toLowerCase().includes(q));
+        if (matched.length > 0) {
+            result[group] = matched;
+        }
+    }
+    return result;
+});
+
 const firstMasterGroup = computed(() => {
-    const keys = Object.keys(groupedNav.value);
+    const keys = Object.keys(filteredGroupedNav.value);
     return keys.find((k) => masterGroupKeys.includes(k)) || null;
 });
+
+function navigateFirstMatch() {
+    if (!isMenuSearching.value) return;
+    for (const [group, items] of Object.entries(filteredGroupedNav.value)) {
+        if (group === 'Dokumen' && filteredDokumenSubmenus.value.length > 0) {
+            router.push(filteredDokumenSubmenus.value[0].route_path);
+            mobileOpen.value = false;
+            return;
+        }
+        if (group === 'Asuransi' && filteredAsuransiSubmenus.value.length > 0) {
+            router.push(filteredAsuransiSubmenus.value[0].route_path);
+            mobileOpen.value = false;
+            return;
+        }
+        if (items.length > 0) {
+            router.push(items[0].route_path);
+            mobileOpen.value = false;
+            return;
+        }
+        if (group === 'Master Tunjangan & Potongan' && filteredPotonganItems.value.length > 0) {
+            router.push(filteredPotonganItems.value[0].route_path);
+            mobileOpen.value = false;
+            return;
+        }
+    }
+}
 
 function toggleGroup(group) {
     openGroups[group] = !openGroups[group];
@@ -665,6 +836,21 @@ const currentPageTitle = computed(() => {
     return found ? found.name : 'Rimasa Monitoring';
 });
 
+const todayDateLabel = computed(() => {
+    return new Intl.DateTimeFormat('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(nowTick.value);
+});
+
+const clockChars = computed(() => {
+    const d = nowTick.value;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`.split('');
+});
+
 const roleLabel = computed(() => (authStore.user?.role_type === 'admin' ? 'Admin' : 'Pegawai'));
 
 function iconFor(key) {
@@ -684,6 +870,7 @@ function iconFor(key) {
         potongan_klaim: ReceiptText,
         slip_gaji: Wallet,
         rekap_gaji: FileSpreadsheet,
+        resign_settlement: UserMinus,
         master_dokumen: FileText,
         master_asuransi: ShieldAlert,
         hak_akses: UserCog,
@@ -692,3 +879,18 @@ function iconFor(key) {
     return map[key] || LayoutDashboard;
 }
 </script>
+
+<style scoped>
+.digit-roll-enter-active,
+.digit-roll-leave-active {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.digit-roll-enter-from {
+    transform: translateY(-75%);
+    opacity: 0;
+}
+.digit-roll-leave-to {
+    transform: translateY(75%);
+    opacity: 0;
+}
+</style>

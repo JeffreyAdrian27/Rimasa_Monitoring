@@ -28,7 +28,7 @@
 
                 <form @submit.prevent="submit" class="space-y-4">
                     <div>
-                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Username atau Email</label>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Username</label>
                         <input
                             v-model="form.username"
                             type="text"
@@ -39,16 +39,7 @@
                         />
                     </div>
                     <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label class="block text-xs font-medium text-slate-300">Password</label>
-                            <button
-                                type="button"
-                                @click="showForgotInfo = !showForgotInfo"
-                                class="text-[11px] text-sky-400 hover:text-sky-300 cursor-pointer"
-                            >
-                                Lupa password?
-                            </button>
-                        </div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
                         <div class="relative">
                             <input
                                 v-model="form.password"
@@ -71,13 +62,6 @@
                         </div>
                     </div>
 
-                    <div
-                        v-if="showForgotInfo"
-                        class="p-3 rounded-lg bg-sky-500/10 border border-sky-500/30 text-sky-200 text-xs leading-relaxed"
-                    >
-                        Untuk menjaga keamanan akun internal, reset password saat lupa dilakukan oleh <strong>Administrator</strong> melalui menu <em>User & Hak Akses</em>. Jika Anda sudah masuk, Anda dapat mengganti password sendiri lewat tombol <strong>Ganti Password</strong> di sidebar.
-                    </div>
-
                     <button
                         type="submit"
                         :disabled="loading"
@@ -88,18 +72,10 @@
                 </form>
 
                 <div class="mt-6 pt-5 border-t border-slate-800">
-                    <div class="flex items-center gap-2 text-[11px] text-slate-400 mb-2">
+                    <div class="flex items-center gap-2 text-[11px] text-slate-400">
                         <ShieldCheck class="w-3.5 h-3.5 text-emerald-400" />
                         <span>Dilindungi Auth Guard, Rate Limit (5x/15 mnt) & Anti-Dorking</span>
                     </div>
-                    <details class="text-[11px] text-slate-400">
-                        <summary class="cursor-pointer text-slate-300 hover:text-white">Akun Demo Pengujian (klik untuk lihat)</summary>
-                        <div class="mt-2 space-y-1 font-mono bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                            <div>Admin: <span class="text-sky-400">admin</span> / <span class="text-slate-200">password</span></div>
-                            <div>Input: <span class="text-sky-400">budi</span> / <span class="text-slate-200">password</span></div>
-                            <div>Acc:   <span class="text-sky-400">doni</span> / <span class="text-slate-200">password</span></div>
-                        </div>
-                    </details>
                 </div>
             </div>
         </div>
@@ -117,7 +93,6 @@ const router = useRouter();
 
 const form = reactive({ username: '', password: '' });
 const showPassword = ref(false);
-const showForgotInfo = ref(false);
 const loading = ref(false);
 const errorMessage = ref('');
 

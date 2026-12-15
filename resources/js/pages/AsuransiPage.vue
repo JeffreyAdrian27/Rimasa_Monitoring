@@ -150,7 +150,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr
-                                v-for="p in filteredPolis"
+                                v-for="p in paginatedPolis"
                                 :key="p.id"
                                 class="hover:bg-slate-50"
                                 :class="!p.is_active_version ? 'opacity-60 bg-slate-50/70' : ''"
@@ -278,6 +278,7 @@
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="polisPage" :total="filteredPolis.length" :per-page="asuransiPerPage" />
             </div>
         </div>
 
@@ -313,7 +314,15 @@
                         <h3 class="text-sm font-semibold text-slate-900">Peringatan Dini Polis (Expired & ≤ 30 Hari)</h3>
                         <p class="text-xs text-slate-500">Notifikasi aktif 1 bulan (≤ 30 hari) sebelum expired, termasuk polis jangka pendek seperti WOB.</p>
                     </div>
-                    <span class="text-xs font-semibold text-amber-700 tabular-nums">{{ filteredAlerts.length }} polis</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input
+                            v-model="peringatanPolisSearch"
+                            type="text"
+                            placeholder="Cari aset / menaungi / no polis / coverage..."
+                            class="w-60 px-3 h-[32px] rounded-lg border border-slate-300 bg-white text-xs"
+                        />
+                        <span class="text-xs font-semibold text-amber-700 tabular-nums">{{ filteredAlerts.length }} polis</span>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-xs text-left">
@@ -328,13 +337,20 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="a in filteredAlerts" :key="a.id" class="hover:bg-slate-50">
+                            <tr v-for="a in paginatedAlerts" :key="a.id" class="hover:bg-slate-50">
                                 <td class="px-4 py-2.5 whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" :class="statusBadgeClass(a.status_berlaku)">
                                         {{ a.warning_bucket || a.status_label }}
                                     </span>
                                 </td>
-                                <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap">{{ a.aset_label }}</td>
+                                <td class="px-4 py-2.5">
+                                    <div class="font-semibold text-slate-900 whitespace-nowrap">{{ a.aset_label }}</div>
+                                    <div v-if="a.shared_sejenis?.length" class="mt-0.5">
+                                        <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-medium">
+                                            Menaungi: {{ a.shared_sejenis.join(', ') }}
+                                        </span>
+                                    </div>
+                                </td>
                                 <td class="px-4 py-2.5">
                                     <span class="font-bold text-slate-800">{{ a.jenis_asuransi?.kode }}</span>
                                     <span class="ml-1.5 font-mono text-[11px] text-slate-500">{{ a.no_polis || '-' }}</span>
@@ -372,16 +388,52 @@
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="alertsPage" :total="filteredAlerts.length" :per-page="asuransiPerPage" />
             </div>
 
-            <!-- Uninsured Gap Detection -->
-            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <!-- Aset Belum Ada / Belum Lengkap Asuransi -->
+            <div class="bg-white border border-rose-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3 bg-rose-50/70 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-sm font-semibold text-slate-900">Uninsured Gap Detection — Armada Belum Lengkap Asuransi</h3>
-                        <p class="text-xs text-slate-500">Membandingkan seluruh aset aktif di Master Armada dengan polis aktif hari ini (termasuk unit sejenis yang dinaungi).</p>
+                        <h3 class="text-sm font-semibold text-rose-900">
+                            Aset Belum Ada / Belum Lengkap Asuransi
+                        </h3>
+                        <p class="text-xs text-rose-700">
+                            Daftar kapal / crane dari Master Armada yang belum memiliki polis aktif atau belum lengkap coverage-nya.
+                        </p>
                     </div>
-                    <span class="text-xs font-semibold text-rose-700 tabular-nums">{{ filteredUninsuredGaps.length }} unit perlu perhatian</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <input
+                            v-model="gapSearch"
+                            type="text"
+                            placeholder="Cari aset / SN / lokasi / coverage..."
+                            class="w-52 px-3 h-[30px] rounded-lg border border-rose-200 bg-white text-xs"
+                        />
+                        <button
+                            type="button"
+                            @click="polisGapMode = 'all'"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors"
+                            :class="polisGapMode === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                        >
+                            Semua Gap ({{ filteredUninsuredGaps.length }})
+                        </button>
+                        <button
+                            type="button"
+                            @click="polisGapMode = 'uninsured'"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors"
+                            :class="polisGapMode === 'uninsured' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-100'"
+                        >
+                            Belum Ada Asuransi ({{ filteredUninsuredGaps.filter((x) => x.fully_uninsured).length }})
+                        </button>
+                        <button
+                            type="button"
+                            @click="polisGapMode = 'partial'"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors"
+                            :class="polisGapMode === 'partial' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-amber-700 border-amber-200 hover:bg-amber-100'"
+                        >
+                            Belum Lengkap ({{ filteredUninsuredGaps.filter((x) => !x.fully_uninsured).length }})
+                        </button>
+                    </div>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-xs text-left">
@@ -395,47 +447,48 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="g in filteredUninsuredGaps" :key="g.armada_id" class="hover:bg-slate-50">
+                            <tr v-for="u in paginatedGaps" :key="u.armada_id" class="hover:bg-rose-50/30">
                                 <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="g.is_crane ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'">
-                                        {{ g.tipe_label }}
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="u.is_crane ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'">
+                                        {{ u.tipe_label }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-2.5">
-                                    <div class="font-semibold text-slate-900">{{ g.kode }} — {{ g.nama }}</div>
+                                    <div class="font-semibold text-slate-900">{{ u.kode }} — {{ u.nama }}</div>
                                     <div class="text-[10px] text-slate-500">
-                                        {{ g.is_crane ? `SN: ${g.serial_number}` : `Lokasi: ${g.lokasi}` }}
+                                        {{ u.is_crane ? `SN: ${u.serial_number}` : `Lokasi: ${u.lokasi}` }}
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5">
-                                    <div v-if="g.active_coverages.length" class="flex flex-wrap gap-1">
-                                        <span v-for="c in g.active_coverages" :key="c" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-semibold">{{ c }}</span>
+                                    <div v-if="u.active_coverages.length" class="flex flex-wrap gap-1">
+                                        <span v-for="c in u.active_coverages" :key="c" class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-semibold">{{ c }}</span>
                                     </div>
                                     <span v-else class="text-rose-600 font-semibold">Belum Ada Sama Sekali</span>
                                 </td>
                                 <td class="px-4 py-2.5">
                                     <div class="flex flex-wrap gap-1">
-                                        <span v-for="m in g.missing_coverages" :key="m" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">{{ m }}</span>
+                                        <span v-for="m in u.missing_coverages" :key="m" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">{{ m }}</span>
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-right whitespace-nowrap">
                                     <button
                                         v-if="authStore.can('master_asuransi', 'create')"
-                                        @click="openCreatePolis(g.armada_id)"
+                                        @click="openCreatePolis(u.armada_id)"
                                         class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
                                     >
                                         + Input Polis
                                     </button>
                                 </td>
                             </tr>
-                            <tr v-if="!filteredUninsuredGaps.length">
-                                <td colspan="5" class="px-4 py-8 text-center text-xs text-emerald-700 font-medium">
+                            <tr v-if="!displayedUninsuredGaps.length">
+                                <td colspan="5" class="px-4 py-6 text-center text-xs text-emerald-700 font-medium">
                                     Seluruh unit sesuai filter sudah terproteksi asuransi.
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="gapsPage" :total="displayedUninsuredGaps.length" :per-page="asuransiPerPage" />
             </div>
         </div>
 
@@ -456,7 +509,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="k in klaimList" :key="k.id" class="hover:bg-slate-50">
+                            <tr v-for="k in paginatedKlaim" :key="k.id" class="hover:bg-slate-50">
                                 <td class="px-4 py-2.5 tabular-nums whitespace-nowrap">{{ k.tanggal_kejadian }}</td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">
                                     <div class="font-semibold text-slate-900">{{ k.armada?.kode }} — {{ k.armada?.nama }}</div>
@@ -474,7 +527,21 @@
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" :class="klaimBadgeClass(k.status_klaim)">
+                                    <select
+                                        v-if="authStore.can('master_asuransi', 'edit')"
+                                        :value="k.status_klaim"
+                                        @change="quickUpdateKlaimStatus(k, $event.target.value)"
+                                        class="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-500"
+                                        :class="klaimBadgeClass(k.status_klaim)"
+                                    >
+                                        <option value="dilaporkan" class="bg-white text-slate-800">Dilaporkan</option>
+                                        <option value="survei_adjuster" class="bg-white text-slate-800">Reduksi</option>
+                                        <option value="menunggu_kelengkapan" class="bg-white text-slate-800">Menunggu Kelengkapan Data</option>
+                                        <option value="proses_pencairan" class="bg-white text-slate-800">Proses Pencairan</option>
+                                        <option value="cair" class="bg-white text-slate-800">Cair</option>
+                                        <option value="ditolak" class="bg-white text-slate-800">Ditolak</option>
+                                    </select>
+                                    <span v-else class="px-2 py-0.5 rounded-full text-[10px] font-semibold" :class="klaimBadgeClass(k.status_klaim)">
                                         {{ klaimLabel(k.status_klaim) }}
                                     </span>
                                 </td>
@@ -495,6 +562,7 @@
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="klaimPage" :total="klaimList.length" :per-page="asuransiPerPage" />
             </div>
         </div>
 
@@ -548,7 +616,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="p in filteredPerusahaan" :key="p.id" class="hover:bg-slate-50">
+                            <tr v-for="p in paginatedPerusahaan" :key="p.id" class="hover:bg-slate-50">
                                 <td class="px-4 py-2.5 font-semibold text-slate-900">{{ p.nama }}</td>
                                 <td class="px-4 py-2.5">
                                     <span v-if="p.agen" class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">{{ p.agen }}</span>
@@ -573,20 +641,118 @@
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="perusahaanPage" :total="filteredPerusahaan.length" :per-page="asuransiPerPage" />
             </div>
         </div>
 
-        <!-- MODAL TAMBAH / EDIT / PERPANJANG POLIS -->
-        <div v-if="showPolisModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
-            <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
-                <div class="border-b border-slate-200 pb-3">
-                    <h3 class="text-sm font-bold text-slate-900">
-                        {{ polisModalMode === 'edit' ? 'Edit Polis Asuransi' : polisModalMode === 'renew' ? 'Perpanjang Polis Asuransi' : 'Tambah Polis Asuransi' }}
-                    </h3>
-                    <p v-if="polisModalMode === 'renew'" class="text-xs text-emerald-700 mt-0.5">
-                        Polis lama otomatis tersimpan sebagai Arsip Perpanjangan untuk perbandingan premi & pertanggungan tahunan.
-                    </p>
+        <!-- MODAL TAMBAH / EDIT / PERPANJANG POLIS (DENGAN SCAN OCR + SIDE-BY-SIDE PREVIEW) -->
+        <div v-if="showPolisModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+            <div
+                class="bg-white rounded-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh] transition-all"
+                :class="pendingPolisPreviewUrl ? 'max-w-6xl' : 'max-w-2xl'"
+            >
+                <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">
+                            {{ polisModalMode === 'edit' ? 'Edit Polis Asuransi' : polisModalMode === 'renew' ? 'Perpanjang Polis Asuransi' : 'Tambah Polis Asuransi' }}
+                        </h3>
+                        <p v-if="polisModalMode === 'renew'" class="text-xs text-emerald-700 mt-0.5">
+                            Polis lama otomatis tersimpan sebagai Arsip Perpanjangan untuk perbandingan premi &amp; pertanggungan tahunan.
+                        </p>
+                    </div>
                 </div>
+
+                <div
+                    class="flex-1 min-h-0 overflow-hidden grid"
+                    :class="pendingPolisPreviewUrl ? 'lg:grid-cols-12' : 'grid-cols-1'"
+                >
+                    <!-- Panel Kiri: Live Preview PDF / Foto Polis -->
+                    <div
+                        v-if="pendingPolisPreviewUrl"
+                        class="lg:col-span-6 bg-slate-900 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-200 min-h-[380px] lg:min-h-0"
+                    >
+                        <div class="px-3.5 py-2 bg-slate-950 text-slate-200 text-[11px] flex items-center justify-between gap-2 shrink-0">
+                            <span class="truncate font-medium">Preview: {{ pendingPolisFile?.name }}</span>
+                            <button
+                                type="button"
+                                @click="clearPendingPolisFile"
+                                class="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer shrink-0"
+                            >
+                                Hapus File
+                            </button>
+                        </div>
+                        <iframe
+                            v-if="pendingPolisIsPdf"
+                            :src="`${pendingPolisPreviewUrl}#navpanes=0&view=FitH`"
+                            class="w-full flex-1 bg-white"
+                            title="Preview Polis PDF"
+                        />
+                        <div v-else class="flex-1 overflow-auto flex items-center justify-center p-3 bg-slate-950">
+                            <img :src="pendingPolisPreviewUrl" alt="Preview Polis" class="max-w-full max-h-full object-contain rounded" />
+                        </div>
+                    </div>
+
+                    <!-- Panel Kanan: Form + Auto-Scan OCR -->
+                    <div
+                        class="overflow-y-auto p-6 space-y-4"
+                        :class="pendingPolisPreviewUrl ? 'lg:col-span-6' : ''"
+                    >
+                        <!-- Box Scan / Upload Polis (Auto-Isi) -->
+                        <div class="rounded-xl border border-sky-200 bg-sky-50/60 p-3.5 space-y-2.5">
+                            <div class="flex items-start gap-2.5">
+                                <ScanLine class="w-4 h-4 text-sky-600 mt-0.5 shrink-0" />
+                                <div>
+                                    <div class="text-xs font-bold text-slate-900">Scan / Upload Polis Asuransi (Auto-Isi)</div>
+                                    <div class="text-[11px] text-slate-600">
+                                        Pilih PDF / Foto polis — No Polis, Perusahaan Asuransi, Coverage, Masa Berlaku &amp; Nilai otomatis terbaca, file langsung terlampir.
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">
+                                    <ScanLine class="w-3.5 h-3.5" />
+                                    <span>{{ pendingPolisFile ? 'Ganti File Scan' : 'Scan / Pilih File PDF atau Foto' }}</span>
+                                    <input
+                                        type="file"
+                                        accept=".pdf,.jpg,.jpeg,.png"
+                                        class="hidden"
+                                        @change="onScanPolisFile"
+                                    />
+                                </label>
+                                <span v-if="pendingPolisFile" class="text-[11px] text-slate-600 truncate max-w-[220px]">
+                                    {{ pendingPolisFile.name }}
+                                </span>
+                                <button
+                                    v-if="pendingPolisFile"
+                                    type="button"
+                                    @click="clearPendingPolisFile"
+                                    class="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                                >
+                                    Hapus
+                                </button>
+                            </div>
+
+                            <div v-if="polisScanLoading" class="space-y-1">
+                                <div class="flex justify-between text-[11px] text-sky-800 font-medium">
+                                    <span>{{ polisScanStatus }}</span>
+                                    <span class="tabular-nums">{{ polisScanProgress }}%</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-sky-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-sky-600 transition-all duration-200" :style="{ width: `${polisScanProgress}%` }" />
+                                </div>
+                            </div>
+
+                            <div v-if="polisScanMessage" class="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-medium">
+                                {{ polisScanMessage }}
+                            </div>
+                            <div v-if="polisScanError" class="p-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium">
+                                {{ polisScanError }}
+                            </div>
+                            <details v-if="polisScanRawText" class="text-[11px] text-slate-500">
+                                <summary class="cursor-pointer hover:text-slate-800 font-medium">Lihat teks hasil scan (untuk cek manual)</summary>
+                                <pre class="mt-1.5 p-2 rounded bg-white border border-slate-200 text-[10px] whitespace-pre-wrap max-h-32 overflow-y-auto font-mono text-slate-700">{{ polisScanRawText }}</pre>
+                            </details>
+                        </div>
 
                 <form @submit.prevent="submitPolis" class="grid sm:grid-cols-2 gap-3 text-xs">
                     <div>
@@ -672,18 +838,28 @@
 
                             <!-- Compact Multi-Select Live Search Dropdown -->
                             <div ref="sharedCraneBoxRef" class="relative">
-                                <input
-                                    v-model="sharedCraneSearch"
-                                    type="text"
-                                    @focus="sharedCraneOpen = true"
-                                    placeholder="Klik atau ketik kode / merk crane untuk menambahkan..."
-                                    class="w-full px-3 h-[34px] rounded-lg border border-slate-300 bg-white text-xs"
-                                />
+                                <div class="relative">
+                                    <input
+                                        v-model="sharedCraneSearch"
+                                        type="text"
+                                        @focus="sharedCraneOpen = true"
+                                        @keydown.esc="sharedCraneOpen = false"
+                                        placeholder="Klik atau ketik kode / merk crane untuk menambahkan..."
+                                        class="w-full pl-3 pr-14 h-[34px] rounded-lg border border-slate-300 bg-white text-xs"
+                                    />
+                                    <button
+                                        type="button"
+                                        @click="sharedCraneOpen = !sharedCraneOpen"
+                                        class="absolute inset-y-0 right-0 px-2.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                                    >
+                                        {{ sharedCraneOpen ? 'Tutup' : 'Pilih' }}
+                                    </button>
+                                </div>
                                 <div
                                     v-if="sharedCraneOpen"
                                     class="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto divide-y divide-slate-100"
                                 >
-                                    <div v-if="filteredOtherCraneUnits.length" class="px-2.5 py-1.5 bg-slate-50 flex items-center justify-between text-[11px]">
+                                    <div v-if="filteredOtherCraneUnits.length" class="px-2.5 py-1.5 bg-slate-50 flex items-center justify-between gap-2 text-[11px]">
                                         <span class="text-slate-500">{{ filteredOtherCraneUnits.length }} unit tersedia</span>
                                         <button type="button" @click="selectAllFilteredCranes" class="font-semibold text-sky-600 hover:underline cursor-pointer">
                                             Pilih Semua Hasil
@@ -722,41 +898,13 @@
                             </div>
                         </div>
 
-                        <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Softcopy Polis (PDF / JPG / PNG, opsional)</label>
-                            <div class="flex flex-wrap items-center gap-2.5 p-2.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70">
-                                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer shrink-0">
-                                    <Upload class="w-3.5 h-3.5" />
-                                    <span>{{ pendingPolisFile ? 'Ganti File' : 'Pilih File PDF / Foto' }}</span>
-                                    <input
-                                        type="file"
-                                        accept=".pdf,.jpg,.jpeg,.png"
-                                        class="hidden"
-                                        @change="(e) => (pendingPolisFile = e.target.files?.[0] || null)"
-                                    />
-                                </label>
-                                <span v-if="pendingPolisFile" class="text-xs text-slate-700 font-medium truncate flex-1">
-                                    {{ pendingPolisFile.name }}
-                                </span>
-                                <span v-else class="text-xs text-slate-400">Belum ada file dipilih (maks. 5 MB)</span>
-                                <button
-                                    v-if="pendingPolisFile"
-                                    type="button"
-                                    @click="pendingPolisFile = null"
-                                    class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer shrink-0"
-                                >
-                                    Hapus
-                                </button>
-                            </div>
-                        </div>
-
                     <div class="sm:col-span-2">
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
                         <input v-model="polisForm.keterangan" placeholder="Catatan tambahan..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
                     </div>
 
                     <div class="sm:col-span-2 flex justify-end gap-2 pt-2 border-t border-slate-100">
-                        <button type="button" @click="showPolisModal = false" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer">
+                        <button type="button" @click="closePolisModal" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer">
                             Batal
                         </button>
                         <button type="submit" :disabled="!polisForm.armada_id || !polisForm.jenis_asuransi_id" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold cursor-pointer">
@@ -764,6 +912,8 @@
                         </button>
                     </div>
                 </form>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -807,7 +957,8 @@
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Status Klaim</label>
                         <select v-model="klaimForm.status_klaim" required class="w-full px-3 h-[34px] rounded-lg border border-slate-300 bg-white">
                             <option value="dilaporkan">Dilaporkan</option>
-                            <option value="survei_adjuster">Survei Adjuster</option>
+                            <option value="survei_adjuster">Reduksi</option>
+                            <option value="menunggu_kelengkapan">Menunggu Kelengkapan Data</option>
                             <option value="proses_pencairan">Proses Pencairan</option>
                             <option value="cair">Cair / Selesai</option>
                             <option value="ditolak">Ditolak</option>
@@ -871,8 +1022,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Download, Eye, GitBranchPlus, Pencil, Plus, Trash2, Upload } from 'lucide-vue-next';
+import { Download, Eye, GitBranchPlus, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import PaginationBar from '@/components/PaginationBar.vue';
+import { scanInsuranceFile } from '@/services/documentScanner';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
@@ -974,20 +1127,66 @@ function closePreviewPolis() {
     previewPolisError.value = '';
 }
 
-const filteredAlerts = computed(() =>
-    alerts.value.filter((a) => {
+const peringatanPolisSearch = ref('');
+const gapSearch = ref('');
+
+const filteredAlerts = computed(() => {
+    const q = peringatanPolisSearch.value.trim().toLowerCase();
+    return alerts.value.filter((a) => {
         if (peringatanArmadaId.value && a.armada_id !== peringatanArmadaId.value) return false;
         if (peringatanKategori.value === 'crane' && !a.is_crane) return false;
         if (peringatanKategori.value === 'kapal' && a.is_crane) return false;
+        if (q) {
+            const hay = [
+                a.aset_label,
+                ...(a.shared_sejenis || []),
+                a.no_polis,
+                a.jenis_asuransi?.kode,
+                a.jenis_asuransi?.nama,
+                a.perusahaan_asuransi?.nama,
+                a.perusahaan_asuransi?.agen,
+                a.agen_asuransi?.nama,
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
         return true;
-    })
-);
+    });
+});
 
-const filteredUninsuredGaps = computed(() =>
-    uninsuredGaps.value.filter((g) => {
+const polisGapMode = ref('all');
+
+const filteredUninsuredGaps = computed(() => {
+    const q = gapSearch.value.trim().toLowerCase();
+    return uninsuredGaps.value.filter((g) => {
         if (peringatanArmadaId.value && g.armada_id !== peringatanArmadaId.value) return false;
         if (peringatanKategori.value === 'crane' && !g.is_crane) return false;
         if (peringatanKategori.value === 'kapal' && g.is_crane) return false;
+        if (q) {
+            const hay = [
+                g.kode,
+                g.nama,
+                g.tipe_label,
+                g.serial_number,
+                g.lokasi,
+                ...(g.active_coverages || []),
+                ...(g.missing_coverages || []),
+            ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+});
+
+const displayedUninsuredGaps = computed(() =>
+    filteredUninsuredGaps.value.filter((g) => {
+        if (polisGapMode.value === 'uninsured') return g.fully_uninsured;
+        if (polisGapMode.value === 'partial') return !g.fully_uninsured;
         return true;
     })
 );
@@ -1055,6 +1254,39 @@ const filteredPolis = computed(() => {
         }
         return true;
     });
+});
+
+const asuransiPerPage = 10;
+const polisPage = ref(1);
+const alertsPage = ref(1);
+const gapsPage = ref(1);
+const klaimPage = ref(1);
+const perusahaanPage = ref(1);
+
+function slicePage(list, pageRef) {
+    const tp = Math.max(1, Math.ceil(list.length / asuransiPerPage));
+    const safe = Math.min(pageRef.value, tp);
+    const start = (safe - 1) * asuransiPerPage;
+    return list.slice(start, start + asuransiPerPage);
+}
+
+const paginatedPolis = computed(() => slicePage(filteredPolis.value, polisPage));
+const paginatedAlerts = computed(() => slicePage(filteredAlerts.value, alertsPage));
+const paginatedGaps = computed(() => slicePage(displayedUninsuredGaps.value, gapsPage));
+const paginatedKlaim = computed(() => slicePage(klaimList.value, klaimPage));
+const paginatedPerusahaan = computed(() => slicePage(filteredPerusahaan.value, perusahaanPage));
+
+watch([filterArmadaId, filterKategori, filterJenisId, filterStatus, filterSearch, showHistory], () => {
+    polisPage.value = 1;
+});
+watch([peringatanArmadaId, peringatanKategori, peringatanPolisSearch], () => {
+    alertsPage.value = 1;
+});
+watch([peringatanArmadaId, peringatanKategori, gapSearch, polisGapMode], () => {
+    gapsPage.value = 1;
+});
+watch(perusahaanSearch, () => {
+    perusahaanPage.value = 1;
 });
 
 const exportCsvUrl = computed(() => `/api/asuransi/export-csv${showHistory.value ? '?include_history=1' : ''}`);
@@ -1176,9 +1408,116 @@ function resetPolisForm() {
         shared_armada_ids: [],
         keterangan: '',
     });
-    pendingPolisFile.value = null;
+    clearPendingPolisFile();
     sharedCraneSearch.value = '';
     sharedCraneOpen.value = false;
+}
+
+const pendingPolisPreviewUrl = ref('');
+const pendingPolisIsPdf = ref(false);
+const polisScanLoading = ref(false);
+const polisScanProgress = ref(0);
+const polisScanStatus = ref('');
+const polisScanMessage = ref('');
+const polisScanError = ref('');
+const polisScanRawText = ref('');
+
+function clearPendingPolisFile() {
+    if (pendingPolisPreviewUrl.value) {
+        URL.revokeObjectURL(pendingPolisPreviewUrl.value);
+        pendingPolisPreviewUrl.value = '';
+    }
+    pendingPolisFile.value = null;
+    pendingPolisIsPdf.value = false;
+    polisScanLoading.value = false;
+    polisScanProgress.value = 0;
+    polisScanStatus.value = '';
+    polisScanMessage.value = '';
+    polisScanError.value = '';
+    polisScanRawText.value = '';
+}
+
+function closePolisModal() {
+    clearPendingPolisFile();
+    showPolisModal.value = false;
+}
+
+async function onScanPolisFile(event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    if (event.target) event.target.value = '';
+
+    clearPendingPolisFile();
+    pendingPolisFile.value = file;
+    pendingPolisIsPdf.value = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    pendingPolisPreviewUrl.value = URL.createObjectURL(file);
+
+    polisScanLoading.value = true;
+    polisScanProgress.value = 5;
+    polisScanStatus.value = 'Menyiapkan pemindaian polis...';
+    polisScanError.value = '';
+    polisScanMessage.value = '';
+
+    try {
+        const res = await scanInsuranceFile(
+            file,
+            {
+                armadaList: armada.value,
+                jenisAsuransiList: masters.jenis_asuransi,
+                perusahaanList: masters.perusahaan_asuransi,
+            },
+            (pct, status) => {
+                polisScanProgress.value = pct;
+                if (status) polisScanStatus.value = status;
+            }
+        );
+
+        polisScanRawText.value = res.raw_text || '';
+        const filled = [];
+
+        if (res.no_polis) {
+            polisForm.no_polis = res.no_polis;
+            filled.push('No Polis');
+        }
+        if (res.perusahaan_asuransi_id) {
+            polisForm.perusahaan_asuransi_id = res.perusahaan_asuransi_id;
+            filled.push('Perusahaan Asuransi');
+        }
+        if (res.armada_id && polisModalMode.value !== 'renew') {
+            polisForm.armada_id = res.armada_id;
+            filled.push('Aset');
+        }
+        if (res.jenis_asuransi_id && polisModalMode.value !== 'renew') {
+            polisForm.jenis_asuransi_id = res.jenis_asuransi_id;
+            filled.push('Coverage');
+        }
+        if (Array.isArray(res.shared_armada_ids) && res.shared_armada_ids.length && polisModalMode.value !== 'renew') {
+            polisForm.shared_armada_ids = res.shared_armada_ids.filter((id) => id !== polisForm.armada_id && !takenCoverageMap.value[id]);
+            if (polisForm.shared_armada_ids.length) {
+                filled.push(`Polis Bareng (${polisForm.shared_armada_ids.length} unit)`);
+            }
+        }
+        if (res.berlaku_on) {
+            polisForm.berlaku_on = res.berlaku_on;
+            filled.push('Masa Berlaku On');
+        }
+        if (res.berlaku_off) {
+            polisForm.berlaku_off = res.berlaku_off;
+            filled.push('Masa Berlaku Off');
+        }
+        if (res.nilai_pertanggungan > 0) {
+            polisForm.nilai_pertanggungan = res.nilai_pertanggungan;
+            filled.push('Nilai (Rp)');
+        }
+
+        polisScanMessage.value = filled.length
+            ? `Terbaca otomatis: ${filled.join(', ')}. Silakan periksa & lengkapi sisa field sambil melihat preview.`
+            : 'File terlampir di preview. Silakan isi data polis secara manual sambil melihat preview di sebelah kiri.';
+    } catch (e) {
+        polisScanError.value = e.message || 'Gagal memindai file polis.';
+    } finally {
+        polisScanLoading.value = false;
+    }
 }
 
 function openCreatePolis(armadaId = '') {
@@ -1359,6 +1698,25 @@ async function submitKlaim() {
     }
 }
 
+async function quickUpdateKlaimStatus(k, nextStatus) {
+    if (!k || k.status_klaim === nextStatus) return;
+    const prev = k.status_klaim;
+    k.status_klaim = nextStatus;
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest(`/api/asuransi/klaim/${k.id}/status`, {
+            method: 'PATCH',
+            body: JSON.stringify({ status_klaim: nextStatus }),
+        });
+        notice.value = res.message;
+        await load();
+    } catch (e) {
+        k.status_klaim = prev;
+        errorMsg.value = e.message || 'Gagal memperbarui status klaim.';
+    }
+}
+
 async function deleteKlaim(k) {
     if (!window.confirm('Hapus catatan klaim asuransi ini?')) return;
     notice.value = '';
@@ -1454,7 +1812,8 @@ function statusBadgeClass(st) {
 function klaimLabel(st) {
     return {
         dilaporkan: 'Dilaporkan',
-        survei_adjuster: 'Survei Adjuster',
+        survei_adjuster: 'Reduksi',
+        menunggu_kelengkapan: 'Menunggu Kelengkapan Data',
         proses_pencairan: 'Proses Pencairan',
         cair: 'Cair / Selesai',
         ditolak: 'Ditolak',
@@ -1465,6 +1824,7 @@ function klaimBadgeClass(st) {
     if (st === 'cair') return 'bg-emerald-100 text-emerald-700';
     if (st === 'ditolak') return 'bg-rose-100 text-rose-700';
     if (st === 'proses_pencairan') return 'bg-sky-100 text-sky-700';
+    if (st === 'menunggu_kelengkapan') return 'bg-orange-100 text-orange-800';
     if (st === 'survei_adjuster') return 'bg-indigo-100 text-indigo-700';
     return 'bg-amber-100 text-amber-700';
 }
