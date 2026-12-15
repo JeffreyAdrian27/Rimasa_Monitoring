@@ -1071,7 +1071,7 @@
         </div>
 
         <!-- MODAL PREVIEW SOFTCOPY POLIS (VIEW-ONLY VIA BLOB) -->
-        <div v-if="previewPolis" class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-2 sm:p-4">
+        <div v-if="previewPolis" class="fixed inset-0 z-[60] bg-slate-950/75 flex items-center justify-center p-2 sm:p-4">
             <div class="bg-white rounded-xl max-w-4xl w-full h-[90vh] sm:h-[88vh] flex flex-col overflow-hidden shadow-2xl">
                 <div class="px-3.5 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
                     <div class="min-w-0">
@@ -1106,25 +1106,16 @@
             @click.self="historyPolisTarget = null"
         >
             <div class="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2">
-                            <History class="w-4 h-4 text-indigo-600 shrink-0" />
-                            <h3 class="text-sm font-bold text-slate-900 truncate">Riwayat Perpanjangan Polis</h3>
-                        </div>
-                        <p class="text-xs text-slate-500 mt-0.5 truncate">
-                            <strong class="text-slate-800">{{ historyPolisTarget.aset_label }}</strong>
-                            · {{ historyPolisTarget.jenis_asuransi?.kode }} ({{ historyPolisTarget.jenis_asuransi?.nama }})
-                            · <span class="font-semibold text-indigo-700">{{ historyPolisItems.length }} versi tercatat</span>
-                        </p>
+                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+                    <div class="flex items-center gap-2">
+                        <History class="w-4 h-4 text-indigo-600 shrink-0" />
+                        <h3 class="text-sm font-bold text-slate-900 truncate">Riwayat Perpanjangan Polis</h3>
                     </div>
-                    <button
-                        type="button"
-                        @click="historyPolisTarget = null"
-                        class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
-                    >
-                        Tutup
-                    </button>
+                    <p class="text-xs text-slate-500 mt-0.5 truncate">
+                        <strong class="text-slate-800">{{ historyPolisTarget.aset_label }}</strong>
+                        · {{ historyPolisTarget.jenis_asuransi?.kode }} ({{ historyPolisTarget.jenis_asuransi?.nama }})
+                        · <span class="font-semibold text-indigo-700">{{ historyPolisItems.length }} versi tercatat</span>
+                    </p>
                 </div>
 
                 <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
