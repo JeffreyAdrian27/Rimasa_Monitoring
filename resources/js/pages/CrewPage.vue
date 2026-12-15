@@ -238,7 +238,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="c in filteredCrews" :key="c.id" class="hover:bg-slate-50" :class="!c.is_active ? 'opacity-60 bg-slate-50/60' : ''">
+                            <tr v-for="c in paginatedCrews" :key="c.id" class="hover:bg-slate-50" :class="!c.is_active ? 'opacity-60 bg-slate-50/60' : ''">
                                 <td class="px-4 py-2.5 font-mono text-xs font-bold text-sky-700 whitespace-nowrap">{{ c.pin || '-' }}</td>
                                 <td class="px-4 py-2.5 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">{{ c.nik || '-' }}</td>
                                 <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">{{ c.nama }}</td>
@@ -335,6 +335,7 @@
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="crewPage" :total="filteredCrews.length" :per-page="crewPerPage" />
             </div>
         </div>
 
@@ -1506,6 +1507,28 @@ const filteredCrews = computed(() => {
 function resetCrewFilter() {
     Object.assign(crewFilter, { search: '', jabatan_id: 0, armada_id: 0, status: 'all' });
 }
+
+const crewPage = ref(1);
+const crewPerPage = 10;
+const paginatedCrews = computed(() => {
+    const start = (crewPage.value - 1) * crewPerPage;
+    return filteredCrews.value.slice(start, start + crewPerPage);
+});
+
+watch(
+    () => [crewFilter.search, crewFilter.jabatan_id, crewFilter.armada_id, crewFilter.status],
+    () => {
+        crewPage.value = 1;
+    }
+);
+
+watch(
+    () => filteredCrews.value.length,
+    (len) => {
+        const maxPage = Math.max(1, Math.ceil(len / crewPerPage));
+        if (crewPage.value > maxPage) crewPage.value = maxPage;
+    }
+);
 
 watch(
     () => props.section,
