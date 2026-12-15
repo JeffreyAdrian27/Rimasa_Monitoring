@@ -64,9 +64,18 @@
                         {{ opt.badge }}
                     </span>
                 </button>
-                <div v-if="!filteredOptions.length" class="px-3 py-2 text-xs text-slate-400 text-center">
+                <div v-if="!filteredOptions.length && !canCreate" class="px-3 py-2 text-xs text-slate-400 text-center">
                     Tidak ditemukan
                 </div>
+                <button
+                    v-if="canCreate"
+                    type="button"
+                    @click="triggerCreate"
+                    class="w-full px-3 py-2 text-left text-xs font-semibold text-sky-700 bg-sky-50/70 hover:bg-sky-100 border-t border-slate-100 flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                    <span>{{ createLabel }}</span>
+                    <span class="truncate font-bold">"{{ query.trim() }}"</span>
+                </button>
             </div>
         </div>
     </div>
@@ -84,9 +93,11 @@ const props = defineProps({
     compact: { type: Boolean, default: false },
     clearable: { type: Boolean, default: true },
     emptyValue: { type: [String, Number, null], default: null },
+    creatable: { type: Boolean, default: false },
+    createLabel: { type: String, default: '+ Tambah' },
 });
 
-const emit = defineEmits(['update:modelValue', 'change']);
+const emit = defineEmits(['update:modelValue', 'change', 'create']);
 
 const rootRef = ref(null);
 const searchInputRef = ref(null);
@@ -122,9 +133,26 @@ function selectOption(val) {
     query.value = '';
 }
 
+const canCreate = computed(() => {
+    if (!props.creatable) return false;
+    const q = query.value.trim().toLowerCase();
+    if (!q) return false;
+    return !props.options.some((o) => String(o.label || '').trim().toLowerCase() === q);
+});
+
+function triggerCreate() {
+    const val = query.value.trim();
+    if (!val) return;
+    emit('create', val);
+    open.value = false;
+    query.value = '';
+}
+
 function selectFirstMatch() {
     if (filteredOptions.value.length > 0) {
         selectOption(filteredOptions.value[0].value);
+    } else if (canCreate.value) {
+        triggerCreate();
     }
 }
 

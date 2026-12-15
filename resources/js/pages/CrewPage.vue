@@ -56,14 +56,16 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Jabatan</label>
-                        <select
+                        <SearchableSelect
                             v-model="crewForm.jabatan_id"
-                            required
-                            class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
-                        >
-                            <option value="">-- Pilih Jabatan --</option>
-                            <option v-for="j in masters.jabatan" :key="j.id" :value="j.id">{{ j.nama }}</option>
-                        </select>
+                            :options="jabatanOptions"
+                            placeholder="-- Cari / Pilih Jabatan --"
+                            :empty-value="''"
+                            :clearable="false"
+                            :creatable="authStore.can('master_crew', 'create')"
+                            create-label="+ Tambah Jabatan"
+                            @create="createJabatanInline"
+                        />
                     </div>
 
                     <div>
@@ -1237,9 +1239,33 @@ function resetCrewForm() {
     editingCrewId.value = null;
     Object.assign(crewForm, { pin: '', nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr(), gaji_pokok: 0, pph: 0 });
 }
+async function createJabatanInline(nama) {
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest('/api/jabatan', {
+            method: 'POST',
+            body: JSON.stringify({ nama }),
+        });
+        if (Array.isArray(res.list)) {
+            masters.jabatan = res.list;
+        }
+        if (res.jabatan?.id) {
+            crewForm.jabatan_id = res.jabatan.id;
+        }
+        notice.value = res.message || `Jabatan "${nama}" berhasil ditambahkan.`;
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal menambahkan jabatan baru.';
+    }
+}
+
 async function saveCrew() {
     notice.value = '';
     errorMsg.value = '';
+    if (!crewForm.jabatan_id) {
+        errorMsg.value = 'Silakan pilih atau tambahkan Jabatan terlebih dahulu.';
+        return;
+    }
     try {
         const url = editingCrewId.value ? `/api/crews/${editingCrewId.value}` : '/api/crews';
         const method = editingCrewId.value ? 'PUT' : 'POST';

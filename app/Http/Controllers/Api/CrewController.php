@@ -659,6 +659,41 @@ class CrewController extends Controller
         return response()->json(['message' => 'Master lokasi berhasil diperbarui.']);
     }
 
+    public function storeJabatan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:100'],
+        ]);
+
+        $nama = trim($data['nama']);
+        $existing = Jabatan::whereRaw('LOWER(nama) = ?', [strtolower($nama)])->first();
+
+        if ($existing) {
+            return response()->json([
+                'message' => "Jabatan {$existing->nama} sudah tersedia dan langsung dipilih.",
+                'jabatan' => $existing,
+                'list' => Jabatan::orderBy('nama')->get(),
+            ]);
+        }
+
+        $jabatan = Jabatan::create([
+            'nama' => $nama,
+            'kategori_cuti' => 'A',
+            'extra_cuti_hari' => 1,
+        ]);
+
+        AuditLog::record('create_jabatan', 'crew', 'Jabatan', (string) $jabatan->id, null, [
+            'nama' => $jabatan->nama,
+            'kategori_cuti' => $jabatan->kategori_cuti,
+        ]);
+
+        return response()->json([
+            'message' => "Jabatan {$jabatan->nama} berhasil ditambahkan.",
+            'jabatan' => $jabatan,
+            'list' => Jabatan::orderBy('nama')->get(),
+        ], 201);
+    }
+
     public function destroyLokasi(Lokasi $lokasi): JsonResponse
     {
         $nama = $lokasi->nama;
