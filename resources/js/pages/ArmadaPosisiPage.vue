@@ -228,7 +228,7 @@ function selectForMove(a) {
 
 async function load() {
     const res = await apiRequest('/api/crews');
-    armadaList.value = res.masters.armada || [];
+    armadaList.value = (res.masters.armada || []).filter((a) => a.jenis_aset?.kategori === 'kapal');
     lokasiList.value = res.masters.lokasi || [];
 }
 

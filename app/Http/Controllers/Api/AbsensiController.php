@@ -128,7 +128,7 @@ class AbsensiController extends Controller
             'rows' => $matrixRows,
             'masters' => [
                 'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'armada_id', 'proyek_status_id']),
-                'armada' => Armada::orderBy('kode')->get(),
+                'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(),
                 'proyek_status' => $lokasiMaster,
                 'lokasi_list' => $lokasiOptions,
                 'lokasi_master' => $lokasiMaster->map(fn (ProyekStatus $p) => ['id' => $p->id, 'kode' => $p->kode ?: strtoupper(mb_substr($p->nama, 0, 1)), 'nama' => $p->nama])->values(),
@@ -344,7 +344,7 @@ class AbsensiController extends Controller
             'records' => $records,
             'defaults' => $defaults,
             'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'armada_id', 'proyek_status_id']),
-            'armada' => Armada::orderBy('kode')->get(),
+            'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(),
             'proyek_status' => $proyekMaster,
             'lokasi_list' => $proyekMaster->pluck('nama')->values(),
             'lokasi_master' => $proyekMaster->map(fn (ProyekStatus $p) => ['id' => $p->id, 'kode' => $p->kode ?: strtoupper(mb_substr($p->nama, 0, 1)), 'nama' => $p->nama])->values(),
@@ -429,7 +429,7 @@ class AbsensiController extends Controller
                 'approved' => $approvedCount,
                 'all' => $pendingCount + $approvedCount,
             ],
-            'armada' => Armada::orderBy('kode')->get(),
+            'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(),
         ]);
     }
 
