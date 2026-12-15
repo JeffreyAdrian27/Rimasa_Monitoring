@@ -65,8 +65,10 @@ const pageItems = computed(() => {
         return Array.from({ length: tp }, (_, i) => i + 1);
     }
     const items = [1];
-    const start = Math.max(2, cur - 1);
-    const end = Math.min(tp - 1, cur + 1);
+    let start = Math.max(2, cur - 1);
+    let end = Math.min(tp - 1, cur + 1);
+    if (cur <= 2) end = Math.min(tp - 1, 3);
+    if (cur >= tp - 1) start = Math.max(2, tp - 2);
     if (start > 2) items.push('...');
     for (let i = start; i <= end; i++) items.push(i);
     if (end < tp - 1) items.push('...');

@@ -477,7 +477,7 @@
                     </table>
                 </div>
 
-                <PaginationBar v-model="armadaPage" :total="filteredArmada.length" :per-page="armadaPerPage" label="armada" />
+                <PaginationBar v-model:page="armadaPage" :total="filteredArmada.length" :per-page="armadaPerPage" />
             </div>
         </div>
 
