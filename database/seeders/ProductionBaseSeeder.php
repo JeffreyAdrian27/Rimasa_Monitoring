@@ -61,7 +61,26 @@ class ProductionBaseSeeder extends Seeder
         JenisAset::firstOrCreate(['kode' => 'TK'], ['nama' => 'Tongkang', 'kategori' => 'kapal']);
         JenisAset::firstOrCreate(['kode' => 'CRN'], ['nama' => 'Crane', 'kategori' => 'crane']);
 
-        foreach (['Nakhoda', 'Mualim', 'KKM', 'Masinis', 'AB Jurumudi', 'Oiler'] as $jab) {
+        foreach ([
+            'Nakhoda',
+            'Mualim',
+            'KKM',
+            'Masinis',
+            'AB Jurumudi',
+            'Oiler',
+            'BM (Barge Master)',
+            'Operator Crane',
+            'Rigger',
+            'Opt. Winchi',
+            'Helper',
+            'Sopir',
+            'HSE',
+            'Co Pelaksana',
+            'Site Manager',
+            'Site Engineer',
+            'Mekanik',
+            'Welder',
+        ] as $jab) {
             Jabatan::firstOrCreate(['nama' => $jab]);
         }
 
