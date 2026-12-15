@@ -244,6 +244,30 @@ class AsuransiController extends Controller
         return response()->json(['message' => 'Polis asuransi berhasil diperbarui.']);
     }
 
+    public function cancelPolis(Request $request, PolisAsuransi $polis): JsonResponse
+    {
+        $data = $request->validate([
+            'cancelled_at' => ['required', 'date'],
+            'alasan_batal' => ['required', 'string', 'max:255'],
+        ]);
+
+        $old = $polis->only(['status_polis', 'cancelled_at', 'alasan_batal']);
+
+        $polis->update([
+            'status_polis' => 'dibatalkan',
+            'cancelled_at' => $data['cancelled_at'],
+            'alasan_batal' => trim($data['alasan_batal']),
+        ]);
+
+        AuditLog::record('cancel_polis', 'asuransi', 'PolisAsuransi', (string) $polis->id, $old, [
+            'status_polis' => 'dibatalkan',
+            'cancelled_at' => $data['cancelled_at'],
+            'alasan_batal' => trim($data['alasan_batal']),
+        ]);
+
+        return response()->json(['message' => 'Polis asuransi berhasil dibatalkan.']);
+    }
+
     public function destroyPolis(PolisAsuransi $polis): JsonResponse
     {
         $id = (string) $polis->id;
@@ -534,7 +558,9 @@ class AsuransiController extends Controller
                     $r['berlaku_on'] ?? '-',
                     $r['berlaku_off'] ?? '-',
                     $r['days_left'] !== null ? $r['days_left'] . ' hari' : '-',
-                    $r['keterangan'] ?? '',
+                    $r['status_polis'] === 'dibatalkan'
+                        ? trim('Dibatalkan ' . ($r['cancelled_at'] ?? '') . ($r['alasan_batal'] ? ' — ' . $r['alasan_batal'] : ''))
+                        : ($r['keterangan'] ?? ''),
                 ]);
             }
             fclose($out);
@@ -633,6 +659,10 @@ class AsuransiController extends Controller
         if (! $p->is_active_version) {
             $status = 'superseded';
             $statusLabel = 'Arsip Perpanjangan';
+            $bucket = null;
+        } elseif ($p->status_polis === 'dibatalkan') {
+            $status = 'dibatalkan';
+            $statusLabel = 'Dibatalkan';
             $bucket = null;
         } elseif ($p->status_polis === 'not_covered') {
             $status = 'not_covered';

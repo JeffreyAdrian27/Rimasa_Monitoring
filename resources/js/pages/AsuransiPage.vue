@@ -120,6 +120,7 @@
                         <option value="aktif">Aktif</option>
                         <option value="segera_expired">Segera Expired</option>
                         <option value="expired">Expired</option>
+                        <option value="dibatalkan">Dibatalkan</option>
                         <option value="superseded">Arsip Perpanjangan</option>
                     </select>
                 </div>
@@ -153,13 +154,16 @@
                                 v-for="p in paginatedPolis"
                                 :key="p.id"
                                 class="hover:bg-slate-50"
-                                :class="!p.is_active_version ? 'opacity-60 bg-slate-50/70' : ''"
+                                :class="!p.is_active_version ? 'opacity-60 bg-slate-50/70' : p.status_polis === 'dibatalkan' ? 'opacity-75 bg-rose-50/30' : ''"
                             >
                                 <td class="px-3.5 py-2.5 whitespace-nowrap">
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold" :class="statusBadgeClass(p.status_berlaku)">
                                         {{ p.status_label }}
                                     </span>
-                                    <div v-if="p.is_short_term && p.is_active_version" class="mt-1">
+                                    <div v-if="p.status_polis === 'dibatalkan' && p.cancelled_at" class="text-[10px] text-rose-700 mt-1 tabular-nums">
+                                        Batal: {{ p.cancelled_at }}
+                                    </div>
+                                    <div v-if="p.is_short_term && p.is_active_version && p.status_polis !== 'dibatalkan'" class="mt-1">
                                         <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[9px] font-bold">
                                             Jangka Pendek ({{ p.duration_days }} hr)
                                         </span>
@@ -187,6 +191,9 @@
                                         <span v-if="p.perusahaan_asuransi?.agen || p.agen_asuransi?.nama">
                                             · Agen: <strong>{{ p.perusahaan_asuransi?.agen || p.agen_asuransi?.nama }}</strong>
                                         </span>
+                                    </div>
+                                    <div v-if="p.status_polis === 'dibatalkan' && p.alasan_batal" class="text-[10px] text-rose-700 mt-0.5">
+                                        Alasan batal: {{ p.alasan_batal }}
                                     </div>
                                 </td>
                                 <td class="px-3.5 py-2.5 text-right tabular-nums whitespace-nowrap">
@@ -244,12 +251,20 @@
                                 <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1">
                                         <button
-                                            v-if="p.is_active_version && authStore.can('master_asuransi', 'create')"
+                                            v-if="p.is_active_version && p.status_polis !== 'dibatalkan' && authStore.can('master_asuransi', 'create')"
                                             @click="openRenewPolis(p)"
                                             title="Perpanjang Polis (arsipkan versi lama)"
                                             class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
                                         >
                                             <GitBranchPlus class="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            v-if="p.is_active_version && p.status_polis === 'aktif' && authStore.can('master_asuransi', 'edit')"
+                                            @click="openCancelPolis(p)"
+                                            title="Batalkan Polis Asuransi"
+                                            class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 cursor-pointer"
+                                        >
+                                            <Ban class="w-4 h-4" />
                                         </button>
                                         <button
                                             v-if="authStore.can('master_asuransi', 'edit')"
@@ -988,6 +1003,62 @@
             </div>
         </div>
 
+        <!-- MODAL PEMBATALAN POLIS ASURANSI -->
+        <div v-if="cancelPolisTarget" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+            <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+                <div class="border-b border-slate-200 pb-3">
+                    <h3 class="text-sm font-bold text-rose-700">Pembatalan Polis Asuransi</h3>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        {{ cancelPolisTarget.aset_label }} · <strong>{{ cancelPolisTarget.jenis_asuransi?.kode }}</strong>
+                        <span v-if="cancelPolisTarget.no_polis" class="font-mono"> ({{ cancelPolisTarget.no_polis }})</span>
+                    </p>
+                </div>
+
+                <div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                    Polis yang dibatalkan tidak lagi dihitung sebagai polis aktif, tidak memicu peringatan expired, dan aset otomatis muncul kembali di <strong>Gap Asuransi</strong> agar bisa dibuatkan polis baru.
+                </div>
+
+                <form @submit.prevent="submitCancelPolis" class="space-y-3 text-xs">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Pembatalan</label>
+                        <input
+                            v-model="cancelPolisForm.cancelled_at"
+                            type="date"
+                            required
+                            class="w-full px-3 h-[36px] rounded-lg border border-slate-300"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Alasan Pembatalan</label>
+                        <textarea
+                            v-model="cancelPolisForm.alasan_batal"
+                            required
+                            rows="3"
+                            maxlength="255"
+                            placeholder="mis. Pindah perusahaan asuransi / aset dijual / polis dibatalkan sebelum aktif..."
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300"
+                        />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                            type="button"
+                            @click="cancelPolisTarget = null"
+                            class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer"
+                        >
+                            Tutup
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="cancelPolisSaving"
+                            class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold cursor-pointer"
+                        >
+                            {{ cancelPolisSaving ? 'Memproses...' : 'Konfirmasi Batalkan Polis' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- MODAL PREVIEW SOFTCOPY POLIS (VIEW-ONLY VIA BLOB) -->
         <div v-if="previewPolis" class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
             <div class="bg-white rounded-xl max-w-4xl w-full h-[88vh] flex flex-col overflow-hidden shadow-2xl">
@@ -1022,7 +1093,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Download, Eye, GitBranchPlus, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-vue-next';
+import { Ban, Download, Eye, GitBranchPlus, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { scanInsuranceFile } from '@/services/documentScanner';
@@ -1801,10 +1872,49 @@ async function deleteAgen(ag) {
     }
 }
 
+const cancelPolisTarget = ref(null);
+const cancelPolisSaving = ref(false);
+const cancelPolisForm = reactive({ cancelled_at: '', alasan_batal: '' });
+
+function localTodayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function openCancelPolis(p) {
+    cancelPolisTarget.value = p;
+    cancelPolisForm.cancelled_at = localTodayStr();
+    cancelPolisForm.alasan_batal = '';
+}
+
+async function submitCancelPolis() {
+    if (!cancelPolisTarget.value) return;
+    cancelPolisSaving.value = true;
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest(`/api/asuransi/polis/${cancelPolisTarget.value.id}/cancel`, {
+            method: 'POST',
+            body: JSON.stringify(cancelPolisForm),
+        });
+        notice.value = res.message;
+        cancelPolisTarget.value = null;
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal membatalkan polis.';
+    } finally {
+        cancelPolisSaving.value = false;
+    }
+}
+
 function statusBadgeClass(st) {
     if (st === 'aktif') return 'bg-emerald-100 text-emerald-700';
     if (st === 'segera_expired') return 'bg-amber-100 text-amber-700';
     if (st === 'expired') return 'bg-rose-100 text-rose-700';
+    if (st === 'dibatalkan') return 'bg-rose-100 text-rose-800 border border-rose-200';
     if (st === 'not_covered') return 'bg-slate-200 text-slate-700';
     return 'bg-slate-100 text-slate-600';
 }

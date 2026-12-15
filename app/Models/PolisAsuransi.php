@@ -14,6 +14,8 @@ class PolisAsuransi extends Model
         'parent_id',
         'is_active_version',
         'status_polis',
+        'cancelled_at',
+        'alasan_batal',
         'aset_type',
         'aset_id',
         'jenis_asuransi_id',
@@ -43,6 +45,7 @@ class PolisAsuransi extends Model
             'nilai_premi' => 'decimal:2',
             'berlaku_on' => 'date:Y-m-d',
             'berlaku_off' => 'date:Y-m-d',
+            'cancelled_at' => 'date:Y-m-d',
         ];
     }
 

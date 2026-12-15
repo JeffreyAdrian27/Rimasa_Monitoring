@@ -180,6 +180,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_asuransi,create');
     Route::put('/asuransi/polis/{polis}', [AsuransiController::class, 'updatePolis'])
         ->middleware('permission:master_asuransi,edit');
+    Route::post('/asuransi/polis/{polis}/cancel', [AsuransiController::class, 'cancelPolis'])
+        ->middleware('permission:master_asuransi,edit');
     Route::delete('/asuransi/polis/{polis}', [AsuransiController::class, 'destroyPolis'])
         ->middleware('permission:master_asuransi,delete');
     Route::post('/asuransi/polis/{polis}/upload', [AsuransiController::class, 'uploadPolisFile'])
