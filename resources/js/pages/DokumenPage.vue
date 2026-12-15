@@ -261,6 +261,20 @@
                                     <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                                         <div class="inline-flex items-center gap-1">
                                             <button
+                                                type="button"
+                                                @click="openDocHistory(d)"
+                                                title="Lihat Riwayat Perpanjangan"
+                                                class="relative p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                                            >
+                                                <History class="w-4 h-4" />
+                                                <span
+                                                    v-if="docHistoryCount(d) > 1"
+                                                    class="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center leading-none"
+                                                >
+                                                    {{ docHistoryCount(d) }}
+                                                </span>
+                                            </button>
+                                            <button
                                                 v-if="d.is_active_version && authStore.can('master_dokumen', 'create')"
                                                 @click="openRenewModal(d)"
                                                 title="Perpanjang / Buat Versi Baru (arsipkan versi lama)"
@@ -307,11 +321,11 @@
         <div v-if="activeTab === 'checklist'" class="space-y-4">
             <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-end justify-between gap-3">
                 <div class="flex flex-wrap items-end gap-3 flex-1">
-                    <div class="min-w-[210px]">
+                    <div class="w-full sm:w-auto sm:min-w-[210px]">
                         <label class="block text-[11px] font-medium text-slate-500 mb-1">Filter Kapal / Armada</label>
                         <SearchableSelect v-model="checklistArmadaFilter" :options="armadaOptions" placeholder="Semua Kapal" :empty-value="0" compact />
                     </div>
-                    <div class="flex-1 min-w-[180px] max-w-xs">
+                    <div class="w-full sm:flex-1 sm:min-w-[180px] sm:max-w-xs">
                         <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari Sertifikat</label>
                         <input
                             v-model="checklistCertSearch"
@@ -320,7 +334,7 @@
                             class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
-                    <div class="min-w-[165px]">
+                    <div class="w-full sm:w-auto sm:min-w-[165px]">
                         <label class="block text-[11px] font-medium text-slate-500 mb-1">Filter Next Docking</label>
                         <select v-model="checklistDockingFilter" class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs bg-white">
                             <option value="">Semua Jadwal</option>
@@ -482,12 +496,12 @@
                     <h3 class="text-sm font-semibold text-slate-900">Matriks Dokumen Legal Kapal (Auto-Generated)</h3>
                     <p class="text-xs text-slate-500">Rekap horizontal otomatis dari database seluruh kapal — klik sel untuk input atau edit sertifikat.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                <div class="flex flex-wrap items-center gap-2 text-[11px] w-full sm:w-auto">
                     <input
                         v-model="matrixCertSearch"
                         type="text"
                         placeholder="Cari nama sertifikat..."
-                        class="w-52 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        class="w-full sm:w-52 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
                     />
                     <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Hijau: Valid / Permanen</span>
                     <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800 font-semibold">Oranye: ≤30 Hr (1 Bln)</span>
@@ -499,7 +513,7 @@
                 <table class="w-full text-[11px] text-left border-collapse">
                     <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                         <tr>
-                            <th class="px-3 py-2.5 sticky left-0 bg-slate-50 z-10 min-w-[240px] border-r border-slate-200">Nama Sertifikat</th>
+                            <th class="px-3 py-2.5 sticky left-0 bg-slate-50 z-10 min-w-[160px] sm:min-w-[240px] border-r border-slate-200">Nama Sertifikat</th>
                             <th v-for="v in matrix.vessels" :key="v.id" class="px-2.5 py-2.5 text-center min-w-[115px] border-r border-slate-100">
                                 <div class="font-bold text-slate-900">{{ v.nama }}</div>
                                 <div v-if="v.next_docking" class="text-[9px] text-sky-700 font-medium">Dock: {{ v.next_docking }}</div>
@@ -547,14 +561,14 @@
                         <h3 class="text-sm font-semibold text-slate-900">Early Warning System (Expired, H-7, H-14, H-30)</h3>
                         <p class="text-xs text-slate-500">Notifikasi aktif 1 bulan (≤ 30 hari) sebelum expired atau jatuh tempo Endorse Tahunan. Versi lama (arsip) tidak memicu alarm palsu.</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         <input
                             v-model="alertsCertSearch"
                             type="text"
                             placeholder="Cari sertifikat / no dok..."
-                            class="w-48 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                            class="w-full sm:w-48 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
-                        <div class="min-w-[200px]">
+                        <div class="w-full sm:w-auto sm:min-w-[200px]">
                             <SearchableSelect v-model="alertsArmadaFilter" :options="armadaOptions" placeholder="Semua Kapal" :empty-value="0" compact />
                         </div>
                     </div>
@@ -632,9 +646,9 @@
         </div>
 
         <!-- MODAL TAMBAH / EDIT / PERPANJANG DOKUMEN -->
-        <div v-if="showModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
+        <div v-if="showModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
             <div
-                class="bg-white rounded-xl w-full p-6 shadow-2xl space-y-4 my-6 transition-all"
+                class="bg-white rounded-xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4 my-3 sm:my-6 transition-all"
                 :class="pendingScanPreviewUrl ? 'max-w-6xl' : 'max-w-2xl'"
             >
                 <div class="border-b border-slate-200 pb-3">
@@ -644,9 +658,9 @@
                     </p>
                 </div>
 
-                <div :class="pendingScanPreviewUrl ? 'grid lg:grid-cols-2 gap-5 items-stretch' : ''">
+                <div :class="pendingScanPreviewUrl ? 'grid lg:grid-cols-2 gap-4 sm:gap-5 items-stretch' : ''">
                     <!-- SIDE-BY-SIDE LIVE PREVIEW PDF / FOTO -->
-                    <div v-if="pendingScanPreviewUrl" class="border border-slate-200 rounded-xl overflow-hidden bg-slate-100 flex flex-col min-h-[75vh]">
+                    <div v-if="pendingScanPreviewUrl" class="border border-slate-200 rounded-xl overflow-hidden bg-slate-100 flex flex-col min-h-[45vh] lg:min-h-[75vh]">
                         <div class="px-3 py-2 bg-slate-900 text-white text-xs font-semibold flex items-center justify-between gap-2">
                             <span class="truncate">Preview: {{ pendingScanFile?.name }}</span>
                             <button type="button" @click="clearScanState" class="text-[11px] text-rose-300 hover:text-rose-200 cursor-pointer shrink-0">
@@ -852,8 +866,8 @@
         </div>
 
         <!-- MODAL ATUR TEMPLATE SERTIFIKAT WAJIB -->
-        <div v-if="showTemplateModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
-            <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8">
+        <div v-if="showTemplateModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+            <div class="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4 my-4 sm:my-8">
                 <div class="border-b border-slate-200 pb-3">
                     <h3 class="text-sm font-bold text-slate-900">Atur Template Sertifikat Wajib per Tipe Kapal</h3>
                     <p class="text-xs text-slate-500 mt-0.5">Centang sertifikat yang wajib dimiliki. Perubahan otomatis memperbarui checklist semua kapal & Matriks Lintas Kapal.</p>
@@ -957,14 +971,14 @@
         </div>
 
         <!-- MODAL PREVIEW PDF / FOTO (VIEW-ONLY VIA BLOB) -->
-        <div v-if="previewDoc" class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-4xl w-full h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-                <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-                    <div>
-                        <div class="text-sm font-bold text-slate-900">{{ previewDoc.jenis_dokumen?.nama }}</div>
-                        <div class="text-xs text-slate-500">{{ previewDoc.armada?.nama }} · {{ previewDoc.no_dokumen || '-' }}</div>
+        <div v-if="previewDoc" class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-2 sm:p-4">
+            <div class="bg-white rounded-xl max-w-4xl w-full h-[90vh] sm:h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-3.5 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-slate-900 truncate">{{ previewDoc.jenis_dokumen?.nama }}</div>
+                        <div class="text-xs text-slate-500 truncate">{{ previewDoc.armada?.nama }} · {{ previewDoc.no_dokumen || '-' }}</div>
                     </div>
-                    <button type="button" @click="closePreviewModal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                    <button type="button" @click="closePreviewModal" class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
                         Tutup
                     </button>
                 </div>
@@ -984,13 +998,149 @@
                 </div>
             </div>
         </div>
+
+        <!-- MODAL RIWAYAT PERPANJANGAN DOKUMEN -->
+        <div
+            v-if="historyDocTarget"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @click.self="historyDocTarget = null"
+        >
+            <div class="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <History class="w-4 h-4 text-indigo-600 shrink-0" />
+                            <h3 class="text-sm font-bold text-slate-900 truncate">Riwayat Perpanjangan Dokumen</h3>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5 truncate">
+                            <strong class="text-slate-800">{{ historyDocTarget.jenis_dokumen?.nama }}</strong>
+                            · {{ historyDocTarget.armada?.nama || '-' }}
+                            · <span class="font-semibold text-indigo-700">{{ historyDocItems.length }} versi tercatat</span>
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="historyDocTarget = null"
+                        class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                        Tutup
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+                    <div
+                        v-for="(item, idx) in historyDocItems"
+                        :key="item.id"
+                        class="rounded-xl border p-3.5 sm:p-4 transition-colors"
+                        :class="item.is_active_version ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-white'"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold tabular-nums">
+                                    v{{ historyDocItems.length - idx }}
+                                </span>
+                                <span
+                                    v-if="item.is_active_version"
+                                    class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase"
+                                >
+                                    Versi Aktif
+                                </span>
+                                <span
+                                    v-else
+                                    class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold uppercase"
+                                >
+                                    Arsip Perpanjangan
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" :class="statusBadgeClass(item.status_berlaku)">
+                                    {{ item.status_label }}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    v-if="item.has_file"
+                                    type="button"
+                                    @click="openPreviewModal(item)"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-semibold cursor-pointer"
+                                >
+                                    <Eye class="w-3 h-3" />
+                                    Preview
+                                </button>
+                                <a
+                                    v-if="item.has_file"
+                                    :href="item.download_url"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-[11px] font-semibold"
+                                >
+                                    <Download class="w-3 h-3" />
+                                    Unduh
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2.5 text-xs">
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">No. Dokumen</div>
+                                <div class="font-mono font-semibold text-slate-900 mt-0.5 break-all">{{ item.no_dokumen || '-' }}</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">Masa Berlaku</div>
+                                <div class="font-semibold text-slate-800 tabular-nums mt-0.5">
+                                    {{ item.berlaku_on || '-' }} s/d {{ item.is_permanen ? 'Permanen' : item.effective_berlaku_off || '-' }}
+                                </div>
+                                <div v-if="item.tgl_endorse" class="text-[11px] text-sky-700">Endorse: {{ item.tgl_endorse }}</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">No. PO &amp; Proses</div>
+                                <div class="font-mono font-semibold text-slate-800 mt-0.5">{{ item.no_po || '-' }}</div>
+                                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium" :class="prosesBadgeClass(item.status_proses)">
+                                    {{ prosesLabel(item.status_proses) }}
+                                </span>
+                            </div>
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">Penerbit / Agen</div>
+                                <div class="font-medium text-slate-800 mt-0.5">{{ item.penerbit || item.agen_pengurus || '-' }}</div>
+                            </div>
+                        </div>
+
+                        <div v-if="item.keterangan" class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+                            <span class="font-semibold text-slate-700">Keterangan:</span> {{ item.keterangan }}
+                        </div>
+                    </div>
+
+                    <div v-if="historyDocItems.length <= 1" class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                        Belum ada arsip perpanjangan sebelumnya. Saat sertifikat ini diperpanjang, versi lama akan otomatis tersimpan di riwayat ini.
+                    </div>
+                </div>
+
+                <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] text-slate-500">Urutan dari versi terbaru ke terlama.</span>
+                    <div class="flex items-center gap-2">
+                        <button
+                            v-if="historyDocTarget.is_active_version && authStore.can('master_dokumen', 'create')"
+                            type="button"
+                            @click="renewDocFromHistory"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            <GitBranchPlus class="w-3.5 h-3.5" />
+                            Perpanjang Dokumen Ini
+                        </button>
+                        <button
+                            type="button"
+                            @click="historyDocTarget = null"
+                            class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ChevronDown, Download, Eye, GitBranchPlus, Pencil, Plus, ScanText, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next';
+import { ChevronDown, Download, Eye, GitBranchPlus, History, Pencil, Plus, ScanText, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { scanDocumentFile } from '@/services/documentScanner';
@@ -1048,6 +1198,38 @@ const checklistDockingMonth = ref(new Date().toISOString().slice(0, 7));
 const matrixCertSearch = ref('');
 const alertsArmadaFilter = ref(0);
 const alertsCertSearch = ref('');
+const historyDocTarget = ref(null);
+
+function docHistoryListFor(d) {
+    if (!d) return [];
+    return dokumen.value
+        .filter((x) => Number(x.armada_id) === Number(d.armada_id) && Number(x.jenis_dokumen_id) === Number(d.jenis_dokumen_id))
+        .sort((a, b) => {
+            if (Boolean(b.is_active_version) !== Boolean(a.is_active_version)) {
+                return b.is_active_version ? 1 : -1;
+            }
+            const offA = a.effective_berlaku_off || a.berlaku_off || '';
+            const offB = b.effective_berlaku_off || b.berlaku_off || '';
+            if (offB !== offA) return offB.localeCompare(offA);
+            return Number(b.id) - Number(a.id);
+        });
+}
+
+function docHistoryCount(d) {
+    return docHistoryListFor(d).length;
+}
+
+const historyDocItems = computed(() => docHistoryListFor(historyDocTarget.value));
+
+function openDocHistory(d) {
+    historyDocTarget.value = d;
+}
+
+function renewDocFromHistory() {
+    const target = historyDocTarget.value;
+    historyDocTarget.value = null;
+    if (target) openRenewModal(target);
+}
 const filterStatus = ref('');
 const filterWajib = ref('');
 const filterProses = ref('');

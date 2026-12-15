@@ -54,7 +54,7 @@
                         v-model="periodeSearch"
                         type="text"
                         placeholder="Cari periode / tanggal / status..."
-                        class="w-60 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        class="w-full sm:w-60 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
                     />
                 </div>
                 <div class="divide-y divide-slate-100">
@@ -119,7 +119,7 @@
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
                 <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-sm font-semibold text-slate-900">Daftar Slip Gaji Crew</h3>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         <router-link
                             v-if="authStore.can('rekap_gaji', 'view')"
                             to="/penggajian/rekap"
@@ -127,7 +127,7 @@
                         >
                             Lihat Rekap Detail Semua Crew →
                         </router-link>
-                        <div class="min-w-[200px]">
+                        <div class="w-full sm:w-auto sm:min-w-[200px]">
                             <SearchableSelect
                                 v-model="slipPeriodeFilter"
                                 :options="periodeOptions"
@@ -184,8 +184,8 @@
         <!-- SECTION 1B: REKAP DETAIL GAJI SEMUA CREW -->
         <div v-if="section === 'rekap'" class="space-y-5">
             <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
-                <div class="flex flex-wrap items-end gap-3">
-                    <div class="min-w-[250px]">
+                <div class="flex flex-wrap items-end gap-3 w-full sm:w-auto">
+                    <div class="w-full sm:w-auto sm:min-w-[250px]">
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Periode Cut Off</label>
                         <SearchableSelect
                             v-model="slipPeriodeFilter"
@@ -195,7 +195,7 @@
                             compact
                         />
                     </div>
-                    <div class="min-w-[220px]">
+                    <div class="w-full sm:w-auto sm:min-w-[220px]">
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari NIK / Nama / Jabatan Crew</label>
                         <input
                             v-model="rekapSearch"
@@ -742,7 +742,7 @@
                                 v-model="uangMakanCrewSearch"
                                 type="text"
                                 placeholder="Cari NIK / nama / jabatan..."
-                                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-48"
+                                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-48"
                             />
                             <button
                                 type="button"
@@ -775,7 +775,7 @@
                     </div>
 
                     <div class="border border-slate-200 rounded-lg overflow-hidden">
-                        <div class="max-h-72 overflow-y-auto">
+                        <div class="max-h-72 overflow-auto">
                             <table class="w-full text-xs text-left">
                                 <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
                                     <tr>
@@ -1170,7 +1170,7 @@
                                 v-model="bpjsPickerSearch"
                                 type="text"
                                 placeholder="Cari NIK / nama / jabatan..."
-                                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-48"
+                                class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-48"
                             />
                             <button
                                 type="button"
@@ -1196,7 +1196,7 @@
                     </div>
 
                     <div class="border border-slate-200 rounded-lg overflow-hidden">
-                        <div class="max-h-72 overflow-y-auto">
+                        <div class="max-h-72 overflow-auto">
                             <table class="w-full text-xs text-left">
                                 <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
                                     <tr>
@@ -1266,7 +1266,7 @@
                         v-model="crewSettingSearch"
                         type="text"
                         placeholder="Cari NIK / nama crew..."
-                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-56"
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-56"
                     />
                 </div>
                 <div class="overflow-x-auto">
@@ -1568,8 +1568,8 @@
         </div>
 
         <!-- Slip Modal -->
-        <div v-if="selectedSlip" class="fixed inset-0 z-40 bg-slate-950/60 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+        <div v-if="selectedSlip" class="fixed inset-0 z-40 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="flex items-start justify-between border-b border-slate-200 pb-3">
                     <div>
                         <h4 class="font-bold text-slate-900">SLIP GAJI CREW — RIMASA</h4>

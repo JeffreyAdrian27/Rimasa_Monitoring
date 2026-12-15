@@ -91,7 +91,7 @@
                             Pengecekan dilakukan di sisi server (URL langsung tanpa izin otomatis ditolak 403).
                         </p>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
                         <button
                             v-if="selectedUser && authStore.can('hak_akses', 'edit')"
                             type="button"
@@ -150,10 +150,10 @@
                         v-for="row in editablePerms"
                         :key="row.page_id"
                         @click="togglePageAccess(row)"
-                        class="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors cursor-pointer"
+                        class="px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 sm:gap-4 hover:bg-slate-50/80 transition-colors cursor-pointer"
                     >
                         <div class="min-w-0">
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                                 <span class="font-medium text-sm text-slate-900">{{ row.name }}</span>
                                 <span v-if="row.group_name && row.group_name !== 'Standalone'" class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-medium">
                                     {{ row.group_name }}
@@ -189,8 +189,8 @@
             </div>
         </div>
         <!-- Modal Edit Nama & Username User -->
-        <div v-if="editUserTarget" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div v-if="editUserTarget" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="border-b border-slate-200 pb-3">
                     <h3 class="text-sm font-bold text-slate-900">Edit Nama &amp; Username</h3>
                     <p class="text-xs text-slate-500">Perbarui identitas akun {{ editUserTarget.name }} ({{ editUserTarget.username }})</p>
@@ -245,8 +245,8 @@
         </div>
 
         <!-- Modal Reset Password User (Admin) -->
-        <div v-if="resetPwUser" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div v-if="resetPwUser" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="border-b border-slate-200 pb-3">
                     <h3 class="text-sm font-bold text-slate-900">Reset Password User</h3>
                     <p class="text-xs text-slate-500">{{ resetPwUser.name }} ({{ resetPwUser.username }})</p>

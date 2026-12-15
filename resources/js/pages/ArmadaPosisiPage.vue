@@ -120,9 +120,9 @@
 
         <!-- Riwayat Perpindahan Lokasi -->
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
                 <h3 class="text-sm font-semibold text-slate-900">Riwayat Perpindahan Posisi Armada</h3>
-                <div class="w-56">
+                <div class="w-full sm:w-56">
                     <SearchableSelect
                         v-model="filterArmadaId"
                         :options="armadaOptions"

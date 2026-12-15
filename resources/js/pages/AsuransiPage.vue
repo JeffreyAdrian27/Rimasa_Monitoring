@@ -94,11 +94,11 @@
         <!-- SECTION 1: DAFTAR POLIS & COVERAGE -->
         <div v-if="activeSection === 'polis'" class="space-y-4">
             <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-end gap-3">
-                <div class="min-w-[190px]">
-                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Aset (Kapal / Crane)</label>
-                    <SearchableSelect v-model="filterArmadaId" :options="armadaOptions" placeholder="Semua Aset" :empty-value="0" compact />
+                <div class="w-full sm:flex-1 sm:min-w-[240px]">
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari Unit / No. Sejenis (mis. K21) / No Polis / Agen</label>
+                    <input v-model="filterSearch" type="text" placeholder="Ketik kode unit, K21, no polis, atau broker..." class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs" />
                 </div>
-                <div class="min-w-[120px]">
+                <div class="w-full sm:w-auto sm:min-w-[120px]">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Kategori</label>
                     <select v-model="filterKategori" class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs bg-white">
                         <option value="">Semua</option>
@@ -106,14 +106,14 @@
                         <option value="kapal">Kapal</option>
                     </select>
                 </div>
-                <div class="min-w-[130px]">
+                <div class="w-full sm:w-auto sm:min-w-[130px]">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Coverage</label>
                     <select v-model="filterJenisId" class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs bg-white">
                         <option :value="0">Semua</option>
                         <option v-for="j in masters.jenis_asuransi" :key="j.id" :value="j.id">{{ j.kode }} — {{ j.nama }}</option>
                     </select>
                 </div>
-                <div class="min-w-[140px]">
+                <div class="w-full sm:w-auto sm:min-w-[140px]">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Status</label>
                     <select v-model="filterStatus" class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs bg-white">
                         <option value="">Semua Status</option>
@@ -124,10 +124,6 @@
                         <option value="dibatalkan">Dibatalkan</option>
                         <option value="superseded">Arsip Perpanjangan</option>
                     </select>
-                </div>
-                <div class="flex-1 min-w-[200px]">
-                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari Unit / No. Sejenis (mis. K21) / No Polis / Agen</label>
-                    <input v-model="filterSearch" type="text" placeholder="Ketik kode unit, K21, no polis, atau broker..." class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs" />
                 </div>
                 <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer h-[34px]">
                     <input v-model="showHistory" type="checkbox" class="rounded border-slate-300 text-sky-600" />
@@ -252,6 +248,20 @@
                                 <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1">
                                         <button
+                                            type="button"
+                                            @click="openPolisHistory(p)"
+                                            title="Lihat Riwayat Perpanjangan"
+                                            class="relative p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                                        >
+                                            <History class="w-4 h-4" />
+                                            <span
+                                                v-if="polisHistoryCount(p) > 1"
+                                                class="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center leading-none"
+                                            >
+                                                {{ polisHistoryCount(p) }}
+                                            </span>
+                                        </button>
+                                        <button
                                             v-if="p.is_active_version && p.status_polis !== 'dibatalkan' && authStore.can('master_asuransi', 'create')"
                                             @click="openRenewPolis(p)"
                                             title="Perpanjang Polis (arsipkan versi lama)"
@@ -301,11 +311,11 @@
         <!-- SECTION 2: PERINGATAN & GAP ASURANSI -->
         <div v-if="activeSection === 'peringatan'" class="space-y-4">
             <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-end gap-3">
-                <div class="min-w-[230px]">
+                <div class="w-full sm:w-auto sm:min-w-[230px]">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Filter Aset (Kapal / Crane)</label>
                     <SearchableSelect v-model="peringatanArmadaId" :options="armadaOptions" placeholder="Semua Aset" :empty-value="0" compact />
                 </div>
-                <div class="min-w-[140px]">
+                <div class="w-full sm:w-auto sm:min-w-[140px]">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Kategori</label>
                     <select v-model="peringatanKategori" class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs bg-white">
                         <option value="">Semua Aset</option>
@@ -330,12 +340,12 @@
                         <h3 class="text-sm font-semibold text-slate-900">Peringatan Dini Polis (Expired & ≤ 30 Hari)</h3>
                         <p class="text-xs text-slate-500">Notifikasi aktif 1 bulan (≤ 30 hari) sebelum expired, termasuk polis jangka pendek seperti WOB.</p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         <input
                             v-model="peringatanPolisSearch"
                             type="text"
                             placeholder="Cari aset / menaungi / no polis / coverage..."
-                            class="w-60 px-3 h-[32px] rounded-lg border border-slate-300 bg-white text-xs"
+                            class="w-full sm:w-60 px-3 h-[32px] rounded-lg border border-slate-300 bg-white text-xs"
                         />
                         <span class="text-xs font-semibold text-amber-700 tabular-nums">{{ filteredAlerts.length }} polis</span>
                     </div>
@@ -418,12 +428,12 @@
                             Daftar kapal / crane dari Master Armada yang belum memiliki polis aktif atau belum lengkap coverage-nya.
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                         <input
                             v-model="gapSearch"
                             type="text"
                             placeholder="Cari aset / SN / lokasi / coverage..."
-                            class="w-52 px-3 h-[30px] rounded-lg border border-rose-200 bg-white text-xs"
+                            class="w-full sm:w-52 px-3 h-[30px] rounded-lg border border-rose-200 bg-white text-xs"
                         />
                         <button
                             type="button"
@@ -934,8 +944,8 @@
         </div>
 
         <!-- MODAL CATAT / EDIT KLAIM -->
-        <div v-if="showKlaimModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
-            <div class="bg-white rounded-xl max-w-xl w-full p-6 shadow-2xl space-y-4 my-8">
+        <div v-if="showKlaimModal" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+            <div class="bg-white rounded-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4 my-4 sm:my-8">
                 <div class="border-b border-slate-200 pb-3">
                     <h3 class="text-sm font-bold text-slate-900">{{ editingKlaimId ? 'Edit Log Klaim Asuransi' : 'Catat Kejadian & Klaim Asuransi' }}</h3>
                 </div>
@@ -1005,8 +1015,8 @@
         </div>
 
         <!-- MODAL PEMBATALAN POLIS ASURANSI -->
-        <div v-if="cancelPolisTarget" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div v-if="cancelPolisTarget" class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="border-b border-slate-200 pb-3">
                     <h3 class="text-sm font-bold text-rose-700">Pembatalan Polis Asuransi</h3>
                     <p class="text-xs text-slate-600 mt-0.5">
@@ -1061,14 +1071,14 @@
         </div>
 
         <!-- MODAL PREVIEW SOFTCOPY POLIS (VIEW-ONLY VIA BLOB) -->
-        <div v-if="previewPolis" class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-4xl w-full h-[88vh] flex flex-col overflow-hidden shadow-2xl">
-                <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
-                    <div>
-                        <div class="text-sm font-bold text-slate-900">{{ previewPolis.aset_label }} · {{ previewPolis.jenis_asuransi?.kode }}</div>
-                        <div class="text-xs text-slate-500">{{ previewPolis.no_polis || '-' }}</div>
+        <div v-if="previewPolis" class="fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-2 sm:p-4">
+            <div class="bg-white rounded-xl max-w-4xl w-full h-[90vh] sm:h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-3.5 sm:px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-slate-900 truncate">{{ previewPolis.aset_label }} · {{ previewPolis.jenis_asuransi?.kode }}</div>
+                        <div class="text-xs text-slate-500 truncate">{{ previewPolis.no_polis || '-' }}</div>
                     </div>
-                    <button type="button" @click="closePreviewPolis" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                    <button type="button" @click="closePreviewPolis" class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
                         Tutup
                     </button>
                 </div>
@@ -1088,13 +1098,168 @@
                 </div>
             </div>
         </div>
+
+        <!-- MODAL RIWAYAT PERPANJANGAN POLIS -->
+        <div
+            v-if="historyPolisTarget"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @click.self="historyPolisTarget = null"
+        >
+            <div class="bg-white rounded-xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <History class="w-4 h-4 text-indigo-600 shrink-0" />
+                            <h3 class="text-sm font-bold text-slate-900 truncate">Riwayat Perpanjangan Polis</h3>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5 truncate">
+                            <strong class="text-slate-800">{{ historyPolisTarget.aset_label }}</strong>
+                            · {{ historyPolisTarget.jenis_asuransi?.kode }} ({{ historyPolisTarget.jenis_asuransi?.nama }})
+                            · <span class="font-semibold text-indigo-700">{{ historyPolisItems.length }} versi tercatat</span>
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="historyPolisTarget = null"
+                        class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                        Tutup
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+                    <div
+                        v-for="(item, idx) in historyPolisItems"
+                        :key="item.id"
+                        class="rounded-xl border p-3.5 sm:p-4 transition-colors"
+                        :class="
+                            item.is_active_version && item.status_polis !== 'dibatalkan'
+                                ? 'border-emerald-300 bg-emerald-50/30'
+                                : item.status_polis === 'dibatalkan'
+                                  ? 'border-rose-200 bg-rose-50/30'
+                                  : 'border-slate-200 bg-white'
+                        "
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[10px] font-bold tabular-nums">
+                                    v{{ historyPolisItems.length - idx }}
+                                </span>
+                                <span
+                                    v-if="item.is_active_version && item.status_polis !== 'dibatalkan'"
+                                    class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase"
+                                >
+                                    Versi Aktif
+                                </span>
+                                <span
+                                    v-else-if="item.status_polis === 'dibatalkan'"
+                                    class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold uppercase"
+                                >
+                                    Dibatalkan
+                                </span>
+                                <span
+                                    v-else
+                                    class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold uppercase"
+                                >
+                                    Arsip Perpanjangan
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase" :class="statusBadgeClass(item.status_berlaku)">
+                                    {{ item.status_label }}
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <button
+                                    v-if="item.has_file"
+                                    type="button"
+                                    @click="openPreviewPolis(item)"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-semibold cursor-pointer"
+                                >
+                                    <Eye class="w-3 h-3" />
+                                    Preview
+                                </button>
+                                <a
+                                    v-if="item.has_file"
+                                    :href="item.download_url"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-[11px] font-semibold"
+                                >
+                                    <Download class="w-3 h-3" />
+                                    Unduh
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2.5 text-xs">
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">No. Polis</div>
+                                <div class="font-mono font-semibold text-slate-900 mt-0.5 break-all">{{ item.no_polis || '-' }}</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">Masa Berlaku</div>
+                                <div class="font-semibold text-slate-800 tabular-nums mt-0.5">
+                                    {{ item.berlaku_on || '-' }} s/d {{ item.berlaku_off || '-' }}
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">Nilai Pertanggungan</div>
+                                <div class="font-semibold text-slate-900 tabular-nums mt-0.5">{{ formatRupiah(item.nilai_pertanggungan) }}</div>
+                                <div v-if="Number(item.nilai_premi) > 0" class="text-[11px] text-slate-500 tabular-nums">
+                                    Premi: {{ formatRupiah(item.nilai_premi) }}
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] uppercase text-slate-400 font-semibold">Perusahaan / Agen</div>
+                                <div class="font-medium text-slate-800 mt-0.5">{{ item.perusahaan_asuransi?.nama || '-' }}</div>
+                                <div v-if="item.perusahaan_asuransi?.agen || item.agen_asuransi?.nama" class="text-[11px] text-slate-500">
+                                    Agen: {{ item.perusahaan_asuransi?.agen || item.agen_asuransi?.nama }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div v-if="item.keterangan || item.alasan_batal" class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] space-y-1">
+                            <div v-if="item.keterangan" class="text-slate-600">
+                                <span class="font-semibold text-slate-700">Keterangan:</span> {{ item.keterangan }}
+                            </div>
+                            <div v-if="item.alasan_batal" class="text-rose-700">
+                                <span class="font-semibold">Alasan Batal ({{ item.cancelled_at || '-' }}):</span> {{ item.alasan_batal }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="historyPolisItems.length <= 1" class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                        Belum ada arsip perpanjangan sebelumnya. Saat polis ini diperpanjang, versi lama akan otomatis tersimpan di riwayat ini.
+                    </div>
+                </div>
+
+                <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] text-slate-500">Urutan dari versi terbaru ke terlama.</span>
+                    <div class="flex items-center gap-2">
+                        <button
+                            v-if="historyPolisTarget.is_active_version && historyPolisTarget.status_polis !== 'dibatalkan' && authStore.can('master_asuransi', 'create')"
+                            type="button"
+                            @click="renewFromHistoryModal"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            <GitBranchPlus class="w-3.5 h-3.5" />
+                            Perpanjang Polis Ini
+                        </button>
+                        <button
+                            type="button"
+                            @click="historyPolisTarget = null"
+                            class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Ban, Download, Eye, GitBranchPlus, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-vue-next';
+import { Ban, Download, Eye, GitBranchPlus, History, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { scanInsuranceFile } from '@/services/documentScanner';
@@ -1152,6 +1317,38 @@ const filterJenisId = ref(0);
 const filterStatus = ref('');
 const filterSearch = ref('');
 const showHistory = ref(false);
+const historyPolisTarget = ref(null);
+
+function polisHistoryListFor(p) {
+    if (!p) return [];
+    return polis.value
+        .filter((x) => Number(x.armada_id) === Number(p.armada_id) && Number(x.jenis_asuransi_id) === Number(p.jenis_asuransi_id))
+        .sort((a, b) => {
+            if (Boolean(b.is_active_version) !== Boolean(a.is_active_version)) {
+                return b.is_active_version ? 1 : -1;
+            }
+            const offA = a.berlaku_off || '';
+            const offB = b.berlaku_off || '';
+            if (offB !== offA) return offB.localeCompare(offA);
+            return Number(b.id) - Number(a.id);
+        });
+}
+
+function polisHistoryCount(p) {
+    return polisHistoryListFor(p).length;
+}
+
+const historyPolisItems = computed(() => polisHistoryListFor(historyPolisTarget.value));
+
+function openPolisHistory(p) {
+    historyPolisTarget.value = p;
+}
+
+function renewFromHistoryModal() {
+    const target = historyPolisTarget.value;
+    historyPolisTarget.value = null;
+    if (target) openRenewPolis(target);
+}
 const peringatanArmadaId = ref(0);
 const peringatanKategori = ref('');
 const previewPolis = ref(null);

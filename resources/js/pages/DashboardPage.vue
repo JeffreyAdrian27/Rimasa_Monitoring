@@ -45,9 +45,9 @@
 
         <!-- 1. Dokumen Expired & Segera Expired -->
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <h3 class="text-sm font-semibold text-slate-900">Dashboard Dokumen Armada (Expired & Akan Expired {{ days }} Hari)</h3>
-                <router-link v-if="authStore.can('master_dokumen', 'view')" to="/dokumen" class="text-xs font-medium text-sky-600 hover:underline">
+                <router-link v-if="authStore.can('master_dokumen', 'view')" to="/dokumen" class="text-xs font-medium text-sky-600 hover:underline shrink-0">
                     Kelola Dokumen →
                 </router-link>
             </div>
@@ -128,9 +128,9 @@
         <!-- 2. Asuransi Expired & Belum Ada Asuransi -->
         <div class="grid lg:grid-cols-2 gap-6 items-start">
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-                <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-sm font-semibold text-slate-900">Polis Asuransi Expired & Akan Expired</h3>
-                    <router-link v-if="authStore.can('master_asuransi', 'view')" to="/asuransi" class="text-xs font-medium text-sky-600 hover:underline">
+                    <router-link v-if="authStore.can('master_asuransi', 'view')" to="/asuransi" class="text-xs font-medium text-sky-600 hover:underline shrink-0">
                         Kelola Asuransi →
                     </router-link>
                 </div>
@@ -205,9 +205,9 @@
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-                <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                     <h3 class="text-sm font-semibold text-slate-900">Armada / Aset Belum Ada Insurance Aktif</h3>
-                    <span class="text-xs text-slate-500 tabular-nums">{{ data.belum_asuransi.length }} unit</span>
+                    <span class="text-xs text-slate-500 tabular-nums shrink-0">{{ data.belum_asuransi.length }} unit</span>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">

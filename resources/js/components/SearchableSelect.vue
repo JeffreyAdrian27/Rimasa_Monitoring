@@ -1,5 +1,5 @@
 <template>
-    <div ref="rootRef" class="relative" :class="compact ? 'min-w-[140px]' : 'w-full'">
+    <div ref="rootRef" class="relative" :class="compact ? 'w-full sm:w-auto sm:min-w-[140px]' : 'w-full'">
         <button
             type="button"
             :disabled="disabled"
@@ -25,7 +25,7 @@
 
         <div
             v-if="open && !disabled"
-            class="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden min-w-[180px]"
+            class="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden min-w-[180px] max-w-[calc(100vw-2rem)]"
         >
             <div class="p-1.5 border-b border-slate-100 bg-slate-50">
                 <input

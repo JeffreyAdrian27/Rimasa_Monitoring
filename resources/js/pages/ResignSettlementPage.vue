@@ -64,7 +64,7 @@
             </div>
 
             <div class="flex flex-wrap items-end gap-3">
-                <div class="flex-1 min-w-[240px]">
+                <div class="w-full sm:flex-1 sm:min-w-[240px]">
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Catatan Resign (opsional)</label>
                     <input
                         v-model="form.catatan"
@@ -208,12 +208,12 @@
                     <h3 class="text-sm font-semibold text-slate-900">Daftar Final Settlement (Crew Resign)</h3>
                     <p class="text-xs text-slate-500">Daftar pembayaran akhir &amp; pelunasan Kasbon/Klaim crew yang resign — terpisah dari Slip Gaji crew aktif.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                     <input
                         v-model="search"
                         type="text"
                         placeholder="Cari nama / NIK crew..."
-                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-52"
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-52"
                     />
                     <button
                         v-if="selectedSettlements.length > 0"
@@ -407,11 +407,11 @@
         <!-- Modal Pembayaran Langsung Sisa Tagihan Resign -->
         <div
             v-if="payModalRow"
-            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
             @click.self="payModalRow = null"
         >
-            <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-200 bg-rose-50">
+            <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+                <div class="px-4 sm:px-6 py-4 border-b border-slate-200 bg-rose-50">
                     <h3 class="text-base font-bold text-rose-900">Pembayaran Langsung Sisa Tagihan Resign</h3>
                     <p class="text-xs text-rose-700 mt-0.5">
                         {{ payModalRow.crew?.nama }} (NIK {{ payModalRow.crew?.nik || '-' }}) · Sisa Tagihan:

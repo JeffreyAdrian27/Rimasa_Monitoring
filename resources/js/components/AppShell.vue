@@ -3,7 +3,7 @@
         <!-- Sidebar -->
         <aside
             :class="[
-                'no-print fixed inset-y-0 left-0 z-40 bg-slate-900 text-slate-100 flex flex-col shrink-0 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen overflow-hidden',
+                'no-print fixed inset-y-0 left-0 z-40 h-dvh bg-slate-900 text-slate-100 flex flex-col shrink-0 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen overflow-hidden max-w-[85vw]',
                 mobileOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64',
                 desktopOpen ? 'lg:translate-x-0 lg:w-64 lg:opacity-100' : 'lg:-translate-x-full lg:w-0 lg:opacity-0'
             ]"
@@ -378,33 +378,33 @@
         </transition>
 
         <!-- Main content -->
-        <div class="flex-1 flex flex-col min-w-0 transition-all duration-300">
-            <header class="no-print h-16 bg-white border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between sticky top-0 z-30">
-                <div class="flex items-center gap-3">
+        <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden transition-all duration-300">
+            <header class="no-print h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                     <!-- Animated Hamburger (appears smoothly only when sidebar is closed) -->
                     <button
                         type="button"
                         @click="openSidebar"
                         title="Buka Sidebar"
                         aria-label="Buka sidebar"
-                        class="rounded-lg text-slate-700 hover:bg-slate-100 flex flex-col items-center justify-center gap-[5px] transition-all duration-300 ease-in-out overflow-hidden cursor-pointer"
-                        :class="isSidebarOpen ? 'w-0 h-9 opacity-0 scale-75 -mr-3 pointer-events-none' : 'w-9 h-9 opacity-100 scale-100'"
+                        class="shrink-0 rounded-lg text-slate-700 hover:bg-slate-100 flex flex-col items-center justify-center gap-[5px] transition-all duration-300 ease-in-out overflow-hidden cursor-pointer"
+                        :class="isSidebarOpen ? 'w-0 h-9 opacity-0 scale-75 -mr-2 sm:-mr-3 pointer-events-none' : 'w-9 h-9 opacity-100 scale-100'"
                     >
                         <span class="block w-5 h-[2px] bg-current rounded-full" />
                         <span class="block w-5 h-[2px] bg-current rounded-full" />
                         <span class="block w-5 h-[2px] bg-current rounded-full" />
                     </button>
-                    <div>
-                        <h1 class="text-base font-semibold text-slate-900">{{ currentPageTitle }}</h1>
+                    <div class="min-w-0">
+                        <h1 class="text-sm sm:text-base font-semibold text-slate-900 truncate">{{ currentPageTitle }}</h1>
                     </div>
                 </div>
-                <div class="flex items-center gap-3 text-xs text-slate-600">
-                    <div class="inline-flex items-center font-mono text-sm font-semibold text-slate-900 tabular-nums tracking-tight select-none">
+                <div class="flex items-center gap-2 sm:gap-3 text-xs text-slate-600 shrink-0">
+                    <div class="inline-flex items-center font-mono text-xs sm:text-sm font-semibold text-slate-900 tabular-nums tracking-tight select-none">
                         <span
                             v-for="(ch, idx) in clockChars"
                             :key="idx"
                             class="relative inline-flex items-center justify-center overflow-hidden h-5"
-                            :class="ch === ':' ? 'w-2 text-slate-400' : 'w-[10px]'"
+                            :class="ch === ':' ? 'w-1.5 sm:w-2 text-slate-400' : 'w-[8px] sm:w-[10px]'"
                         >
                             <span v-if="ch === ':'" class="leading-5">:</span>
                             <transition v-else name="digit-roll" mode="out-in">
@@ -412,15 +412,15 @@
                             </transition>
                         </span>
                     </div>
-                    <span class="hidden sm:block h-3.5 w-px bg-slate-200" />
-                    <span class="hidden sm:inline-flex items-center gap-1.5 font-medium text-slate-600 tabular-nums">
+                    <span class="hidden md:block h-3.5 w-px bg-slate-200" />
+                    <span class="hidden md:inline-flex items-center gap-1.5 font-medium text-slate-600 tabular-nums">
                         <CalendarDays class="w-3.5 h-3.5 text-slate-400" />
                         {{ todayDateLabel }}
                     </span>
                 </div>
             </header>
 
-            <main class="relative flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+            <main class="relative flex-1 p-3 sm:p-5 lg:p-8 max-w-7xl w-full mx-auto min-w-0">
                 <transition
                     enter-active-class="transition-opacity duration-150"
                     leave-active-class="transition-opacity duration-150"
@@ -429,7 +429,7 @@
                 >
                     <div
                         v-if="loadingState.isLoading"
-                        class="no-print fixed inset-0 top-16 z-30 bg-white/75 backdrop-blur-[2px] flex items-center justify-center transition-all duration-300"
+                        class="no-print fixed inset-0 top-14 sm:top-16 z-30 bg-white/75 backdrop-blur-[2px] flex items-center justify-center transition-all duration-300"
                         :class="desktopOpen ? 'lg:left-64' : 'lg:left-0'"
                         role="status"
                         aria-label="Loading"
@@ -451,8 +451,8 @@
         </div>
 
         <!-- Modal Ganti Password (Self-Service) -->
-        <div v-if="showPwModal" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-            <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div v-if="showPwModal" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+            <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="border-b border-slate-200 pb-3">
                     <h3 class="text-sm font-bold text-slate-900">Ganti Password Akun</h3>
                     <p class="text-xs text-slate-500">{{ authStore.user?.name }} ({{ authStore.user?.username }})</p>
@@ -636,8 +636,11 @@ function openSidebar() {
 }
 
 function closeSidebar() {
-    mobileOpen.value = false;
-    desktopOpen.value = false;
+    if (windowWidth.value < 1024) {
+        mobileOpen.value = false;
+    } else {
+        desktopOpen.value = false;
+    }
 }
 const showPwModal = ref(false);
 const pwSaving = ref(false);

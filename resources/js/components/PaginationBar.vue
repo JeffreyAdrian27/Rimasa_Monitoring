@@ -1,12 +1,12 @@
 <template>
     <div
         v-if="total > perPage"
-        class="px-4 py-2.5 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+        class="px-3 sm:px-4 py-2.5 border-t border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs"
     >
-        <span class="text-slate-500 tabular-nums">
+        <span class="text-slate-500 tabular-nums text-center sm:text-left">
             Menampilkan <strong class="text-slate-700">{{ startIndex }}–{{ endIndex }}</strong> dari <strong class="text-slate-700">{{ total }}</strong> data
         </span>
-        <div class="inline-flex items-center gap-1">
+        <div class="flex flex-wrap items-center justify-center gap-1">
             <button
                 type="button"
                 :disabled="page <= 1"
