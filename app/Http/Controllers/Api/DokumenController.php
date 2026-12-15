@@ -455,6 +455,26 @@ class DokumenController extends Controller
         ], 201);
     }
 
+    public function destroyTemplateCategory(string $key): JsonResponse
+    {
+        $cat = DB::table('dokumen_template_kategori')->where('key', $key)->first();
+        if (! $cat) {
+            return response()->json(['message' => 'Template kapal tidak ditemukan.'], 404);
+        }
+
+        if (DB::table('dokumen_template_kategori')->count() <= 1) {
+            return response()->json(['message' => 'Minimal harus ada 1 template kapal yang tersisa.'], 422);
+        }
+
+        DokumenWajibTemplate::where('kategori_dokumen', $key)->delete();
+        Armada::where('kategori_dokumen', $key)->update(['kategori_dokumen' => null]);
+        DB::table('dokumen_template_kategori')->where('key', $key)->delete();
+
+        AuditLog::record('delete_dokumen_template_category', 'dokumen', 'DokumenWajibTemplate', $key, ['nama' => $cat->nama], null);
+
+        return response()->json(['message' => "Template kapal \"{$cat->nama}\" berhasil dihapus."]);
+    }
+
     public function updateTemplate(Request $request): JsonResponse
     {
         $data = $request->validate([

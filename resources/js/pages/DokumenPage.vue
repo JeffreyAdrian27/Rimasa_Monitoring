@@ -786,20 +786,6 @@
                             <input v-model="form.is_permanen" type="checkbox" class="rounded text-emerald-600" />
                             Permanen / Seumur Hidup (tanda "-")
                         </label>
-                        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
-                            <input v-model="form.ikut_dokumen_induk" type="checkbox" class="rounded text-indigo-600" />
-                            Mengikuti Masa Berlaku Sertifikat Utama
-                        </label>
-                    </div>
-
-                    <div v-if="form.ikut_dokumen_induk" class="sm:col-span-2">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Sertifikat Utama (Induk)</label>
-                        <SearchableSelect
-                            v-model="form.parent_id"
-                            :options="parentSelectOptions"
-                            placeholder="-- Pilih Sertifikat Induk --"
-                            :empty-value="null"
-                        />
                     </div>
 
                     <div>
@@ -811,7 +797,7 @@
                         <input
                             v-model="form.berlaku_off"
                             type="date"
-                            :disabled="form.is_permanen || form.ikut_dokumen_induk"
+                            :disabled="form.is_permanen"
                             class="w-full px-3 py-2 rounded-lg border border-slate-300 disabled:bg-slate-100"
                         />
                     </div>
@@ -894,21 +880,34 @@
 
                 <!-- Pilih Kategori Template -->
                 <div class="flex flex-wrap gap-2">
-                    <button
+                    <div
                         v-for="cat in templateCategories"
                         :key="cat.key"
-                        type="button"
-                        @click="switchTemplateCategory(cat.key)"
-                        class="px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors"
+                        class="inline-flex items-center rounded-lg border text-xs font-semibold transition-colors overflow-hidden"
                         :class="
                             editingTemplateCat === cat.key
                                 ? 'border-sky-600 bg-sky-50 text-sky-800'
                                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                         "
                     >
-                        {{ cat.nama }}
-                        <span class="ml-1 text-[11px] opacity-75">({{ editingTemplateCat === cat.key ? editingTemplateIds.length : (templateMap[cat.key] || []).length }})</span>
-                    </button>
+                        <button
+                            type="button"
+                            @click="switchTemplateCategory(cat.key)"
+                            class="px-3 py-1.5 cursor-pointer"
+                        >
+                            {{ cat.nama }}
+                            <span class="ml-1 text-[11px] opacity-75">({{ editingTemplateCat === cat.key ? editingTemplateIds.length : (templateMap[cat.key] || []).length }})</span>
+                        </button>
+                        <button
+                            v-if="templateCategories.length > 1 && authStore.can('master_dokumen', 'delete')"
+                            type="button"
+                            @click.stop="deleteTemplateCategory(cat)"
+                            :title="`Hapus template ${cat.nama}`"
+                            class="pr-2 pl-1 py-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                        >
+                            ✕
+                        </button>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
@@ -1159,6 +1158,24 @@ async function createTemplateCategory() {
         errorMsg.value = e.message;
     } finally {
         savingNewTemplateCat.value = false;
+    }
+}
+
+async function deleteTemplateCategory(cat) {
+    if (!window.confirm(`Hapus template kapal "${cat.nama}"?`)) return;
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest(`/api/dokumen/template-category/${encodeURIComponent(cat.key)}`, {
+            method: 'DELETE',
+        });
+        notice.value = res.message;
+        await load();
+        if (editingTemplateCat.value === cat.key && templateCategories.value.length) {
+            switchTemplateCategory(templateCategories.value[0].key);
+        }
+    } catch (e) {
+        errorMsg.value = e.message;
     }
 }
 

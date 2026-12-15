@@ -158,6 +158,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_dokumen,create');
     Route::post('/dokumen/template-category', [DokumenController::class, 'storeTemplateCategory'])
         ->middleware('permission:master_dokumen,create');
+    Route::delete('/dokumen/template-category/{key}', [DokumenController::class, 'destroyTemplateCategory'])
+        ->middleware('permission:master_dokumen,delete');
     Route::put('/dokumen/template', [DokumenController::class, 'updateTemplate'])
         ->middleware('permission:master_dokumen,edit');
     Route::put('/dokumen/{dokumen}', [DokumenController::class, 'update'])
