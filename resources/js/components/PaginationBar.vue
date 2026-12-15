@@ -61,7 +61,7 @@ const endIndex = computed(() => Math.min(props.total, props.page * props.perPage
 const pageItems = computed(() => {
     const tp = totalPages.value;
     const cur = props.page;
-    if (tp <= 7) {
+    if (tp <= 5) {
         return Array.from({ length: tp }, (_, i) => i + 1);
     }
     const items = [1];
