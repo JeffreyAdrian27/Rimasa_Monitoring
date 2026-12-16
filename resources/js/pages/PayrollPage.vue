@@ -198,6 +198,26 @@
 
         <!-- SECTION 1B: REKAP DETAIL GAJI SEMUA CREW -->
         <div v-if="section === 'rekap'" class="space-y-5">
+            <!-- Ringkasan Total -->
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-slate-500 uppercase">Jumlah Crew</div>
+                    <div class="text-xl font-bold text-slate-900 mt-1 tabular-nums">{{ filteredRekapSlips.length }} Crew</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-emerald-700 uppercase">Total Pendapatan</div>
+                    <div class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">{{ formatRupiah(rekapSummary.pendapatan) }}</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-rose-700 uppercase">Total Pengurang</div>
+                    <div class="text-xl font-bold text-rose-700 mt-1 tabular-nums">{{ formatRupiah(rekapSummary.pengurang) }}</div>
+                </div>
+                <div class="bg-slate-900 text-white rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-slate-300 uppercase">Total Gaji Bersih</div>
+                    <div class="text-xl font-bold mt-1 tabular-nums">{{ formatRupiah(rekapSummary.bersih) }}</div>
+                </div>
+            </div>
+
             <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
                 <div class="flex flex-wrap items-end gap-3 w-full sm:w-auto">
                     <div class="w-full sm:w-auto sm:min-w-[250px]">
@@ -207,6 +227,16 @@
                             :options="periodeOptionsFull"
                             placeholder="Semua Periode"
                             :empty-value="''"
+                            compact
+                        />
+                    </div>
+                    <div class="w-full sm:w-auto sm:min-w-[200px]">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
+                        <SearchableSelect
+                            v-model="rekapArmadaFilter"
+                            :options="armadaFilterOptions"
+                            placeholder="Semua Armada"
+                            :empty-value="0"
                             compact
                         />
                     </div>
@@ -253,26 +283,6 @@
                         <Printer class="w-3.5 h-3.5" />
                         <span>Cetak Semua Slip ({{ filteredRekapSlips.length }})</span>
                     </button>
-                </div>
-            </div>
-
-            <!-- Ringkasan Total -->
-            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div class="bg-white border border-slate-200 rounded-xl p-4">
-                    <div class="text-[11px] font-medium text-slate-500 uppercase">Jumlah Crew</div>
-                    <div class="text-xl font-bold text-slate-900 mt-1 tabular-nums">{{ filteredRekapSlips.length }} Crew</div>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-xl p-4">
-                    <div class="text-[11px] font-medium text-emerald-700 uppercase">Total Pendapatan</div>
-                    <div class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">{{ formatRupiah(rekapSummary.pendapatan) }}</div>
-                </div>
-                <div class="bg-white border border-slate-200 rounded-xl p-4">
-                    <div class="text-[11px] font-medium text-rose-700 uppercase">Total Pengurang</div>
-                    <div class="text-xl font-bold text-rose-700 mt-1 tabular-nums">{{ formatRupiah(rekapSummary.pengurang) }}</div>
-                </div>
-                <div class="bg-slate-900 text-white rounded-xl p-4">
-                    <div class="text-[11px] font-medium text-slate-300 uppercase">Total Gaji Bersih</div>
-                    <div class="text-xl font-bold mt-1 tabular-nums">{{ formatRupiah(rekapSummary.bersih) }}</div>
                 </div>
             </div>
 
@@ -1810,6 +1820,7 @@ const periodes = ref([]);
 const periodeSearch = ref('');
 const selectedPeriodeId = ref(null);
 const slipPeriodeFilter = ref('');
+const rekapArmadaFilter = ref(0);
 const rekapSearch = ref('');
 const selectedRekapSlipIds = ref([]);
 const slips = ref([]);
@@ -1965,6 +1976,9 @@ const filteredSlips = computed(() => {
 const filteredRekapSlips = computed(() => {
     const q = rekapSearch.value.trim().toLowerCase();
     return slipsByPeriode.value.filter((s) => {
+        if (rekapArmadaFilter.value && Number(s.crew?.armada_id || 0) !== Number(rekapArmadaFilter.value)) {
+            return false;
+        }
         if (!q) return true;
         return (
             (s.crew?.nama || '').toLowerCase().includes(q) ||

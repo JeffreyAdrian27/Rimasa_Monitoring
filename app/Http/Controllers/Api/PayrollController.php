@@ -122,7 +122,13 @@ class PayrollController extends Controller
         return response()->json([
             'periodes' => $periodes,
             'active_periode_id' => $activePeriode?->id,
-            'slips' => SlipGaji::with(['crew.jabatan', 'crew.armada', 'periode', 'details'])->orderByDesc('id')->get(),
+            'slips' => SlipGaji::with(['crew.jabatan', 'crew.armada', 'periode', 'details'])
+                ->where(function ($q) {
+                    $q->where('status', '!=', 'draft')
+                        ->orWhereHas('crew', fn ($c) => $c->where('is_active', true));
+                })
+                ->orderByDesc('id')
+                ->get(),
             'kasbon' => Kasbon::with('crew:id,nama')->orderByDesc('tanggal')->limit(50)->get(),
             'cicilan' => Cicilan::with('crew:id,nama')->where('is_active', true)->get(),
             'claim' => Claim::with('crew:id,nama')->orderByDesc('tanggal')->limit(50)->get(),
@@ -139,7 +145,9 @@ class PayrollController extends Controller
                 ->limit(200)
                 ->get(),
             'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama']),
-            'armada' => Armada::orderBy('kode')->get(['id', 'kode', 'nama', 'lokasi']),
+            'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))
+                ->orderBy('kode')
+                ->get(['id', 'kode', 'nama', 'lokasi']),
             'proyek_master' => $proyekMaster,
             'crew_settings' => $crewSettings,
         ]);
@@ -724,6 +732,19 @@ class PayrollController extends Controller
         return response()->json(['message' => 'Data claim dihapus.']);
     }
 
+    public static function removeDraftSlipsForCrew(int $crewId): void
+    {
+        $draftSlips = SlipGaji::where('crew_id', $crewId)
+            ->where('status', 'draft')
+            ->whereHas('periode', fn ($q) => $q->where('status', 'open'))
+            ->get();
+
+        foreach ($draftSlips as $slip) {
+            $slip->details()->delete();
+            $slip->delete();
+        }
+    }
+
     public static function recalculateOpenGeneratedPeriodes(?array $onlyCrewIds = null): void
     {
         $openPeriodes = PeriodeCutoff::where('status', 'open')
@@ -766,6 +787,16 @@ class PayrollController extends Controller
                 return 0;
             }
             $crewQuery->whereIn('id', $crewIds);
+        } else {
+            // Hapus slip draft milik crew yang sudah resign / nonaktif pada periode open ini
+            $staleSlips = SlipGaji::where('periode_cutoff_id', $periode->id)
+                ->where('status', 'draft')
+                ->whereHas('crew', fn ($c) => $c->where('is_active', false))
+                ->get();
+            foreach ($staleSlips as $stale) {
+                $stale->details()->delete();
+                $stale->delete();
+            }
         }
 
         $crews = $crewQuery->get();

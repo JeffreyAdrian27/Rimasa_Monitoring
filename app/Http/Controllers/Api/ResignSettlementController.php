@@ -108,6 +108,7 @@ class ResignSettlementController extends Controller
             'tgl_resign' => $data['tanggal_resign'],
             'catatan_resign' => $data['catatan'] ?? $crew->catatan_resign,
         ]);
+        PayrollController::removeDraftSlipsForCrew($crew->id);
 
         $settlement = ResignSettlement::create([
             'crew_id' => $crew->id,
@@ -250,6 +251,7 @@ class ResignSettlementController extends Controller
                 'tgl_resign' => null,
                 'catatan_resign' => null,
             ]);
+            PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
         }
 
         AuditLog::record('cancel_resign_settlement', 'penggajian', 'ResignSettlement', $settlementId, null, [
@@ -282,6 +284,7 @@ class ResignSettlementController extends Controller
         ]);
 
         AuditLog::record('cancel_resign_crew', 'penggajian', 'Crew', (string) $crew->id, ['is_active' => false], ['is_active' => true]);
+        PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json([
             'message' => "Resign untuk {$crew->nama} dibatalkan dan crew aktif kembali.",

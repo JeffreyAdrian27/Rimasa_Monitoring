@@ -473,6 +473,11 @@ class CrewController extends Controller
         $crew->update(['is_active' => $newStatus]);
 
         AuditLog::record('toggle_crew_active', 'crew', 'Crew', (string) $crew->id, $old, ['is_active' => $newStatus]);
+        if ($newStatus) {
+            PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
+        } else {
+            PayrollController::removeDraftSlipsForCrew($crew->id);
+        }
 
         $msg = $newStatus
             ? "Crew {$crew->nama} diaktifkan kembali."
@@ -499,6 +504,7 @@ class CrewController extends Controller
             'is_active' => false,
             'tgl_resign' => $data['tgl_resign'],
         ]);
+        PayrollController::removeDraftSlipsForCrew($crew->id);
 
         return response()->json([
             'message' => "Crew {$crew->nama} ditandai Resign per {$data['tgl_resign']}. Lanjutkan perhitungan di Penggajian → Final Settlement (Resign).",
