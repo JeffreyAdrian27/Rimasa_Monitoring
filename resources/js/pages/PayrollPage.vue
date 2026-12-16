@@ -1679,7 +1679,7 @@
                                 {{ importTunjFileName || 'Pilih file Excel (.xlsx) atau CSV (.csv)' }}
                             </div>
                             <div class="text-[11px] text-slate-500 mt-0.5">
-                                Pencocokan crew otomatis lewat <strong>NIK / PIN / Nama Karyawan</strong>. Kolom <strong>Tunjangan Proyek</strong> masuk ke Tunjangan Proyek; kolom tunjangan lain (Tunjangan Kinerja, Komunikasi, Jabatan, dll.) otomatis masuk ke daftar tunjangan crew.
+                                Pencocokan crew otomatis lewat <strong>NIK / PIN / Nama Karyawan</strong>. Kolom <strong>Tunjangan Proyek</strong> masuk ke Tunjangan Proyek; kolom tunjangan lain (Tunjangan Kinerja, Komunikasi, Sertifikat, dll.) otomatis masuk ke daftar tunjangan crew.
                             </div>
                         </div>
                         <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer shrink-0">
@@ -2197,7 +2197,7 @@ async function downloadTunjanganTemplate() {
     const ws = wb.addWorksheet('Template Tunjangan Crew');
 
     // Collect existing unique custom allowance names, always include default core columns
-    const defaultExtras = ['Tunjangan Kinerja', 'Tunjangan Komunikasi', 'Tunjangan Jabatan'];
+    const defaultExtras = ['Tunjangan Kinerja', 'Tunjangan Komunikasi', 'Tunjangan Sertifikat'];
     const existingExtras = [];
     crewSettings.value.forEach((c) => {
         (c.tunjangan_tambahan || []).forEach((tt) => {
