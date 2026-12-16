@@ -85,17 +85,17 @@
 
         <!-- Matrix Table -->
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
-            <div class="overflow-x-auto">
-                <table class="w-full text-xs text-left border-collapse">
-                    <thead>
+            <div class="overflow-auto max-h-[calc(100vh-240px)] min-h-[320px]">
+                <table class="w-full text-xs text-left border-separate border-spacing-0">
+                    <thead class="sticky top-0 z-20">
                         <tr class="bg-slate-900 text-slate-200">
-                            <th class="sticky left-0 z-10 bg-slate-900 px-3 py-2.5 min-w-[180px] border-r border-slate-700">Nama Crew</th>
-                            <th class="px-3 py-2.5 min-w-[90px] border-r border-slate-700">Armada</th>
+                            <th class="sticky top-0 left-0 z-30 bg-slate-900 px-3 py-2.5 min-w-[180px] border-r border-b border-slate-700">Nama Crew</th>
+                            <th class="sticky top-0 z-20 bg-slate-900 px-3 py-2.5 min-w-[90px] border-r border-b border-slate-700">Armada</th>
                             <th
                                 v-for="d in dates"
                                 :key="d.date"
-                                class="px-1.5 py-2 text-center min-w-[38px] border-r border-slate-800 tabular-nums"
-                                :class="d.is_weekend ? 'bg-slate-800 text-amber-300' : ''"
+                                class="sticky top-0 z-20 px-1.5 py-2 text-center min-w-[38px] border-r border-b border-slate-800 tabular-nums"
+                                :class="d.is_weekend ? 'bg-slate-800 text-amber-300' : 'bg-slate-900'"
                                 :title="d.date"
                             >
                                 <div class="text-[10px] opacity-70">{{ d.month }}</div>
@@ -103,19 +103,19 @@
                             </th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-200">
-                        <tr v-for="row in rows" :key="row.crew_id" class="hover:bg-slate-50">
-                            <td class="sticky left-0 z-10 bg-white px-3 py-2 border-r border-slate-200">
+                    <tbody>
+                        <tr v-for="row in rows" :key="row.crew_id" class="group hover:bg-slate-50">
+                            <td class="sticky left-0 z-10 bg-white group-hover:bg-slate-50 px-3 py-2 border-r border-b border-slate-200">
                                 <div class="font-semibold text-slate-900">{{ row.nama }}</div>
                                 <div class="text-[10px] text-slate-500">{{ row.jabatan }}</div>
                             </td>
-                            <td class="px-3 py-2 border-r border-slate-200 font-medium text-slate-700 whitespace-nowrap">
+                            <td class="px-3 py-2 border-r border-b border-slate-200 font-medium text-slate-700 whitespace-nowrap">
                                 {{ row.armada_kode }}
                             </td>
                             <td
                                 v-for="d in dates"
                                 :key="d.date"
-                                class="p-1 text-center border-r border-slate-100"
+                                class="p-1 text-center border-r border-b border-slate-100"
                                 :class="d.is_weekend ? 'bg-slate-50/70' : ''"
                             >
                                 <div
