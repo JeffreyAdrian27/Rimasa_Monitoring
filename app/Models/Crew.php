@@ -23,6 +23,7 @@ class Crew extends Model
         'pph',
         'pin_hash',
         'gaji_pokok_encrypted',
+        'tunjangan_proyek',
         'tgl_hired',
         'tgl_resign',
         'catatan_resign',
@@ -39,6 +40,7 @@ class Crew extends Model
             'tgl_hired' => 'date:Y-m-d',
             'tgl_resign' => 'date:Y-m-d',
             'pph' => 'float',
+            'tunjangan_proyek' => 'float',
             'is_active' => 'boolean',
         ];
     }

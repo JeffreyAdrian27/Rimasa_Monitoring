@@ -394,27 +394,14 @@ class ResignSettlementController extends Controller
             ],
         ];
 
-        // Tunjangan Proyek sesuai absensi approved selama bekerja sebelum resign
-        $byProject = $absensiApproved
-            ->map(fn ($a) => $a->proyekStatus ?? $crew->proyekStatus)
-            ->filter()
-            ->groupBy('id');
-
-        $sisaHariProyek = $hariKerja;
-        foreach ($byProject as $proyekGroup) {
-            if ($sisaHariProyek <= 0) {
-                break;
-            }
-            $proyek = $proyekGroup->first();
-            $tarifHarian = ((float) $proyek->tunjangan_proyek) / 30;
-            $hariProyek = min($sisaHariProyek, $proyekGroup->count());
-            $sisaHariProyek -= $hariProyek;
-            $subtotalProyek = round($hariProyek * $tarifHarian);
-
+        // Tunjangan Proyek per crew (nominal 1 bulan ÷ 30 × hari kerja sebelum resign)
+        $tunjProyekBulanan = (float) ($crew->tunjangan_proyek ?? 0);
+        if ($hariKerja > 0 && $tunjProyekBulanan > 0) {
+            $subtotalProyek = round(($tunjProyekBulanan / 30) * $hariKerja);
             if ($subtotalProyek > 0) {
                 $pendapatanItems[] = [
                     'jenis' => 'pendapatan',
-                    'komponen' => "Tunjangan Proyek {$proyek->nama} ({$hariProyek} hr)",
+                    'komponen' => "Tunjangan Proyek ({$hariKerja}/30 hr)",
                     'nominal' => $subtotalProyek,
                 ];
             }

@@ -84,30 +84,11 @@ class PayrollController extends Controller
             ->get()
             ->map(function (Crew $c) use ($absensiByCrew) {
                 $gajiPokok = $c->gaji_pokok;
+                $tunjanganProyek = (float) ($c->tunjangan_proyek ?? 0);
                 $crewAbs = $absensiByCrew->get($c->id) ?? collect();
                 $totalHariHadir = min(30, $crewAbs->count());
-
-                $proyekItems = $crewAbs
-                    ->map(fn ($a) => $a->proyekStatus ?? $c->proyekStatus)
-                    ->filter()
-                    ->groupBy('id')
-                    ->map(function ($proyekGroup) {
-                        $proyek = $proyekGroup->first();
-                        $hari = min(30, $proyekGroup->count());
-                        $tarifBulanan = (float) $proyek->tunjangan_proyek;
-                        $tarif = $tarifBulanan / 30;
-
-                        return [
-                            'proyek_status_id' => $proyek->id,
-                            'kode' => $proyek->kode ?: strtoupper(mb_substr($proyek->nama, 0, 1)),
-                            'nama' => $proyek->nama,
-                            'hari' => $hari,
-                            'tarif_bulanan' => $tarifBulanan,
-                            'tarif_harian' => round($tarif),
-                            'subtotal' => round($hari * $tarif),
-                        ];
-                    })
-                    ->values();
+                $tarifHarianProyek = $tunjanganProyek / 30;
+                $totalTunjanganProyek = round($tarifHarianProyek * $totalHariHadir);
 
                 return [
                     'id' => $c->id,
@@ -118,13 +99,15 @@ class PayrollController extends Controller
                     'armada_kode' => $c->armada?->kode,
                     'armada_nama' => $c->armada?->nama,
                     'gaji_pokok' => $gajiPokok,
+                    'tunjangan_proyek' => $tunjanganProyek,
                     'upah_harian' => round($gajiPokok / 30, 2),
                     'bpjs_tk' => (float) ($c->bpjs_tk ?? 0),
                     'bpjs_kes' => (float) ($c->bpjs_kes ?? 0),
                     'absensi_summary' => [
                         'total_hari_hadir' => $totalHariHadir,
-                        'proyek_items' => $proyekItems,
-                        'total_tunjangan_proyek' => $proyekItems->sum('subtotal'),
+                        'tarif_bulanan' => $tunjanganProyek,
+                        'tarif_harian' => round($tarifHarianProyek),
+                        'total_tunjangan_proyek' => $totalTunjanganProyek,
                     ],
                     'tunjangan_tambahan' => $c->tunjanganTambahan->map(fn (CrewTunjangan $t) => [
                         'id' => $t->id,
@@ -165,12 +148,17 @@ class PayrollController extends Controller
     public function saveCrewMaster(Request $request, Crew $crew): JsonResponse
     {
         $data = $request->validate([
+            'tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
             'tunjangan_tambahan' => ['present', 'array'],
             'tunjangan_tambahan.*.nama' => ['required', 'string', 'max:120'],
             'tunjangan_tambahan.*.nominal' => ['required', 'numeric', 'min:0'],
             'tunjangan_tambahan.*.tipe' => ['required', 'in:per_periode,per_hari'],
             'tunjangan_tambahan.*.is_active' => ['required', 'boolean'],
         ]);
+
+        if (array_key_exists('tunjangan_proyek', $data)) {
+            $crew->update(['tunjangan_proyek' => (float) ($data['tunjangan_proyek'] ?? 0)]);
+        }
 
         // Replace additional allowances cleanly (Gaji Pokok is read-only/disabled here)
         $crew->tunjanganTambahan()->delete();
@@ -190,10 +178,155 @@ class PayrollController extends Controller
 
         AuditLog::record('update_crew_tunjangan', 'penggajian', 'Crew', (string) $crew->id, null, [
             'crew' => $crew->nama,
+            'tunjangan_proyek' => (float) $crew->tunjangan_proyek,
             'tunjangan_count' => count($data['tunjangan_tambahan']),
         ]);
 
+        self::recalculateOpenGeneratedPeriodes([$crew->id]);
+
         return response()->json(['message' => "Tunjangan untuk {$crew->nama} berhasil disimpan."]);
+    }
+
+    public function importTunjangan(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'replace_existing' => ['sometimes', 'boolean'],
+            'rows' => ['required', 'array', 'min:1', 'max:2000'],
+            'rows.*.row_number' => ['nullable', 'integer'],
+            'rows.*.pin' => ['nullable', 'string', 'max:30'],
+            'rows.*.nik' => ['nullable', 'string', 'max:50'],
+            'rows.*.nama' => ['nullable', 'string', 'max:150'],
+            'rows.*.has_tunjangan_proyek' => ['sometimes', 'boolean'],
+            'rows.*.tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.tunjangan_tambahan' => ['nullable', 'array'],
+            'rows.*.tunjangan_tambahan.*.nama' => ['required', 'string', 'max:120'],
+            'rows.*.tunjangan_tambahan.*.nominal' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $replaceExisting = (bool) ($payload['replace_existing'] ?? true);
+
+        // Preload crews for fast matching by NIK -> PIN -> Nama
+        $allCrews = Crew::all();
+        $byNik = [];
+        $byPin = [];
+        $byNama = [];
+        foreach ($allCrews as $c) {
+            if ($c->nik) {
+                $byNik[mb_strtolower(trim($c->nik))] = $c;
+            }
+            if ($c->pin) {
+                $byPin[mb_strtolower(trim($c->pin))] = $c;
+            }
+            if ($c->nama) {
+                $byNama[mb_strtolower(trim($c->nama))] = $c;
+            }
+        }
+
+        $updated = 0;
+        $skipped = 0;
+        $errors = [];
+        $affectedCrewIds = [];
+
+        foreach ($payload['rows'] as $idx => $r) {
+            $rowNum = $r['row_number'] ?? ($idx + 2);
+            $nik = trim((string) ($r['nik'] ?? ''));
+            $pin = trim((string) ($r['pin'] ?? ''));
+            $nama = trim((string) ($r['nama'] ?? ''));
+
+            $crew = null;
+            if ($nik !== '' && isset($byNik[mb_strtolower($nik)])) {
+                $crew = $byNik[mb_strtolower($nik)];
+            } elseif ($pin !== '' && isset($byPin[mb_strtolower($pin)])) {
+                $crew = $byPin[mb_strtolower($pin)];
+            } elseif ($nama !== '' && isset($byNama[mb_strtolower($nama)])) {
+                $crew = $byNama[mb_strtolower($nama)];
+            }
+
+            if (! $crew) {
+                $skipped++;
+                $ident = trim(implode(' / ', array_filter([$nik, $pin, $nama]))) ?: '-';
+                $errors[] = "Baris {$rowNum} ({$ident}): Crew tidak ditemukan di Master Crew.";
+                continue;
+            }
+
+            if (! empty($r['has_tunjangan_proyek'])) {
+                $crew->update([
+                    'tunjangan_proyek' => (float) ($r['tunjangan_proyek'] ?? 0),
+                ]);
+            }
+
+            $incoming = $r['tunjangan_tambahan'] ?? [];
+            if ($replaceExisting) {
+                $crew->tunjanganTambahan()->delete();
+                foreach ($incoming as $tt) {
+                    $ttNama = trim((string) ($tt['nama'] ?? ''));
+                    $ttNom = (float) ($tt['nominal'] ?? 0);
+                    if ($ttNama === '' || $ttNom <= 0) {
+                        continue;
+                    }
+                    CrewTunjangan::create([
+                        'crew_id' => $crew->id,
+                        'nama' => $ttNama,
+                        'nominal' => $ttNom,
+                        'tipe' => 'per_hari',
+                        'is_active' => true,
+                    ]);
+                }
+            } else {
+                $existingMap = [];
+                foreach ($crew->tunjanganTambahan()->get() as $ex) {
+                    $existingMap[mb_strtolower(trim($ex->nama))] = $ex;
+                }
+                foreach ($incoming as $tt) {
+                    $ttNama = trim((string) ($tt['nama'] ?? ''));
+                    $ttNom = (float) ($tt['nominal'] ?? 0);
+                    if ($ttNama === '') {
+                        continue;
+                    }
+                    $key = mb_strtolower($ttNama);
+                    if (isset($existingMap[$key])) {
+                        if ($ttNom <= 0) {
+                            $existingMap[$key]->delete();
+                        } else {
+                            $existingMap[$key]->update([
+                                'nama' => $ttNama,
+                                'nominal' => $ttNom,
+                                'tipe' => 'per_hari',
+                                'is_active' => true,
+                            ]);
+                        }
+                    } elseif ($ttNom > 0) {
+                        CrewTunjangan::create([
+                            'crew_id' => $crew->id,
+                            'nama' => $ttNama,
+                            'nominal' => $ttNom,
+                            'tipe' => 'per_hari',
+                            'is_active' => true,
+                        ]);
+                    }
+                }
+            }
+
+            $affectedCrewIds[] = $crew->id;
+            $updated++;
+        }
+
+        if (! empty($affectedCrewIds)) {
+            self::recalculateOpenGeneratedPeriodes($affectedCrewIds);
+        }
+
+        AuditLog::record('import_tunjangan', 'penggajian', 'Crew', implode(',', array_slice(array_unique($affectedCrewIds), 0, 50)), null, [
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'replace_existing' => $replaceExisting,
+        ]);
+
+        return response()->json([
+            'message' => "Import tunjangan selesai: {$updated} crew diperbarui, {$skipped} dilewati.",
+            'updated' => $updated,
+            'skipped' => $skipped,
+            'errors' => array_slice($errors, 0, 50),
+        ]);
     }
 
     public function saveCrewBpjs(Request $request, Crew $crew): JsonResponse
@@ -207,6 +340,7 @@ class PayrollController extends Controller
         $crew->update($data);
 
         AuditLog::record('update_crew_bpjs', 'penggajian', 'Crew', (string) $crew->id, $old, $data);
+        self::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json(['message' => "Potongan BPJS TK & BPJS Kes untuk {$crew->nama} berhasil disimpan."]);
     }
@@ -232,6 +366,7 @@ class PayrollController extends Controller
             'bpjs_tk' => $data['bpjs_tk'],
             'bpjs_kes' => $data['bpjs_kes'],
         ]);
+        self::recalculateOpenGeneratedPeriodes($crewIds);
 
         return response()->json([
             'message' => 'Potongan BPJS TK & BPJS Kesehatan berhasil diterapkan untuk ' . count($crewIds) . ' crew.',
@@ -250,6 +385,7 @@ class PayrollController extends Controller
             'bpjs_tk' => 0,
             'bpjs_kes' => 0,
         ]);
+        self::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json(['message' => "Potongan BPJS untuk {$crew->nama} berhasil dihapus."]);
     }
@@ -265,6 +401,7 @@ class PayrollController extends Controller
 
         $cuti = PotonganCuti::create($data + ['created_by' => $request->user()->id]);
         AuditLog::record('create_potongan_cuti', 'penggajian', 'PotonganCuti', (string) $cuti->id, null, $data);
+        self::recalculateOpenGeneratedPeriodes([(int) $data['crew_id']]);
 
         return response()->json(['message' => 'Potongan cuti dicatat.', 'data' => $cuti], 201);
     }
@@ -272,8 +409,10 @@ class PayrollController extends Controller
     public function destroyPotonganCuti(PotonganCuti $potonganCuti): JsonResponse
     {
         $id = (string) $potonganCuti->id;
+        $crewId = (int) $potonganCuti->crew_id;
         $potonganCuti->delete();
         AuditLog::record('delete_potongan_cuti', 'penggajian', 'PotonganCuti', $id);
+        self::recalculateOpenGeneratedPeriodes([$crewId]);
 
         return response()->json(['message' => 'Data potongan cuti dihapus.']);
     }
@@ -340,6 +479,7 @@ class PayrollController extends Controller
             'tarif' => $tarif,
             'total_per_crew' => $total,
         ]);
+        self::recalculateOpenGeneratedPeriodes($crewIds);
 
         return response()->json([
             'message' => 'Uang makan berhasil dicatat untuk ' . count($crewIds) . ' crew.',
@@ -349,8 +489,10 @@ class PayrollController extends Controller
     public function destroyUangMakan(UangMakanCrew $uangMakan): JsonResponse
     {
         $id = (string) $uangMakan->id;
+        $crewId = (int) $uangMakan->crew_id;
         $uangMakan->delete();
         AuditLog::record('delete_uang_makan', 'penggajian', 'UangMakanCrew', $id);
+        self::recalculateOpenGeneratedPeriodes([$crewId]);
 
         return response()->json(['message' => 'Data uang makan dihapus.']);
     }
@@ -384,6 +526,9 @@ class PayrollController extends Controller
         $periode->update($data);
 
         AuditLog::record('update_periode', 'penggajian', 'PeriodeCutoff', (string) $periode->id, $old, $data);
+        if ($periode->slipGaji()->exists()) {
+            self::recalculatePeriode($periode->fresh());
+        }
 
         return response()->json(['message' => 'Periode cut off berhasil diperbarui.', 'periode' => $periode]);
     }
@@ -424,6 +569,7 @@ class PayrollController extends Controller
             'created_by' => $request->user()->id,
         ]);
         AuditLog::record('create_kasbon', 'penggajian', 'Kasbon', (string) $kasbon->id, null, $data + ['nominal_per_bulan' => $perBulan]);
+        self::recalculateOpenGeneratedPeriodes([(int) $kasbon->crew_id]);
 
         return response()->json(['message' => "Kasbon dicatat ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).', 'kasbon' => $kasbon], 201);
     }
@@ -453,6 +599,7 @@ class PayrollController extends Controller
         ]);
 
         AuditLog::record('update_kasbon', 'penggajian', 'Kasbon', (string) $kasbon->id, $old, $data + ['nominal_per_bulan' => $perBulan]);
+        self::recalculateOpenGeneratedPeriodes([(int) $kasbon->crew_id]);
 
         return response()->json([
             'message' => "Kasbon diperbarui ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).',
@@ -481,6 +628,7 @@ class PayrollController extends Controller
             'created_by' => $request->user()->id,
         ]);
         AuditLog::record('create_claim', 'penggajian', 'Claim', (string) $claim->id, null, $data + ['nominal_per_bulan' => $perBulan]);
+        self::recalculateOpenGeneratedPeriodes([(int) $claim->crew_id]);
 
         return response()->json(['message' => "Klaim dicatat ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).', 'claim' => $claim], 201);
     }
@@ -510,6 +658,7 @@ class PayrollController extends Controller
         ]);
 
         AuditLog::record('update_claim', 'penggajian', 'Claim', (string) $claim->id, $old, $data + ['nominal_per_bulan' => $perBulan]);
+        self::recalculateOpenGeneratedPeriodes([(int) $claim->crew_id]);
 
         return response()->json([
             'message' => "Klaim diperbarui ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).',
@@ -537,6 +686,7 @@ class PayrollController extends Controller
         ]);
 
         AuditLog::record('create_cicilan', 'penggajian', 'Cicilan', (string) $cicilan->id, null, $data);
+        self::recalculateOpenGeneratedPeriodes([(int) $data['crew_id']]);
 
         return response()->json(['message' => 'Cicilan crew berhasil dicatat.', 'cicilan' => $cicilan], 201);
     }
@@ -544,8 +694,10 @@ class PayrollController extends Controller
     public function destroyKasbon(Kasbon $kasbon): JsonResponse
     {
         $id = (string) $kasbon->id;
+        $crewId = (int) $kasbon->crew_id;
         $kasbon->delete();
         AuditLog::record('delete_kasbon', 'penggajian', 'Kasbon', $id);
+        self::recalculateOpenGeneratedPeriodes([$crewId]);
 
         return response()->json(['message' => 'Data kasbon dihapus.']);
     }
@@ -553,8 +705,10 @@ class PayrollController extends Controller
     public function destroyCicilan(Cicilan $cicilan): JsonResponse
     {
         $id = (string) $cicilan->id;
+        $crewId = (int) $cicilan->crew_id;
         $cicilan->delete();
         AuditLog::record('delete_cicilan', 'penggajian', 'Cicilan', $id);
+        self::recalculateOpenGeneratedPeriodes([$crewId]);
 
         return response()->json(['message' => 'Data cicilan dihapus.']);
     }
@@ -562,10 +716,23 @@ class PayrollController extends Controller
     public function destroyClaim(Claim $claim): JsonResponse
     {
         $id = (string) $claim->id;
+        $crewId = (int) $claim->crew_id;
         $claim->delete();
         AuditLog::record('delete_claim', 'penggajian', 'Claim', $id);
+        self::recalculateOpenGeneratedPeriodes([$crewId]);
 
         return response()->json(['message' => 'Data claim dihapus.']);
+    }
+
+    public static function recalculateOpenGeneratedPeriodes(?array $onlyCrewIds = null): void
+    {
+        $openPeriodes = PeriodeCutoff::where('status', 'open')
+            ->whereHas('slipGaji')
+            ->get();
+
+        foreach ($openPeriodes as $periode) {
+            self::recalculatePeriode($periode, $onlyCrewIds);
+        }
     }
 
     public function generateSlips(Request $request, PeriodeCutoff $periode): JsonResponse
@@ -574,10 +741,34 @@ class PayrollController extends Controller
             return response()->json(['message' => 'Periode cut off sudah ditutup dan terkunci.'], 422);
         }
 
+        $generated = self::recalculatePeriode($periode);
+
+        AuditLog::record('generate_slip_gaji', 'penggajian', 'PeriodeCutoff', (string) $periode->id, null, ['slips' => $generated]);
+
+        return response()->json(['message' => "{$generated} slip gaji berhasil dihitung. Perubahan data pada periode ini selanjutnya otomatis menghitung ulang."]);
+    }
+
+    public static function recalculatePeriode(PeriodeCutoff $periode, ?array $onlyCrewIds = null): int
+    {
+        if ($periode->status === 'closed') {
+            return 0;
+        }
+
         $mulaiStr = $periode->tanggal_mulai->toDateString();
         $selesaiStr = $periode->tanggal_selesai->toDateString();
 
-        $crews = Crew::with(['jabatan', 'proyekStatus', 'proyekTunjangan', 'tunjanganTambahan'])->where('is_active', true)->get();
+        $crewQuery = Crew::with(['jabatan', 'proyekStatus', 'proyekTunjangan', 'tunjanganTambahan'])
+            ->where('is_active', true);
+
+        if ($onlyCrewIds !== null) {
+            $crewIds = array_values(array_unique(array_filter(array_map('intval', $onlyCrewIds))));
+            if (empty($crewIds)) {
+                return 0;
+            }
+            $crewQuery->whereIn('id', $crewIds);
+        }
+
+        $crews = $crewQuery->get();
         $generated = 0;
 
         foreach ($crews as $crew) {
@@ -641,27 +832,14 @@ class PayrollController extends Controller
                 ],
             ];
 
-            // Tunjangan proyek otomatis dari absensi approved di masing-masing lokasi (dibatasi $hariKerja agar cuti & alpha memotong tunjangan)
-            $byProject = $absensiApproved
-                ->map(fn ($a) => $a->proyekStatus ?? $crew->proyekStatus)
-                ->filter()
-                ->groupBy('id');
-
-            $sisaHariProyek = $hariKerja;
-            foreach ($byProject as $proyekGroup) {
-                if ($sisaHariProyek <= 0) {
-                    break;
-                }
-                $proyek = $proyekGroup->first();
-                $tarifHarian = ((float) $proyek->tunjangan_proyek) / 30;
-                $hariProyek = min($sisaHariProyek, $proyekGroup->count());
-                $sisaHariProyek -= $hariProyek;
-                $subtotalProyek = round($hariProyek * $tarifHarian);
-
+            // Tunjangan proyek per crew: nominal 1 bulan ÷ 30 × hari kerja (cuti & alpha otomatis memotong tunjangan)
+            $tunjProyekBulanan = (float) ($crew->tunjangan_proyek ?? 0);
+            if ($hariKerja > 0 && $tunjProyekBulanan > 0) {
+                $subtotalProyek = round(($tunjProyekBulanan / 30) * $hariKerja);
                 if ($subtotalProyek > 0) {
                     $pendapatanDetails[] = [
                         'jenis' => 'pendapatan',
-                        'komponen' => "Tunjangan Proyek {$proyek->nama} ({$hariProyek} hr)",
+                        'komponen' => "Tunjangan Proyek ({$hariKerja}/30 hr)",
                         'nominal' => $subtotalProyek,
                     ];
                 }
@@ -814,9 +992,7 @@ class PayrollController extends Controller
             $generated++;
         }
 
-        AuditLog::record('generate_slip_gaji', 'penggajian', 'PeriodeCutoff', (string) $periode->id, null, ['slips' => $generated]);
-
-        return response()->json(['message' => "{$generated} slip gaji berhasil dihitung (upah harian = gaji pokok / 30 + tunjangan proyek per hari lokasi + tunjangan tambahan)."]);
+        return $generated;
     }
 
     public function closePeriode(Request $request, PeriodeCutoff $periode): JsonResponse

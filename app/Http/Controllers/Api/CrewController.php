@@ -110,6 +110,7 @@ class CrewController extends Controller
         $crew->save();
 
         AuditLog::record('create_crew', 'crew', 'Crew', (string) $crew->id, null, ['nik' => $crew->nik, 'nama' => $crew->nama]);
+        PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json(['message' => 'Data crew berhasil ditambahkan.', 'id' => $crew->id], 201);
     }
@@ -256,6 +257,9 @@ class CrewController extends Controller
             'updated' => $updated,
             'skipped' => $skipped,
         ]);
+        if ($inserted > 0 || $updated > 0) {
+            PayrollController::recalculateOpenGeneratedPeriodes();
+        }
 
         return response()->json([
             'message' => "Import selesai: {$inserted} ditambahkan, {$updated} diperbarui, {$skipped} dilewati.",
@@ -308,6 +312,8 @@ class CrewController extends Controller
         $crew->save();
 
         AuditLog::record('update_crew', 'crew', 'Crew', (string) $crew->id, $old, $crew->only(['nik', 'nama', 'jabatan_id', 'nama_bank', 'no_rekening', 'nama_pemilik_rekening']));
+
+        PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json(['message' => 'Data crew berhasil diperbarui.']);
     }
@@ -717,7 +723,7 @@ class CrewController extends Controller
         $data = $request->validate([
             'kode' => ['required', 'string', 'max:10', 'unique:proyek_status,kode'],
             'nama' => ['required', 'string', 'max:100', 'unique:proyek_status,nama'],
-            'tunjangan_proyek' => ['required', 'numeric', 'min:0'],
+            'tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
             'uang_makan_darat' => ['nullable', 'numeric', 'min:0'],
             'uang_makan_laut' => ['nullable', 'numeric', 'min:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
@@ -727,7 +733,7 @@ class CrewController extends Controller
             'kode' => strtoupper(trim($data['kode'])),
             'nama' => trim($data['nama']),
             'kategori' => 'proyek',
-            'tunjangan_proyek' => $data['tunjangan_proyek'],
+            'tunjangan_proyek' => $data['tunjangan_proyek'] ?? 0,
             'uang_makan_darat' => $data['uang_makan_darat'] ?? 0,
             'uang_makan_laut' => $data['uang_makan_laut'] ?? 0,
             'premi_laut' => 0,
@@ -746,17 +752,17 @@ class CrewController extends Controller
         $data = $request->validate([
             'kode' => ['required', 'string', 'max:10', Rule::unique('proyek_status', 'kode')->ignore($proyekStatus->id)],
             'nama' => ['required', 'string', 'max:100', Rule::unique('proyek_status', 'nama')->ignore($proyekStatus->id)],
-            'tunjangan_proyek' => ['required', 'numeric', 'min:0'],
+            'tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
             'uang_makan_darat' => ['nullable', 'numeric', 'min:0'],
             'uang_makan_laut' => ['nullable', 'numeric', 'min:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $old = $proyekStatus->only(['kode', 'nama', 'tunjangan_proyek', 'uang_makan_darat', 'uang_makan_laut', 'keterangan']);
+        $old = $proyekStatus->only(['kode', 'nama', 'uang_makan_darat', 'uang_makan_laut', 'keterangan']);
         $proyekStatus->update([
             'kode' => strtoupper(trim($data['kode'])),
             'nama' => trim($data['nama']),
-            'tunjangan_proyek' => $data['tunjangan_proyek'],
+            'tunjangan_proyek' => $data['tunjangan_proyek'] ?? $proyekStatus->tunjangan_proyek ?? 0,
             'uang_makan_darat' => $data['uang_makan_darat'] ?? 0,
             'uang_makan_laut' => $data['uang_makan_laut'] ?? 0,
             'keterangan' => $data['keterangan'] ?? null,

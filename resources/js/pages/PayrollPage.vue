@@ -71,11 +71,20 @@
                                 {{ p.status }}
                             </span>
                             <button
-                                v-if="p.status === 'open' && authStore.can('slip_gaji', 'create')"
+                                v-if="p.status === 'open' && !periodeHasSlips(p.id) && authStore.can('slip_gaji', 'create')"
                                 @click="generate(p.id)"
                                 class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                             >
                                 Hitung Slip Gaji
+                            </button>
+                            <button
+                                v-else-if="p.status === 'open' && periodeHasSlips(p.id)"
+                                type="button"
+                                @click="slipPeriodeFilter = String(p.id)"
+                                title="Slip periode ini sudah dihitung dan otomatis memperbarui jika ada perubahan data. Klik untuk melihat slip periode ini."
+                                class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-semibold cursor-pointer"
+                            >
+                                Auto-Hitung Aktif
                             </button>
                             <button
                                 v-if="p.status === 'open' && authStore.can('slip_gaji', 'edit')"
@@ -127,6 +136,12 @@
                         >
                             Lihat Rekap Detail Semua Crew →
                         </router-link>
+                        <input
+                            v-model="slipCrewSearch"
+                            type="text"
+                            placeholder="Cari nama / NIK / jabatan crew..."
+                            class="w-full sm:w-52 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        />
                         <div class="w-full sm:w-auto sm:min-w-[200px]">
                             <SearchableSelect
                                 v-model="slipPeriodeFilter"
@@ -422,7 +437,18 @@
             <!-- Daftar Crew -->
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
                 <div class="p-3.5 border-b border-slate-200 space-y-2">
-                    <div class="font-semibold text-sm text-slate-900">Pilih Crew</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-semibold text-sm text-slate-900">Pilih Crew</div>
+                        <button
+                            v-if="authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
+                            type="button"
+                            @click="openImportTunjanganModal"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold cursor-pointer"
+                        >
+                            <FileSpreadsheet class="w-3.5 h-3.5" />
+                            Import Excel
+                        </button>
+                    </div>
                     <input
                         v-model="crewSettingSearch"
                         type="text"
@@ -488,13 +514,14 @@
                     </div>
                 </div>
 
-                <!-- 2. Ringkasan Tunjangan Proyek Otomatis dari Absensi Approved -->
+                <!-- 2. Tunjangan Proyek / Bulan (Per Crew) -->
                 <div class="border border-sky-200 bg-sky-50/50 rounded-xl p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h4 class="text-xs font-bold uppercase tracking-wide text-sky-900">Tunjangan Proyek Otomatis (dari Absensi Approved)</h4>
+                            <h4 class="text-xs font-bold uppercase tracking-wide text-sky-900">Tunjangan Proyek / Bulan (Per Crew)</h4>
                             <p class="text-[11px] text-slate-600">
-                                Total hadir approved: <strong class="tabular-nums">{{ selectedCrewSetting.absensi_summary?.total_hari_hadir || 0 }} / 30 hari</strong>
+                                Nominal 1 bulan dibagi <strong>30 × hari kerja</strong> (hadir approved periode ini:
+                                <strong class="tabular-nums">{{ selectedCrewSetting.absensi_summary?.total_hari_hadir || 0 }} / 30 hari</strong>).
                             </p>
                         </div>
                         <select
@@ -506,28 +533,32 @@
                         </select>
                     </div>
 
-                    <div v-if="(selectedCrewSetting.absensi_summary?.proyek_items || []).length" class="bg-white border border-sky-100 rounded-lg divide-y divide-slate-100">
-                        <div
-                            v-for="item in selectedCrewSetting.absensi_summary.proyek_items"
-                            :key="item.proyek_status_id"
-                            class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs"
-                        >
-                            <div class="flex items-center gap-2">
-                                <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[11px]">
-                                    {{ item.kode }}
-                                </span>
-                                <span class="font-semibold text-slate-900">{{ item.nama }}</span>
-                                <span class="text-slate-500 tabular-nums">({{ item.hari }} hari × {{ formatRupiah(item.tarif_harian) }})</span>
+                    <div class="grid sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan Proyek / Bulan (Rp)</label>
+                            <input
+                                v-model.number="masterForm.tunjangan_proyek"
+                                type="number"
+                                min="0"
+                                step="1000"
+                                placeholder="mis. 1500000"
+                                class="w-full px-3 py-2 rounded-lg border border-sky-300 bg-white text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tarif Harian (÷ 30)</label>
+                            <div class="px-3 py-2 rounded-lg border border-sky-100 bg-white text-sm font-semibold text-slate-700 text-right tabular-nums">
+                                {{ formatRupiah(Math.round((Number(masterForm.tunjangan_proyek) || 0) / 30)) }} / hr
                             </div>
-                            <span class="font-bold text-emerald-700 tabular-nums">{{ formatRupiah(item.subtotal) }}</span>
                         </div>
-                        <div class="px-3.5 py-2 bg-slate-50 flex items-center justify-between text-xs font-bold text-slate-900">
-                            <span>Total Tunjangan Proyek</span>
-                            <span class="tabular-nums text-sky-700">{{ formatRupiah(selectedCrewSetting.absensi_summary.total_tunjangan_proyek) }}</span>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">
+                                Estimasi ({{ selectedCrewSetting.absensi_summary?.total_hari_hadir || 0 }} hr kerja)
+                            </label>
+                            <div class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50/70 text-sm font-bold text-emerald-700 text-right tabular-nums">
+                                {{ formatRupiah(Math.round(((Number(masterForm.tunjangan_proyek) || 0) / 30) * (selectedCrewSetting.absensi_summary?.total_hari_hadir || 0))) }}
+                            </div>
                         </div>
-                    </div>
-                    <div v-else class="text-xs text-slate-500 bg-white border border-dashed border-sky-200 rounded-lg p-3 text-center">
-                        Belum ada absensi <strong>Hadir & Approved</strong> di proyek pada periode ini.
                     </div>
                 </div>
 
@@ -1613,12 +1644,158 @@
                 </div>
             </div>
         </div>
+
+        <!-- Modal Import Excel Tunjangan Crew -->
+        <div
+            v-if="importTunjOpen"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @click.self="closeImportTunjanganModal"
+        >
+            <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <FileSpreadsheet class="w-4 h-4 text-emerald-600 shrink-0" />
+                            <h3 class="text-sm sm:text-base font-bold text-slate-900">Import Excel Tunjangan Crew</h3>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Masukkan Tunjangan Proyek, Tunjangan Kinerja, Komunikasi, dan kolom tunjangan lain per crew sekaligus. Slip gaji periode terbuka otomatis terhitung ulang.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="downloadTunjanganTemplate"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold cursor-pointer"
+                    >
+                        <Download class="w-3.5 h-3.5" />
+                        Unduh Template Excel (.xlsx)
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-800">
+                                {{ importTunjFileName || 'Pilih file Excel (.xlsx) atau CSV (.csv)' }}
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">
+                                Pencocokan crew otomatis lewat <strong>NIK / PIN / Nama Karyawan</strong>. Kolom <strong>Tunjangan Proyek</strong> masuk ke Tunjangan Proyek; kolom tunjangan lain (Tunjangan Kinerja, Komunikasi, Jabatan, dll.) otomatis masuk ke daftar tunjangan crew.
+                            </div>
+                        </div>
+                        <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer shrink-0">
+                            <Upload class="w-3.5 h-3.5" />
+                            {{ importTunjParsing ? 'Membaca File...' : 'Pilih File Excel' }}
+                            <input
+                                ref="importTunjFileInput"
+                                type="file"
+                                accept=".xlsx,.csv"
+                                class="hidden"
+                                @change="onImportTunjFileChange"
+                            />
+                        </label>
+                    </div>
+
+                    <div v-if="importTunjError" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                        {{ importTunjError }}
+                    </div>
+
+                    <div
+                        v-if="importTunjResult"
+                        class="p-3.5 rounded-xl border space-y-2 text-xs"
+                        :class="importTunjResult.errors?.length ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800'"
+                    >
+                        <div class="font-bold">{{ importTunjResult.message }}</div>
+                        <ul v-if="importTunjResult.errors?.length" class="list-disc pl-5 space-y-0.5 text-[11px] text-rose-700 max-h-36 overflow-y-auto">
+                            <li v-for="(err, i) in importTunjResult.errors" :key="i">{{ err }}</li>
+                        </ul>
+                    </div>
+
+                    <div v-if="importTunjRows.length" class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 font-semibold tabular-nums">
+                                    Total baris: {{ importTunjRows.length }}
+                                </span>
+                                <span v-if="importTunjExtraCols.length" class="px-2.5 py-1 rounded-md bg-sky-50 text-sky-800 font-semibold">
+                                    Tunjangan terdeteksi: {{ importTunjExtraCols.join(', ') }}
+                                </span>
+                            </div>
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                                <input v-model="importTunjReplaceExisting" type="checkbox" class="rounded border-slate-300 text-sky-600" />
+                                Timpa daftar tunjangan tambahan crew yang sudah ada
+                            </label>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+                                        <tr>
+                                            <th class="px-3 py-2">Baris</th>
+                                            <th class="px-3 py-2">NIK / PIN</th>
+                                            <th class="px-3 py-2">Nama Karyawan</th>
+                                            <th class="px-3 py-2 text-right">Tunj. Proyek</th>
+                                            <th class="px-3 py-2">Tunjangan Lainnya</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr v-for="r in importTunjRows.slice(0, 100)" :key="r.row_number" class="hover:bg-slate-50">
+                                            <td class="px-3 py-1.5 text-slate-400 tabular-nums">{{ r.row_number }}</td>
+                                            <td class="px-3 py-1.5 font-mono text-slate-700 whitespace-nowrap">{{ r.nik || r.pin || '-' }}</td>
+                                            <td class="px-3 py-1.5 font-medium text-slate-900 whitespace-nowrap">{{ r.nama || '-' }}</td>
+                                            <td class="px-3 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap text-sky-700">
+                                                {{ r.has_tunjangan_proyek ? formatRupiah(r.tunjangan_proyek || 0) : '-' }}
+                                            </td>
+                                            <td class="px-3 py-1.5">
+                                                <div v-if="r.tunjangan_tambahan.length" class="flex flex-wrap gap-1">
+                                                    <span
+                                                        v-for="(tt, idx) in r.tunjangan_tambahan"
+                                                        :key="idx"
+                                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] tabular-nums"
+                                                    >
+                                                        <span>{{ tt.nama }}:</span>
+                                                        <strong>{{ formatRupiah(tt.nominal) }}</strong>
+                                                    </span>
+                                                </div>
+                                                <span v-else class="text-slate-400">-</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div v-if="importTunjRows.length > 100" class="px-3 py-1.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-500">
+                                Menampilkan 100 baris pertama dari total {{ importTunjRows.length }} baris.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="closeImportTunjanganModal"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                        Tutup
+                    </button>
+                    <button
+                        type="button"
+                        @click="submitTunjanganImport"
+                        :disabled="!importTunjRows.length || importTunjSubmitting"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        <Upload class="w-3.5 h-3.5" />
+                        {{ importTunjSubmitting ? 'Mengimpor...' : `Import Tunjangan (${importTunjRows.length} Baris)` }}
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { Download, Pencil, Printer, Trash2 } from 'lucide-vue-next';
+import { Download, FileSpreadsheet, Pencil, Printer, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
@@ -1765,14 +1942,29 @@ async function exportUangMakanExcel() {
     await exportUangMakanXlsx(targetList, `rekap-uang-makan-${slug}.xlsx`, filterLabel);
 }
 
-const filteredSlips = computed(() => {
+const slipCrewSearch = ref('');
+
+const slipsByPeriode = computed(() => {
     if (!slipPeriodeFilter.value) return slips.value;
     return slips.value.filter((s) => String(s.periode_cutoff_id ?? s.periode?.id ?? '') === slipPeriodeFilter.value);
 });
 
+const filteredSlips = computed(() => {
+    const q = slipCrewSearch.value.trim().toLowerCase();
+    if (!q) return slipsByPeriode.value;
+    return slipsByPeriode.value.filter((s) => {
+        return (
+            (s.crew?.nama || '').toLowerCase().includes(q) ||
+            (s.crew?.nik || '').toLowerCase().includes(q) ||
+            (s.crew?.jabatan?.nama || '').toLowerCase().includes(q) ||
+            (s.periode?.nama || '').toLowerCase().includes(q)
+        );
+    });
+});
+
 const filteredRekapSlips = computed(() => {
     const q = rekapSearch.value.trim().toLowerCase();
-    return filteredSlips.value.filter((s) => {
+    return slipsByPeriode.value.filter((s) => {
         if (!q) return true;
         return (
             (s.crew?.nama || '').toLowerCase().includes(q) ||
@@ -1813,8 +2005,290 @@ const notice = ref('');
 const errorMsg = ref('');
 
 const masterForm = reactive({
+    tunjangan_proyek: 0,
     tunjangan_tambahan: [],
 });
+
+// State Import Excel Tunjangan Crew
+const importTunjOpen = ref(false);
+const importTunjFileInput = ref(null);
+const importTunjFileName = ref('');
+const importTunjParsing = ref(false);
+const importTunjSubmitting = ref(false);
+const importTunjReplaceExisting = ref(true);
+const importTunjError = ref('');
+const importTunjResult = ref(null);
+const importTunjRows = ref([]);
+const importTunjExtraCols = ref([]);
+
+function openImportTunjanganModal() {
+    importTunjOpen.value = true;
+    importTunjError.value = '';
+    importTunjResult.value = null;
+}
+
+function closeImportTunjanganModal() {
+    importTunjOpen.value = false;
+    importTunjFileName.value = '';
+    importTunjRows.value = [];
+    importTunjExtraCols.value = [];
+    importTunjError.value = '';
+    importTunjResult.value = null;
+    if (importTunjFileInput.value) importTunjFileInput.value.value = '';
+}
+
+function tunjCellText(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'string') return val.trim();
+    if (typeof val === 'number') return String(val).trim();
+    if (typeof val === 'object') {
+        if (val.text !== undefined) return String(val.text).trim();
+        if (Array.isArray(val.richText)) return val.richText.map((x) => x.text || '').join('').trim();
+        if (val.result !== undefined) return tunjCellText(val.result);
+    }
+    return String(val).trim();
+}
+
+function tunjCellNumber(val) {
+    if (val === null || val === undefined || val === '') return 0;
+    if (typeof val === 'number') return Number.isFinite(val) && val >= 0 ? val : 0;
+    const raw = tunjCellText(val).replace(/rp\.?/gi, '').replace(/\s+/g, '');
+    if (!raw || raw === '-') return 0;
+    const cleaned = raw.replace(/\.(?=\d{3}(\D|$))/g, '').replace(/,/g, '.').replace(/[^0-9.\-]/g, '');
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
+function parseTunjCsv(text) {
+    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.trim() !== '');
+    if (!lines.length) return [];
+    const delim = (lines[0].match(/;/g) || []).length > (lines[0].match(/,/g) || []).length ? ';' : ',';
+    return lines.map((line) => {
+        const out = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+                if (inQuotes && line[i + 1] === '"') {
+                    cur += '"';
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (ch === delim && !inQuotes) {
+                out.push(cur.trim());
+                cur = '';
+            } else {
+                cur += ch;
+            }
+        }
+        out.push(cur.trim());
+        return out;
+    });
+}
+
+async function onImportTunjFileChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    importTunjFileName.value = file.name;
+    importTunjError.value = '';
+    importTunjResult.value = null;
+    importTunjRows.value = [];
+    importTunjExtraCols.value = [];
+    importTunjParsing.value = true;
+
+    try {
+        let matrix = [];
+        if (file.name.toLowerCase().endsWith('.csv')) {
+            matrix = parseTunjCsv(await file.text());
+        } else {
+            const ExcelJS = (await import('exceljs')).default;
+            const wb = new ExcelJS.Workbook();
+            await wb.xlsx.load(await file.arrayBuffer());
+            const ws = wb.worksheets[0];
+            if (!ws) throw new Error('Worksheet tidak ditemukan di file Excel.');
+            ws.eachRow({ includeEmpty: false }, (row) => {
+                const vals = [];
+                for (let c = 1; c <= row.cellCount; c++) {
+                    vals.push(row.getCell(c).value);
+                }
+                matrix.push(vals);
+            });
+        }
+
+        if (matrix.length < 2) {
+            throw new Error('File tidak memiliki baris data (minimal 1 baris header + 1 baris data).');
+        }
+
+        const rawHeaders = matrix[0].map((h) => tunjCellText(h));
+        const colRoles = rawHeaders.map((h) => {
+            const n = h.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+            if (!n || ['no', 'nomor', 'jabatan', 'posisi', 'armada', 'kapal', 'gaji pokok', 'gaji', 'keterangan', 'catatan'].includes(n)) {
+                return { role: 'ignore', label: h };
+            }
+            if (['pin', 'no pin', 'id pin'].includes(n)) return { role: 'pin', label: h };
+            if (['nik', 'no nik', 'nomor induk', 'nomor induk karyawan'].includes(n)) return { role: 'nik', label: h };
+            if (['nama', 'nama karyawan', 'nama crew', 'nama lengkap', 'karyawan'].includes(n)) return { role: 'nama', label: h };
+            if (['tunjangan proyek', 'tunj proyek', 'tunjangan proyek bulan', 'tunjangan proyek rp'].includes(n) || n.startsWith('tunjangan proyek')) {
+                return { role: 'tunjangan_proyek', label: h };
+            }
+            return { role: 'extra', label: h };
+        });
+
+        const hasIdentity = colRoles.some((c) => ['nik', 'pin', 'nama'].includes(c.role));
+        if (!hasIdentity) {
+            throw new Error('Header wajib tidak ditemukan. Pastikan baris pertama memiliki minimal kolom NIK, PIN, atau Nama Karyawan.');
+        }
+
+        const hasProyekCol = colRoles.some((c) => c.role === 'tunjangan_proyek');
+        const extraColNames = colRoles.filter((c) => c.role === 'extra').map((c) => c.label);
+        if (!hasProyekCol && !extraColNames.length) {
+            throw new Error('Tidak ada kolom tunjangan yang terdeteksi di header (mis. Tunjangan Proyek, Tunjangan Kinerja, Tunjangan Komunikasi, dll.).');
+        }
+        importTunjExtraCols.value = extraColNames;
+
+        const parsed = [];
+        for (let i = 1; i < matrix.length; i++) {
+            const rawRow = matrix[i];
+            const item = {
+                row_number: i + 1,
+                pin: '',
+                nik: '',
+                nama: '',
+                has_tunjangan_proyek: hasProyekCol,
+                tunjangan_proyek: 0,
+                tunjangan_tambahan: [],
+            };
+
+            colRoles.forEach((col, colIdx) => {
+                const val = rawRow[colIdx];
+                if (col.role === 'pin') item.pin = tunjCellText(val);
+                else if (col.role === 'nik') item.nik = tunjCellText(val);
+                else if (col.role === 'nama') item.nama = tunjCellText(val);
+                else if (col.role === 'tunjangan_proyek') item.tunjangan_proyek = tunjCellNumber(val);
+                else if (col.role === 'extra') {
+                    const nom = tunjCellNumber(val);
+                    if (nom > 0) {
+                        item.tunjangan_tambahan.push({ nama: col.label, nominal: nom });
+                    }
+                }
+            });
+
+            if (!item.pin && !item.nik && !item.nama) continue;
+            parsed.push(item);
+        }
+
+        if (!parsed.length) {
+            throw new Error('Tidak ada baris data crew yang ditemukan di dalam file.');
+        }
+
+        importTunjRows.value = parsed;
+    } catch (err) {
+        importTunjError.value = err?.message || 'Gagal membaca file Excel.';
+    } finally {
+        importTunjParsing.value = false;
+    }
+}
+
+async function downloadTunjanganTemplate() {
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Template Tunjangan Crew');
+
+    // Collect existing unique custom allowance names, always include default core columns
+    const defaultExtras = ['Tunjangan Kinerja', 'Tunjangan Komunikasi', 'Tunjangan Jabatan'];
+    const existingExtras = [];
+    crewSettings.value.forEach((c) => {
+        (c.tunjangan_tambahan || []).forEach((tt) => {
+            const nm = String(tt.nama || '').trim();
+            if (nm && !defaultExtras.some((d) => d.toLowerCase() === nm.toLowerCase()) && !existingExtras.some((e) => e.toLowerCase() === nm.toLowerCase())) {
+                existingExtras.push(nm);
+            }
+        });
+    });
+    const extraCols = [...defaultExtras, ...existingExtras];
+
+    const columns = [
+        { header: 'NIK', key: 'nik', width: 18 },
+        { header: 'Nama Karyawan', key: 'nama', width: 26 },
+        { header: 'Jabatan', key: 'jabatan', width: 20 },
+        { header: 'Tunjangan Proyek', key: 'tunjangan_proyek', width: 18 },
+        ...extraCols.map((nm, i) => ({ header: nm, key: `extra_${i}`, width: 20 })),
+    ];
+    ws.columns = columns;
+
+    const headerRow = ws.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+    headerRow.height = 24;
+
+    if (crewSettings.value.length) {
+        crewSettings.value.forEach((c) => {
+            const rowObj = {
+                nik: c.nik || '',
+                nama: c.nama || '',
+                jabatan: c.jabatan || '',
+                tunjangan_proyek: Number(c.tunjangan_proyek || 0),
+            };
+            extraCols.forEach((nm, i) => {
+                const found = (c.tunjangan_tambahan || []).find((tt) => String(tt.nama || '').trim().toLowerCase() === nm.toLowerCase());
+                rowObj[`extra_${i}`] = found ? Number(found.nominal || 0) : 0;
+            });
+            ws.addRow(rowObj);
+        });
+    } else {
+        ws.addRow({
+            nik: 'RMS-001',
+            nama: 'Budi Santoso',
+            jabatan: 'Nakhoda',
+            tunjangan_proyek: 1500000,
+            extra_0: 500000,
+            extra_1: 250000,
+            extra_2: 0,
+        });
+    }
+
+    ws.getColumn('nik').numFmt = '@';
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Template_Import_Tunjangan_Crew.xlsx';
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+async function submitTunjanganImport() {
+    if (!importTunjRows.value.length || importTunjSubmitting.value) return;
+    importTunjSubmitting.value = true;
+    importTunjError.value = '';
+    importTunjResult.value = null;
+    try {
+        const res = await apiRequest('/api/payroll/tunjangan/import', {
+            method: 'POST',
+            body: JSON.stringify({
+                replace_existing: importTunjReplaceExisting.value,
+                rows: importTunjRows.value,
+            }),
+        });
+        importTunjResult.value = res;
+        notice.value = res.message;
+        await load();
+        if (!res.errors?.length) {
+            importTunjRows.value = [];
+            importTunjExtraCols.value = [];
+            importTunjFileName.value = '';
+            if (importTunjFileInput.value) importTunjFileInput.value.value = '';
+        }
+    } catch (err) {
+        importTunjError.value = err?.message || 'Gagal mengimpor tunjangan crew.';
+    } finally {
+        importTunjSubmitting.value = false;
+    }
+}
 
 const crewOptions = computed(() => crewList.value.map((c) => ({ value: c.id, label: c.nama })));
 
@@ -1836,6 +2310,7 @@ watch(
 
 function selectCrewSetting(c) {
     selectedCrewSetting.value = c;
+    masterForm.tunjangan_proyek = Number(c.tunjangan_proyek || 0);
     masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
 }
 
@@ -2120,6 +2595,7 @@ const saveCrewMaster = () => {
         apiRequest(`/api/payroll/crew/${selectedCrewSetting.value.id}/master`, {
             method: 'PUT',
             body: JSON.stringify({
+                tunjangan_proyek: Number(masterForm.tunjangan_proyek || 0),
                 tunjangan_tambahan: masterForm.tunjangan_tambahan,
             }),
         })
@@ -2177,7 +2653,15 @@ const deletePeriode = (p) => {
     runAction(() => apiRequest(`/api/payroll/periode/${p.id}`, { method: 'DELETE' }));
 };
 
-const generate = (id) => runAction(() => apiRequest(`/api/payroll/periode/${id}/generate`, { method: 'POST' }));
+const periodeHasSlips = (periodeId) =>
+    slips.value.some((s) => Number(s.periode_cutoff_id ?? s.periode?.id ?? 0) === Number(periodeId));
+
+const generate = (id) =>
+    runAction(async () => {
+        const res = await apiRequest(`/api/payroll/periode/${id}/generate`, { method: 'POST' });
+        slipPeriodeFilter.value = String(id);
+        return res;
+    });
 const closePeriode = (id) => runAction(() => apiRequest(`/api/payroll/periode/${id}/close`, { method: 'POST' }));
 const reopenPeriode = (p) => {
     if (!window.confirm(`Buka kembali periode cut off "${p.nama}" agar slip gaji bisa dihitung ulang?`)) return;

@@ -460,11 +460,17 @@ class AbsensiController extends Controller
             $query->where('armada_id', $data['armada_id']);
         }
 
+        $affectedCrewIds = (clone $query)->pluck('crew_id')->unique()->values()->all();
+
         $count = $query->update([
             'is_approved' => true,
             'approved_by' => $request->user()->id,
             'approved_at' => now(),
         ]);
+
+        if ($count > 0 && ! empty($affectedCrewIds)) {
+            PayrollController::recalculateOpenGeneratedPeriodes($affectedCrewIds);
+        }
 
         AuditLog::record('approve_absensi', 'absensi', 'AbsensiHarian', $data['tanggal'] ?? 'batch', null, [
             'ids_count' => count($data['ids'] ?? []),
@@ -489,6 +495,7 @@ class AbsensiController extends Controller
                 'approved_at' => null,
             ]);
             AuditLog::record('unlock_absensi', 'absensi', 'AbsensiHarian', (string) $absensi->id);
+            PayrollController::recalculateOpenGeneratedPeriodes([(int) $absensi->crew_id]);
 
             return response()->json(['message' => 'Kunci approval dibuka kembali (status: Menunggu Acc).']);
         }

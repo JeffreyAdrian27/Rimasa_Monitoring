@@ -496,7 +496,7 @@
             <form
                 v-if="authStore.can(pageKey, editingProyekId ? 'edit' : 'create')"
                 @submit.prevent="saveProyek"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end"
+                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
                 :class="editingProyekId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
                 <div>
@@ -506,10 +506,6 @@
                 <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Proyek / Lokasi</label>
                     <input v-model="proyekForm.nama" required placeholder="mis. Dumai, Padang" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tunjangan Proyek / Bulan (Rp)</label>
-                    <input v-model.number="proyekForm.tunjangan_proyek" type="number" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
                 </div>
                 <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Uang Makan Darat (Rp)</label>
@@ -545,7 +541,6 @@
                             <tr>
                                 <th class="px-4 py-2.5">Kode</th>
                                 <th class="px-4 py-2.5">Nama Proyek / Lokasi</th>
-                                <th class="px-4 py-2.5 text-right">Tunjangan Proyek / Bulan</th>
                                 <th class="px-4 py-2.5 text-right">UM Darat</th>
                                 <th class="px-4 py-2.5 text-right">UM Laut</th>
                                 <th class="px-4 py-2.5">Keterangan</th>
@@ -558,10 +553,6 @@
                                     <span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-xs">{{ p.kode || '-' }}</span>
                                 </td>
                                 <td class="px-4 py-2.5 font-medium text-slate-900">{{ p.nama }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums">
-                                    <div>{{ formatRupiah(p.tunjangan_proyek) }}</div>
-                                    <div class="text-[10px] text-slate-400">÷ 30 = {{ formatRupiah(Math.round((p.tunjangan_proyek || 0) / 30)) }}/hr</div>
-                                </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums text-emerald-700">{{ formatRupiah(p.uang_makan_darat || 0) }}</td>
                                 <td class="px-4 py-2.5 text-right tabular-nums text-sky-700">{{ formatRupiah(p.uang_makan_laut || 0) }}</td>
                                 <td class="px-4 py-2.5 text-xs text-slate-600">{{ p.keterangan || '-' }}</td>
@@ -1680,7 +1671,7 @@ watch(
 
 // Proyek / Lokasi state
 const editingProyekId = ref(null);
-const proyekForm = reactive({ kode: '', nama: '', tunjangan_proyek: 100000, uang_makan_darat: 0, uang_makan_laut: 0, keterangan: '' });
+const proyekForm = reactive({ kode: '', nama: '', tunjangan_proyek: 0, uang_makan_darat: 0, uang_makan_laut: 0, keterangan: '' });
 
 function switchTab(k) {
     tab.value = k;
@@ -1883,7 +1874,7 @@ function editProyek(p) {
 }
 function resetProyekForm() {
     editingProyekId.value = null;
-    Object.assign(proyekForm, { kode: '', nama: '', tunjangan_proyek: 100000, uang_makan_darat: 0, uang_makan_laut: 0, keterangan: '' });
+    Object.assign(proyekForm, { kode: '', nama: '', tunjangan_proyek: 0, uang_makan_darat: 0, uang_makan_laut: 0, keterangan: '' });
 }
 async function saveProyek() {
     notice.value = '';
