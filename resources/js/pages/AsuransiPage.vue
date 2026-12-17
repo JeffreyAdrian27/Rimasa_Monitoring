@@ -1270,7 +1270,7 @@
         <div
             v-if="showExcludedModal"
             class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
-            @click.self="showExcludedModal = false"
+            @mousedown.self="showExcludedModal = false"
         >
             <div class="bg-white rounded-xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
                 <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
