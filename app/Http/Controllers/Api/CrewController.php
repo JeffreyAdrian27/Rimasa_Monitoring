@@ -536,9 +536,14 @@ class CrewController extends Controller
             'lokasi_mulai' => ['nullable', 'date'],
             'lokasi_selesai' => ['nullable', 'date', 'after_or_equal:lokasi_mulai'],
             'keterangan' => ['nullable', 'string', 'max:255'],
+            'perlu_asuransi' => ['nullable', 'boolean'],
         ]);
 
-        $armada = Armada::create(collect($data)->except('keterangan')->all());
+        $payload = collect($data)->except('keterangan')->all();
+        if (! array_key_exists('perlu_asuransi', $payload) || $payload['perlu_asuransi'] === null) {
+            $payload['perlu_asuransi'] = true;
+        }
+        $armada = Armada::create($payload);
 
         // Auto-record initial location history if lokasi is provided
         if (! empty($data['lokasi'])) {
@@ -579,6 +584,7 @@ class CrewController extends Controller
             'lokasi_mulai' => ['nullable', 'date'],
             'lokasi_selesai' => ['nullable', 'date', 'after_or_equal:lokasi_mulai'],
             'keterangan' => ['nullable', 'string', 'max:255'],
+            'perlu_asuransi' => ['nullable', 'boolean'],
         ]);
 
         $old = [

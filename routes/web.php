@@ -124,6 +124,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:potongan_cuti|slip_gaji,delete');
     Route::post('/payroll/uang-makan', [PayrollController::class, 'storeUangMakan'])
         ->middleware('permission:uang_makan|slip_gaji,create');
+    Route::put('/payroll/uang-makan/{uangMakan}', [PayrollController::class, 'updateUangMakan'])
+        ->middleware('permission:uang_makan|slip_gaji,edit');
     Route::delete('/payroll/uang-makan/{uangMakan}', [PayrollController::class, 'destroyUangMakan'])
         ->middleware('permission:uang_makan|slip_gaji,delete');
     Route::post('/payroll/periode/{periode}/generate', [PayrollController::class, 'generateSlips'])
@@ -190,6 +192,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_asuransi,delete');
     Route::post('/asuransi/polis/{polis}/upload', [AsuransiController::class, 'uploadPolisFile'])
         ->middleware('permission:master_asuransi,edit');
+    Route::patch('/asuransi/armada/{armada}/perlu-asuransi', [AsuransiController::class, 'togglePerluAsuransi'])
+        ->middleware('permission:master_asuransi|master_armada,edit');
 
     Route::post('/asuransi/klaim', [AsuransiController::class, 'storeKlaim'])
         ->middleware('permission:master_asuransi,create');

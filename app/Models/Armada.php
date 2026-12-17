@@ -24,12 +24,14 @@ class Armada extends Model
         'lokasi_selesai',
         'next_docking',
         'is_active',
+        'perlu_asuransi',
     ];
 
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'perlu_asuransi' => 'boolean',
             'lokasi_mulai' => 'date:Y-m-d',
             'lokasi_selesai' => 'date:Y-m-d',
             'next_docking' => 'date:Y-m-d',

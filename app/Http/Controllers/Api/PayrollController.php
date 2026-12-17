@@ -494,6 +494,74 @@ class PayrollController extends Controller
         ], 201);
     }
 
+    public function updateUangMakan(Request $request, UangMakanCrew $uangMakan): JsonResponse
+    {
+        $data = $request->validate([
+            'tanggal_mulai' => ['required', 'date'],
+            'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
+            'crew_id' => ['required', 'integer', 'exists:crews,id'],
+            'proyek_status_id' => ['required', 'exists:proyek_status,id'],
+            'jenis' => ['required', 'in:darat,laut'],
+            'jumlah_hari' => ['nullable', 'integer', 'min:1', 'max:62'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $lokasi = ProyekStatus::findOrFail($data['proyek_status_id']);
+        $tarif = $data['jenis'] === 'laut'
+            ? (float) ($lokasi->uang_makan_laut ?? 0)
+            : (float) ($lokasi->uang_makan_darat ?? 0);
+
+        if ($tarif <= 0) {
+            $labelJenis = $data['jenis'] === 'laut' ? 'Uang Makan Laut' : 'Uang Makan Darat';
+
+            return response()->json([
+                'message' => "Tarif {$labelJenis} untuk lokasi {$lokasi->nama} masih Rp 0. Atur terlebih dahulu di Master Proyek / Lokasi.",
+            ], 422);
+        }
+
+        $tglMulai = Carbon::parse($data['tanggal_mulai'])->startOfDay();
+        $tglSelesai = Carbon::parse($data['tanggal_selesai'])->startOfDay();
+        $defaultHari = (int) $tglMulai->diffInDays($tglSelesai) + 1;
+        $jumlahHari = (int) ($data['jumlah_hari'] ?? $defaultHari);
+        $total = round($tarif * $jumlahHari);
+        $bulan = $tglMulai->format('Y-m');
+
+        $oldCrewId = (int) $uangMakan->crew_id;
+        $old = $uangMakan->only(['tanggal_mulai', 'tanggal_selesai', 'crew_id', 'proyek_status_id', 'jenis', 'jumlah_hari', 'tarif', 'total', 'keterangan']);
+
+        $uangMakan->update([
+            'bulan' => $bulan,
+            'tanggal_mulai' => $tglMulai->toDateString(),
+            'tanggal_selesai' => $tglSelesai->toDateString(),
+            'crew_id' => (int) $data['crew_id'],
+            'proyek_status_id' => $lokasi->id,
+            'jenis' => $data['jenis'],
+            'jumlah_hari' => $jumlahHari,
+            'tarif' => $tarif,
+            'total' => $total,
+            'keterangan' => $data['keterangan'] ?? null,
+        ]);
+
+        AuditLog::record('update_uang_makan', 'penggajian', 'UangMakanCrew', (string) $uangMakan->id, $old, [
+            'tanggal_mulai' => $tglMulai->toDateString(),
+            'tanggal_selesai' => $tglSelesai->toDateString(),
+            'crew_id' => (int) $data['crew_id'],
+            'lokasi' => $lokasi->nama,
+            'jenis' => $data['jenis'],
+            'jumlah_hari' => $jumlahHari,
+            'tarif' => $tarif,
+            'total' => $total,
+        ]);
+
+        $affectedCrews = array_values(array_unique([$oldCrewId, (int) $data['crew_id']]));
+        self::recalculateOpenGeneratedPeriodes($affectedCrews);
+
+        return response()->json([
+            'message' => 'Data uang makan berhasil diperbarui.',
+            'uang_makan' => $uangMakan->fresh(),
+        ]);
+    }
+
     public function destroyUangMakan(UangMakanCrew $uangMakan): JsonResponse
     {
         $id = (string) $uangMakan->id;

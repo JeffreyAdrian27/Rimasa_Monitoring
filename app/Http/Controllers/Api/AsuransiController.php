@@ -77,9 +77,25 @@ class AsuransiController extends Controller
             }
         }
 
-        // Uninsured Gap Detection across all active armada units
+        // Uninsured Gap Detection across active armada units that require insurance (perlu_asuransi = true)
         $uninsuredGaps = [];
+        $excludedArmada = [];
         foreach ($armadaList as $unit) {
+            $perluAsuransi = array_key_exists('perlu_asuransi', $unit) ? (bool) $unit['perlu_asuransi'] : true;
+            if (! $perluAsuransi) {
+                $excludedArmada[] = [
+                    'armada_id' => $unit['id'],
+                    'kode' => $unit['kode'],
+                    'nama' => $unit['nama'],
+                    'is_crane' => $unit['is_crane'],
+                    'tipe_label' => $unit['is_crane'] ? 'Crane' : ('Kapal (' . ($unit['jenis_aset']['kode'] ?? '-') . ')'),
+                    'merk_tipe' => trim(implode(' ', array_filter([$unit['merk'] ?? null, $unit['tipe_unit'] ?? null]))) ?: '-',
+                    'serial_number' => $unit['serial_number'] ?: '-',
+                    'lokasi' => $unit['lokasi'] ?: '-',
+                ];
+                continue;
+            }
+
             $kodeUpper = strtoupper((string) $unit['kode']);
             $expected = $unit['is_crane'] ? ['CPM', 'MARINE', 'WOB'] : ['MHL', 'PNI'];
             $activeSet = array_keys($coveredByUnitCode[$kodeUpper] ?? []);
@@ -115,6 +131,7 @@ class AsuransiController extends Controller
             'expiring_count' => $activePolis->where('status_berlaku', 'segera_expired')->count(),
             'uninsured_units' => collect($uninsuredGaps)->where('fully_uninsured', true)->count(),
             'gap_units' => count($uninsuredGaps),
+            'excluded_units' => count($excludedArmada),
             'total_sum_insured' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired', 'belum_lengkap'])->sum('nilai_pertanggungan'),
             'total_premi' => (float) $activePolis->where('status_polis', 'aktif')->whereIn('status_berlaku', ['aktif', 'segera_expired', 'belum_lengkap'])->sum('nilai_premi'),
             'klaim_aktif' => $klaimList->whereIn('status_klaim', ['dilaporkan', 'survei_adjuster', 'menunggu_kelengkapan', 'proses_pencairan'])->count(),
@@ -126,6 +143,7 @@ class AsuransiController extends Controller
             'polis' => $formattedPolis->values(),
             'alerts' => $alerts,
             'uninsured_gaps' => $uninsuredGaps,
+            'excluded_armada' => $excludedArmada,
             'klaim' => $klaimList,
             'armada' => $armadaList->values(),
             'masters' => [
@@ -133,6 +151,32 @@ class AsuransiController extends Controller
                 'perusahaan_asuransi' => PerusahaanAsuransi::orderBy('nama')->get(),
                 'agen_asuransi' => AgenAsuransi::orderBy('nama')->get(),
             ],
+        ]);
+    }
+
+    public function togglePerluAsuransi(Request $request, Armada $armada): JsonResponse
+    {
+        $data = $request->validate([
+            'perlu_asuransi' => ['required', 'boolean'],
+        ]);
+
+        $old = (bool) $armada->perlu_asuransi;
+        $new = (bool) $data['perlu_asuransi'];
+        $armada->update(['perlu_asuransi' => $new]);
+
+        AuditLog::record('toggle_perlu_asuransi', 'asuransi', 'Armada', (string) $armada->id, [
+            'perlu_asuransi' => $old,
+        ], [
+            'kode' => $armada->kode,
+            'nama' => $armada->nama,
+            'perlu_asuransi' => $new,
+        ]);
+
+        return response()->json([
+            'message' => $new
+                ? "Unit {$armada->kode} ({$armada->nama}) diaktifkan kembali dalam pantauan asuransi."
+                : "Unit {$armada->kode} ({$armada->nama}) ditandai tidak perlu asuransi dan disembunyikan dari daftar gap.",
+            'armada' => $armada,
         ]);
     }
 

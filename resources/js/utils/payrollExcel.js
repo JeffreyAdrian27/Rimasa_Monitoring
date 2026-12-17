@@ -184,9 +184,8 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     // Build column definitions grouped by section
     const infoCols = [
         { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
-        { header: 'Periode', key: 'periode', width: 20, align: 'left', type: 'text' },
-        { header: 'NIK', key: 'nik', width: 15, align: 'left', type: 'text' },
-        { header: 'Nama Crew', key: 'nama', width: 24, align: 'left', type: 'text' },
+        { header: 'NIK', key: 'nik', width: 20, align: 'left', type: 'text' },
+        { header: 'Nama Crew', key: 'nama', width: 26, align: 'left', type: 'text' },
         { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
         { header: 'Armada', key: 'armada', width: 20, align: 'left', type: 'text' },
     ];
@@ -248,7 +247,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Rekap Detail Gaji', {
-        views: [{ state: 'frozen', xSplit: 4, ySplit: 6 }],
+        views: [{ state: 'frozen', xSplit: 3, ySplit: 7 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9, // A4
@@ -315,11 +314,19 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     periodeValCell.alignment = { vertical: 'middle', horizontal: 'left' };
     ws.getRow(3).height = 22;
 
-    // Row 4: Spacer
-    ws.getRow(4).height = 8;
+    // Row 4: Metadata (Jumlah Crew & Waktu Cetak)
+    ws.mergeCells(4, 1, 4, totalColCount);
+    const metaCell = ws.getCell(4, 1);
+    metaCell.value = `Jumlah Crew: ${slipList.length}   |   Dicetak: ${formatNow()}`;
+    metaCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(4).height = 20;
 
-    // Row 5: Section Group Header (tanpa warna latar agar hemat tinta)
-    const groupHeaderRow = ws.getRow(5);
+    // Row 5: Spacer
+    ws.getRow(5).height = 8;
+
+    // Row 6: Section Group Header (tanpa warna latar agar hemat tinta)
+    const groupHeaderRow = ws.getRow(6);
     groupHeaderRow.height = 24;
 
     const sectionGroups = [
@@ -332,19 +339,19 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
 
     for (const grp of sectionGroups) {
         if (grp.end > grp.start) {
-            ws.mergeCells(5, grp.start, 5, grp.end);
+            ws.mergeCells(6, grp.start, 6, grp.end);
         }
-        const cell = ws.getCell(5, grp.start);
+        const cell = ws.getCell(6, grp.start);
         cell.value = grp.label;
         cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         for (let c = grp.start; c <= grp.end; c++) {
-            ws.getCell(5, c).border = HEADER_BORDER;
+            ws.getCell(6, c).border = HEADER_BORDER;
         }
     }
 
-    // Row 6: Column Headers (tanpa warna latar)
-    const colHeaderRow = ws.getRow(6);
+    // Row 7: Column Headers (tanpa warna latar)
+    const colHeaderRow = ws.getRow(7);
     colHeaderRow.height = 28;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
@@ -365,7 +372,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     const totalPendColNum = allCols.findIndex((c) => c.key === 'total_pendapatan') + 1;
     const totalPengColNum = allCols.findIndex((c) => c.key === 'total_pengurang') + 1;
 
-    const dataStartRow = 7;
+    const dataStartRow = 8;
 
     // Data Rows (1 crew = 1 row)
     parsed.forEach((item, idx) => {
@@ -474,10 +481,10 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         cell.border = TOTAL_BORDER;
     });
 
-    // AutoFilter on Column Header Row (Row 6)
+    // AutoFilter on Column Header Row (Row 7)
     ws.autoFilter = {
-        from: { row: 6, column: 1 },
-        to: { row: 6, column: totalColCount },
+        from: { row: 7, column: 1 },
+        to: { row: 7, column: totalColCount },
     };
 
     // Generate & download .xlsx

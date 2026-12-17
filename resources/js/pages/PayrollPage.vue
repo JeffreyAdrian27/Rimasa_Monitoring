@@ -644,10 +644,24 @@
         <!-- SECTION 2B: UANG MAKAN (DARAT & LAUT PER LOKASI) -->
         <div v-if="section === 'uang_makan'" class="space-y-4">
             <form
-                v-if="authStore.can('uang_makan', 'create') || authStore.can('slip_gaji', 'create')"
+                ref="uangMakanFormRef"
+                v-if="authStore.can('uang_makan', editingUangMakanId ? 'edit' : 'create') || authStore.can('slip_gaji', editingUangMakanId ? 'edit' : 'create')"
                 @submit.prevent="saveUangMakan"
-                class="bg-white border border-slate-200 rounded-xl p-4 space-y-4"
+                class="bg-white border rounded-xl p-4 space-y-4 scroll-mt-20"
+                :class="editingUangMakanId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
+                <div v-if="editingUangMakanId" class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                    <span class="text-xs font-semibold text-sky-700">
+                        Mode Edit Uang Makan — {{ editingUangMakanCrewName }}
+                    </span>
+                    <button
+                        type="button"
+                        @click="cancelEditUangMakan"
+                        class="text-xs font-medium text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                        Batal Edit
+                    </button>
+                </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-semibold text-slate-900">Input Uang Makan Crew (Darat & Laut per Lokasi)</h3>
@@ -808,11 +822,19 @@
                                 Kosongkan
                             </button>
                             <button
+                                v-if="editingUangMakanId"
+                                type="button"
+                                @click="cancelEditUangMakan"
+                                class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                            >
+                                Batal
+                            </button>
+                            <button
                                 type="submit"
                                 :disabled="!uangMakanForm.tanggal_mulai || !uangMakanForm.tanggal_selesai || uangMakanForm.crew_ids.length === 0 || !uangMakanForm.proyek_status_id || selectedUangMakanTarif <= 0"
-                                class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                                class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                             >
-                                + Simpan Uang Makan ({{ uangMakanForm.crew_ids.length }} Crew)
+                                {{ editingUangMakanId ? 'Simpan Perubahan' : `+ Simpan Uang Makan (${uangMakanForm.crew_ids.length} Crew)` }}
                             </button>
                         </div>
                     </div>
@@ -949,7 +971,7 @@
                                 <th class="px-4 py-2.5 text-center">Hari</th>
                                 <th class="px-4 py-2.5 text-right">Total</th>
                                 <th class="px-4 py-2.5">Keterangan</th>
-                                <th v-if="authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">Aksi</th>
+                                <th v-if="authStore.can('uang_makan', 'edit') || authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -984,10 +1006,25 @@
                                 <td class="px-4 py-2.5 text-center tabular-nums text-xs font-semibold">{{ um.jumlah_hari }} hr</td>
                                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-emerald-700">{{ formatRupiah(um.total) }}</td>
                                 <td class="px-4 py-2.5 text-xs text-slate-500">{{ um.keterangan || '-' }}</td>
-                                <td v-if="authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">
-                                    <button @click="deleteUangMakan(um)" title="Hapus" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
-                                        <Trash2 class="w-4 h-4" />
-                                    </button>
+                                <td v-if="authStore.can('uang_makan', 'edit') || authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1">
+                                        <button
+                                            v-if="authStore.can('uang_makan', 'edit') || authStore.can('slip_gaji', 'edit')"
+                                            @click="editUangMakan(um)"
+                                            title="Edit"
+                                            class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 cursor-pointer"
+                                        >
+                                            <Pencil class="w-4 h-4" />
+                                        </button>
+                                        <button
+                                            v-if="authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'delete')"
+                                            @click="deleteUangMakan(um)"
+                                            title="Hapus"
+                                            class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                        >
+                                            <Trash2 class="w-4 h-4" />
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                             <tr v-if="!filteredUangMakanList.length">
@@ -2806,8 +2843,52 @@ const deletePotonganCuti = (ct) => {
     runAction(() => apiRequest(`/api/payroll/cuti/${ct.id}`, { method: 'DELETE' }));
 };
 
+const uangMakanFormRef = ref(null);
+const editingUangMakanId = ref(null);
+const editingUangMakanCrewName = ref('');
+
+function editUangMakan(um) {
+    editingUangMakanId.value = um.id;
+    editingUangMakanCrewName.value = um.crew?.nama || '-';
+    uangMakanForm.tanggal_mulai = um.tanggal_mulai || firstDayOfMonthStr();
+    uangMakanForm.tanggal_selesai = um.tanggal_selesai || fifteenthOfMonthStr();
+    uangMakanForm.crew_ids = um.crew_id ? [Number(um.crew_id)] : [];
+    uangMakanForm.proyek_status_id = um.proyek_status_id ? Number(um.proyek_status_id) : null;
+    uangMakanForm.jenis = um.jenis === 'laut' ? 'laut' : 'darat';
+    uangMakanForm.jumlah_hari = Number(um.jumlah_hari || 1);
+    uangMakanForm.keterangan = um.keterangan || '';
+    uangMakanOnlySelected.value = true;
+    uangMakanFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function cancelEditUangMakan() {
+    editingUangMakanId.value = null;
+    editingUangMakanCrewName.value = '';
+    uangMakanForm.crew_ids = [];
+    uangMakanForm.keterangan = '';
+    uangMakanOnlySelected.value = false;
+    syncUangMakanDays();
+}
+
 const saveUangMakan = () =>
     runAction(async () => {
+        if (editingUangMakanId.value) {
+            const crewId = uangMakanForm.crew_ids[0];
+            const res = await apiRequest(`/api/payroll/uang-makan/${editingUangMakanId.value}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    tanggal_mulai: uangMakanForm.tanggal_mulai,
+                    tanggal_selesai: uangMakanForm.tanggal_selesai,
+                    crew_id: crewId,
+                    proyek_status_id: uangMakanForm.proyek_status_id,
+                    jenis: uangMakanForm.jenis,
+                    jumlah_hari: uangMakanForm.jumlah_hari,
+                    keterangan: uangMakanForm.keterangan,
+                }),
+            });
+            cancelEditUangMakan();
+            return res;
+        }
         const res = await apiRequest('/api/payroll/uang-makan', {
             method: 'POST',
             body: JSON.stringify(uangMakanForm),
@@ -2820,6 +2901,7 @@ const saveUangMakan = () =>
 
 const deleteUangMakan = (um) => {
     if (!window.confirm(`Hapus uang makan ${um.crew?.nama} (${um.proyek_status?.nama})?`)) return;
+    if (editingUangMakanId.value === um.id) cancelEditUangMakan();
     runAction(() => apiRequest(`/api/payroll/uang-makan/${um.id}`, { method: 'DELETE' }));
 };
 

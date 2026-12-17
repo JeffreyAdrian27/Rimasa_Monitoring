@@ -459,10 +459,18 @@
                         >
                             Belum Lengkap ({{ filteredUninsuredGaps.filter((x) => !x.fully_uninsured).length }})
                         </button>
+                        <button
+                            type="button"
+                            @click="polisGapMode = 'excluded'"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors"
+                            :class="polisGapMode === 'excluded' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'"
+                        >
+                            Tidak Perlu Asuransi ({{ filteredExcludedArmada.length }})
+                        </button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left">
+                    <table v-if="polisGapMode !== 'excluded'" class="w-full text-xs text-left">
                         <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                             <tr>
                                 <th class="px-4 py-2.5">Tipe</th>
@@ -497,13 +505,23 @@
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <button
-                                        v-if="authStore.can('master_asuransi', 'create')"
-                                        @click="openCreatePolis(u.armada_id)"
-                                        class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
-                                    >
-                                        + Input Polis
-                                    </button>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button
+                                            v-if="authStore.can('master_asuransi', 'create')"
+                                            @click="openCreatePolis(u.armada_id)"
+                                            class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                                        >
+                                            + Input Polis
+                                        </button>
+                                        <button
+                                            v-if="authStore.can('master_asuransi', 'edit')"
+                                            @click="toggleUnitPerluAsuransi(u, false)"
+                                            title="Sembunyikan unit ini dari daftar gap karena tidak perlu asuransi"
+                                            class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                                        >
+                                            Tidak Perlu
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                             <tr v-if="!displayedUninsuredGaps.length">
@@ -513,8 +531,65 @@
                             </tr>
                         </tbody>
                     </table>
+
+                    <!-- Daftar Unit yang Ditandai Tidak Perlu Asuransi -->
+                    <table v-else class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-4 py-2.5">Tipe</th>
+                                <th class="px-4 py-2.5">Kode / Nama Aset</th>
+                                <th class="px-4 py-2.5">Status Asuransi</th>
+                                <th class="px-4 py-2.5 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="u in paginatedExcluded" :key="u.armada_id" class="hover:bg-slate-50">
+                                <td class="px-4 py-2.5 whitespace-nowrap">
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="u.is_crane ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'">
+                                        {{ u.tipe_label }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    <div class="font-semibold text-slate-900">{{ u.kode }} — {{ u.nama }}</div>
+                                    <div class="text-[10px] text-slate-500">
+                                        {{ u.is_crane ? `SN: ${u.serial_number}` : `Lokasi: ${u.lokasi}` }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-2.5">
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                        Tidak Perlu Asuransi (Dikecualikan)
+                                    </span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                    <button
+                                        v-if="authStore.can('master_asuransi', 'edit')"
+                                        @click="toggleUnitPerluAsuransi(u, true)"
+                                        class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
+                                    >
+                                        Aktifkan Kembali
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredExcludedArmada.length">
+                                <td colspan="4" class="px-4 py-6 text-center text-xs text-slate-400">
+                                    Belum ada unit yang ditandai tidak perlu asuransi.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-                <PaginationBar v-model:page="gapsPage" :total="displayedUninsuredGaps.length" :per-page="asuransiPerPage" />
+                <PaginationBar
+                    v-if="polisGapMode !== 'excluded'"
+                    v-model:page="gapsPage"
+                    :total="displayedUninsuredGaps.length"
+                    :per-page="asuransiPerPage"
+                />
+                <PaginationBar
+                    v-else
+                    v-model:page="gapsPage"
+                    :total="filteredExcludedArmada.length"
+                    :per-page="asuransiPerPage"
+                />
             </div>
         </div>
 
@@ -1299,6 +1374,7 @@ const daysWindow = ref(30);
 const polis = ref([]);
 const alerts = ref([]);
 const uninsuredGaps = ref([]);
+const excludedArmada = ref([]);
 const klaimList = ref([]);
 const armada = ref([]);
 const masters = reactive({ jenis_asuransi: [], perusahaan_asuransi: [], agen_asuransi: [] });
@@ -1464,6 +1540,23 @@ const displayedUninsuredGaps = computed(() =>
     })
 );
 
+const filteredExcludedArmada = computed(() => {
+    const q = gapSearch.value.trim().toLowerCase();
+    return excludedArmada.value.filter((u) => {
+        if (peringatanArmadaId.value && u.armada_id !== peringatanArmadaId.value) return false;
+        if (peringatanKategori.value === 'crane' && !u.is_crane) return false;
+        if (peringatanKategori.value === 'kapal' && u.is_crane) return false;
+        if (q) {
+            const hay = [u.kode, u.nama, u.tipe_label, u.serial_number, u.lokasi]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+});
+
 const armadaOptions = computed(() =>
     armada.value.map((a) => ({
         value: a.id,
@@ -1546,6 +1639,7 @@ function slicePage(list, pageRef) {
 const paginatedPolis = computed(() => slicePage(filteredPolis.value, polisPage));
 const paginatedAlerts = computed(() => slicePage(filteredAlerts.value, alertsPage));
 const paginatedGaps = computed(() => slicePage(displayedUninsuredGaps.value, gapsPage));
+const paginatedExcluded = computed(() => slicePage(filteredExcludedArmada.value, gapsPage));
 const paginatedKlaim = computed(() => slicePage(klaimList.value, klaimPage));
 const paginatedPerusahaan = computed(() => slicePage(filteredPerusahaan.value, perusahaanPage));
 
@@ -2165,10 +2259,31 @@ async function load() {
     polis.value = res.polis || [];
     alerts.value = res.alerts || [];
     uninsuredGaps.value = res.uninsured_gaps || [];
+    excludedArmada.value = res.excluded_armada || [];
     klaimList.value = res.klaim || [];
     armada.value = res.armada || [];
     Object.assign(summary, res.summary || {});
     Object.assign(masters, res.masters || {});
+}
+
+async function toggleUnitPerluAsuransi(unit, perluAsuransi) {
+    const label = `${unit.kode} — ${unit.nama}`;
+    const confirmMsg = perluAsuransi
+        ? `Aktifkan kembali pantauan asuransi untuk unit "${label}"?`
+        : `Tandai unit "${label}" tidak perlu asuransi agar tidak muncul di daftar peringatan/gap?`;
+    if (!window.confirm(confirmMsg)) return;
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest(`/api/asuransi/armada/${unit.armada_id}/perlu-asuransi`, {
+            method: 'PATCH',
+            body: JSON.stringify({ perlu_asuransi: perluAsuransi }),
+        });
+        notice.value = res.message;
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message;
+    }
 }
 
 onMounted(() => {
