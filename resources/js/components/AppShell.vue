@@ -450,12 +450,21 @@
             </main>
         </div>
 
-        <!-- Modal Ganti Password (Self-Service) -->
-        <div v-if="showPwModal" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+        <!-- Modal Ganti Password (Self-Service / Wajib Ganti Password) -->
+        <div v-if="showPwModal || forceChangePassword" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
             <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="border-b border-slate-200 pb-3">
-                    <h3 class="text-sm font-bold text-slate-900">Ganti Password Akun</h3>
+                    <h3 class="text-sm font-bold text-slate-900">
+                        {{ forceChangePassword ? 'Wajib Ganti Password' : 'Ganti Password Akun' }}
+                    </h3>
                     <p class="text-xs text-slate-500">{{ authStore.user?.name }} ({{ authStore.user?.username }})</p>
+                </div>
+
+                <div
+                    v-if="forceChangePassword"
+                    class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"
+                >
+                    Akun Anda baru dibuat atau password baru saja direset oleh Admin. Silakan buat password baru terlebih dahulu sebelum melanjutkan.
                 </div>
 
                 <div v-if="pwNotice" class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
@@ -488,7 +497,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (min. 8 karakter)</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (min. 8 karakter, huruf besar, kecil &amp; angka)</label>
                         <div class="relative">
                             <input
                                 v-model="pwForm.new_password"
@@ -533,11 +542,20 @@
 
                     <div class="flex justify-end gap-2 pt-2">
                         <button
+                            v-if="!forceChangePassword"
                             type="button"
                             @click="showPwModal = false"
                             class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Batal
+                        </button>
+                        <button
+                            v-else
+                            type="button"
+                            @click="authStore.logout()"
+                            class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Keluar
                         </button>
                         <button
                             type="submit"
@@ -643,6 +661,7 @@ function closeSidebar() {
     }
 }
 const showPwModal = ref(false);
+const forceChangePassword = computed(() => Boolean(authStore.user?.must_change_password));
 const pwSaving = ref(false);
 const pwNotice = ref('');
 const pwError = ref('');
@@ -671,10 +690,19 @@ async function submitChangePassword() {
             method: 'POST',
             body: JSON.stringify(pwForm),
         });
+        if (res.user) {
+            authStore.user = res.user;
+        } else if (authStore.user) {
+            authStore.user.must_change_password = false;
+        }
         pwNotice.value = res.message;
         pwForm.current_password = '';
         pwForm.new_password = '';
         pwForm.new_password_confirmation = '';
+        if (showPwModal.value === false) {
+            // Forced change completed: reload current route data cleanly
+            window.location.reload();
+        }
     } catch (e) {
         pwError.value = e.message || 'Gagal mengganti password.';
     } finally {

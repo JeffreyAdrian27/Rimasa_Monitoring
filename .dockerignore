@@ -1,8 +1,10 @@
 .git
 .github
+.agents
 .env
 .env.*
 !.env.example
+database/sql/*.sql
 node_modules
 vendor
 public/build

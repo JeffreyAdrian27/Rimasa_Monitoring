@@ -9,6 +9,7 @@ use App\Models\Page;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 /**
  * Seeds ONLY essential application structure (pages, dropdown references, and initial admin)
@@ -47,13 +48,23 @@ class ProductionBaseSeeder extends Seeder
 
         // Default Admin (only created if no users exist yet)
         if (User::count() === 0) {
+            $configuredPassword = env('ADMIN_DEFAULT_PASSWORD');
+            $initialPassword = is_string($configuredPassword) && trim($configuredPassword) !== ''
+                ? $configuredPassword
+                : Str::password(16);
+
             User::create([
                 'name' => 'Administrator Rimasa',
                 'username' => 'admin',
-                'password' => Hash::make(env('ADMIN_DEFAULT_PASSWORD', 'password')),
+                'password' => Hash::make($initialPassword),
                 'role_type' => 'admin',
                 'is_active' => true,
+                'must_change_password' => true,
             ]);
+
+            if (! is_string($configuredPassword) || trim($configuredPassword) === '') {
+                $this->command?->warn("Initial admin created with generated password (please change immediately): {$initialPassword}");
+            }
         }
 
         // Essential dropdown references

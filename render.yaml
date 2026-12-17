@@ -40,7 +40,11 @@ services:
       - key: SESSION_DRIVER
         value: database
       - key: SESSION_LIFETIME
+        value: "720"
+      - key: SESSION_IDLE_TIMEOUT
         value: "600"
+      - key: SESSION_ENCRYPT
+        value: "true"
       - key: SESSION_EXPIRE_ON_CLOSE
         value: "true"
       - key: SESSION_SECURE_COOKIE

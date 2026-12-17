@@ -27,6 +27,41 @@ class SecurityHeaders
         $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
+        // Content-Security-Policy (compatible with Vue, Tailwind, PDF.js worker & blob/data previews)
+        $frameAncestors = $isInlinePreview ? "'self'" : "'none'";
+        if (app()->isLocal()) {
+            $csp = implode('; ', [
+                "default-src 'self'",
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:* http://127.0.0.1:*",
+                "style-src 'self' 'unsafe-inline' http://localhost:* http://127.0.0.1:*",
+                "img-src 'self' data: blob:",
+                "font-src 'self' data:",
+                "connect-src 'self' data: blob: ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*",
+                "worker-src 'self' blob:",
+                "frame-src 'self' blob:",
+                "object-src 'none'",
+                "base-uri 'self'",
+                "form-action 'self'",
+                "frame-ancestors {$frameAncestors}",
+            ]);
+        } else {
+            $csp = implode('; ', [
+                "default-src 'self'",
+                "script-src 'self'",
+                "style-src 'self' 'unsafe-inline'",
+                "img-src 'self' data: blob:",
+                "font-src 'self' data:",
+                "connect-src 'self' data: blob:",
+                "worker-src 'self' blob:",
+                "frame-src 'self' blob:",
+                "object-src 'none'",
+                "base-uri 'self'",
+                "form-action 'self'",
+                "frame-ancestors {$frameAncestors}",
+            ]);
+        }
+        $response->headers->set('Content-Security-Policy', $csp);
+
         if ($request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }

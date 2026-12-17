@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
@@ -59,7 +60,7 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        $absoluteMinutes = (int) config('session.lifetime', 600);
+        $absoluteMinutes = max((int) config('session.lifetime', 720), (int) config('session.idle_timeout', 600));
 
         $userSession = UserSession::updateOrCreate(
             ['session_id' => $request->session()->getId()],
@@ -126,9 +127,18 @@ class AuthController extends Controller
 
         $data = $request->validate([
             'current_password' => ['required', 'string'],
-            'new_password' => ['required', 'string', 'min:8', 'max:200', 'confirmed', 'different:current_password'],
+            'new_password' => [
+                'required',
+                'string',
+                'max:200',
+                'confirmed',
+                'different:current_password',
+                Password::min(8)->mixedCase()->numbers(),
+            ],
         ], [
             'new_password.min' => 'Password baru minimal 8 karakter.',
+            'new_password.mixed' => 'Password baru harus mengandung huruf besar dan huruf kecil.',
+            'new_password.numbers' => 'Password baru harus mengandung minimal 1 angka.',
             'new_password.confirmed' => 'Konfirmasi password baru tidak cocok.',
             'new_password.different' => 'Password baru harus berbeda dari password lama.',
         ]);
@@ -140,10 +150,22 @@ class AuthController extends Controller
         }
 
         $user->password = Hash::make($data['new_password']);
+        $user->must_change_password = false;
         $user->save();
 
-        // Revoke all other active sessions for this user except the current session
+        // Regenerate current session ID (anti-session fixation) & sync tracked user_session
         $currentUserSessionId = $request->session()->get('user_session_id');
+        $request->session()->regenerate();
+        if ($currentUserSessionId) {
+            UserSession::where('id', $currentUserSessionId)
+                ->where('user_id', $user->id)
+                ->update([
+                    'session_id' => $request->session()->getId(),
+                    'last_activity_at' => now(),
+                ]);
+        }
+
+        // Revoke all other active sessions for this user except the current session
         UserSession::where('user_id', $user->id)
             ->whereNull('revoked_at')
             ->when($currentUserSessionId, fn ($q) => $q->where('id', '!=', $currentUserSessionId))
@@ -154,7 +176,10 @@ class AuthController extends Controller
             'self_service' => true,
         ], $user->id, $request->ip());
 
-        return response()->json(['message' => 'Password berhasil diperbarui. Sesi perangkat lain telah diputus.']);
+        return response()->json([
+            'message' => 'Password berhasil diperbarui. Sesi perangkat lain telah diputus.',
+            'user' => $this->formatUser($user),
+        ]);
     }
 
     private function formatUser(User $user): array
@@ -166,6 +191,7 @@ class AuthController extends Controller
             'role_type' => $user->role_type,
             'is_admin' => $user->isAdmin(),
             'can_be_approver' => $user->canBeApprover(),
+            'must_change_password' => (bool) $user->must_change_password,
         ];
     }
 }

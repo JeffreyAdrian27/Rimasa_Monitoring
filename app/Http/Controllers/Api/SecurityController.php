@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class SecurityController extends Controller
 {
@@ -39,8 +40,12 @@ class SecurityController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:60', 'alpha_dash', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'max:200', Password::min(8)->mixedCase()->numbers()],
             'role_type' => ['nullable', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
+        ], [
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
 
         $user = User::create([
@@ -49,6 +54,7 @@ class SecurityController extends Controller
             'password' => Hash::make($data['password']),
             'role_type' => $data['role_type'] ?? 'pegawai',
             'is_active' => true,
+            'must_change_password' => true,
         ]);
 
         AuditLog::record('create_user', 'pengaturan', 'User', (string) $user->id, null, [
@@ -66,8 +72,22 @@ class SecurityController extends Controller
             'username' => ['sometimes', 'required', 'string', 'max:60', 'alpha_dash', Rule::unique('users', 'username')->ignore($user->id)],
             'role_type' => ['sometimes', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
             'is_active' => ['sometimes', 'boolean'],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', 'max:200', Password::min(8)->mixedCase()->numbers()],
+        ], [
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
+
+        $isSelf = $request->user() && $request->user()->id === $user->id;
+        if ($isSelf) {
+            if (array_key_exists('is_active', $data) && ! (bool) $data['is_active']) {
+                return response()->json(['message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.'], 422);
+            }
+            if (isset($data['role_type']) && $user->isAdmin() && $data['role_type'] !== 'admin') {
+                return response()->json(['message' => 'Anda tidak dapat menurunkan role Admin pada akun Anda sendiri.'], 422);
+            }
+        }
 
         $old = [
             'name' => $user->name,
@@ -75,6 +95,8 @@ class SecurityController extends Controller
             'role_type' => $user->role_type,
             'is_active' => $user->is_active,
         ];
+
+        $roleChanged = isset($data['role_type']) && $data['role_type'] !== $user->role_type;
 
         if (isset($data['name'])) {
             $user->name = trim($data['name']);
@@ -90,11 +112,14 @@ class SecurityController extends Controller
         }
         if (! empty($data['password'])) {
             $user->password = Hash::make($data['password']);
+            if (! $isSelf) {
+                $user->must_change_password = true;
+            }
         }
         $user->save();
 
-        // Force logout all sessions if deactivated or password reset
-        if (! $user->is_active || ! empty($data['password'])) {
+        // Force logout all sessions if deactivated, password reset, or role changed
+        if (! $user->is_active || ! empty($data['password']) || $roleChanged) {
             $this->revokeAllUserSessions($user->id);
         }
 
@@ -139,18 +164,41 @@ class SecurityController extends Controller
             );
         }
 
+        $newSnapshot = $user->fresh()->resolvedPermissions();
+
+        // Revoke active sessions if any previously granted permission was revoked
+        $permissionRevoked = false;
+        foreach ($oldSnapshot as $pageKey => $oldPerm) {
+            $newPerm = $newSnapshot[$pageKey] ?? [];
+            foreach (['can_view', 'can_create', 'can_edit', 'can_delete', 'can_approve'] as $flag) {
+                if (! empty($oldPerm[$flag]) && empty($newPerm[$flag])) {
+                    $permissionRevoked = true;
+                    break 2;
+                }
+            }
+        }
+        if ($permissionRevoked && (! $request->user() || $request->user()->id !== $user->id)) {
+            $this->revokeAllUserSessions($user->id);
+        }
+
         AuditLog::record(
             'update_permissions',
             'hak_akses',
             'User',
             (string) $user->id,
             ['summary' => count($oldSnapshot) . ' pages'],
-            ['updated_by' => $request->user()->username, 'target_user' => $user->username]
+            [
+                'updated_by' => $request->user()->username,
+                'target_user' => $user->username,
+                'sessions_revoked' => $permissionRevoked,
+            ]
         );
 
         return response()->json([
-            'message' => 'Hak akses halaman berhasil disimpan.',
-            'permissions' => $user->fresh()->resolvedPermissions(),
+            'message' => $permissionRevoked
+                ? 'Hak akses halaman berhasil disimpan. Sesi aktif user telah diputus.'
+                : 'Hak akses halaman berhasil disimpan.',
+            'permissions' => $newSnapshot,
         ]);
     }
 

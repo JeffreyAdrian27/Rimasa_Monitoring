@@ -32,7 +32,7 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 600),
+    'lifetime' => (int) env('SESSION_LIFETIME', 720),
 
     'idle_timeout' => (int) env('SESSION_IDLE_TIMEOUT', 600),
 
@@ -49,7 +49,7 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    'encrypt' => env('SESSION_ENCRYPT', true),
 
     /*
     |--------------------------------------------------------------------------

@@ -31,23 +31,38 @@ class ValidateActiveSession
 
         $idleMinutes = (int) config('session.idle_timeout', 600);
 
-        if ($tracked) {
-            $isRevoked = $tracked->revoked_at !== null;
-            $isAbsoluteExpired = $tracked->expires_at && $tracked->expires_at->isPast();
-            $isIdleExpired = $tracked->last_activity_at && $tracked->last_activity_at->diffInMinutes(now()) >= $idleMinutes;
+        // Fail-closed: reject if tracked session record does not exist in user_sessions
+        if (! $tracked) {
+            return $this->terminateAndReject($request, 'expired');
+        }
 
-            if ($isRevoked || $isAbsoluteExpired || $isIdleExpired) {
-                if (! $isRevoked) {
-                    $tracked->update(['revoked_at' => now()]);
-                }
+        $isRevoked = $tracked->revoked_at !== null;
+        $isAbsoluteExpired = $tracked->expires_at && $tracked->expires_at->isPast();
+        $isIdleExpired = $tracked->last_activity_at && $tracked->last_activity_at->diffInMinutes(now()) >= $idleMinutes;
 
-                return $this->terminateAndReject($request, $isRevoked ? 'revoked' : 'expired');
+        if ($isRevoked || $isAbsoluteExpired || $isIdleExpired) {
+            if (! $isRevoked) {
+                $tracked->update(['revoked_at' => now()]);
             }
 
-            $tracked->update([
-                'last_activity_at' => now(),
-                'expires_at' => now()->addMinutes($idleMinutes),
-            ]);
+            return $this->terminateAndReject($request, $isRevoked ? 'revoked' : 'expired');
+        }
+
+        // Update idle heartbeat only; keep absolute expires_at fixed from login time
+        $tracked->update([
+            'last_activity_at' => now(),
+        ]);
+
+        // Enforce mandatory password change before accessing operational APIs
+        if (
+            $user->must_change_password
+            && ($request->is('api/*') || $request->is('files/*'))
+            && ! $request->is('api/auth/me', 'api/auth/logout', 'api/auth/change-password')
+        ) {
+            return response()->json([
+                'message' => 'Anda wajib mengganti password terlebih dahulu sebelum menggunakan sistem.',
+                'must_change_password' => true,
+            ], 403);
         }
 
         return $next($request);
