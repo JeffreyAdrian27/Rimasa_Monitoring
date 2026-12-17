@@ -33,6 +33,7 @@ const routes = [
     { path: '/potongan/klaim', name: 'potongan-klaim', component: PayrollPage, props: { section: 'klaim' }, meta: { pageKey: 'potongan_klaim' } },
     { path: '/penggajian', name: 'penggajian', component: PayrollPage, props: { section: 'slip' }, meta: { pageKey: 'slip_gaji' } },
     { path: '/penggajian/rekap', name: 'penggajian-rekap', component: PayrollPage, props: { section: 'rekap' }, meta: { pageKey: 'rekap_gaji' } },
+    { path: '/penggajian/tunjangan-rekap', name: 'penggajian-rekap-tunjangan', component: PayrollPage, props: { section: 'rekap_tunjangan' }, meta: { pageKey: 'rekap_tunjangan' } },
     { path: '/penggajian/resign', name: 'penggajian-resign', component: ResignSettlementPage, meta: { pageKey: 'resign_settlement', title: 'Final Settlement (Resign)' } },
     { path: '/dokumen', name: 'dokumen', component: DokumenPage, props: { section: 'list' }, meta: { pageKey: 'master_dokumen', title: 'Daftar Dokumen' } },
     { path: '/dokumen/kelengkapan', name: 'dokumen-kelengkapan', component: DokumenPage, props: { section: 'checklist' }, meta: { pageKey: 'master_dokumen', title: 'Sertifikat Wajib per Kapal' } },

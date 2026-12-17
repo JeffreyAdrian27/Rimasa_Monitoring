@@ -901,6 +901,7 @@ function iconFor(key) {
         potongan_klaim: ReceiptText,
         slip_gaji: Wallet,
         rekap_gaji: FileSpreadsheet,
+        rekap_tunjangan: Coins,
         resign_settlement: UserMinus,
         master_dokumen: FileText,
         master_asuransi: ShieldAlert,

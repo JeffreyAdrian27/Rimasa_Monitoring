@@ -388,6 +388,211 @@
             </div>
         </div>
 
+        <!-- SECTION 1C: REKAP TUNJANGAN SEMUA CREW -->
+        <div v-if="section === 'rekap_tunjangan'" class="space-y-5">
+            <!-- Ringkasan Total Tunjangan -->
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-slate-500 uppercase">Jumlah Crew</div>
+                    <div class="text-xl font-bold text-slate-900 mt-1 tabular-nums">{{ filteredRekapSlips.length }} Crew</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-sky-700 uppercase">Total Tunjangan Proyek</div>
+                    <div class="text-xl font-bold text-sky-700 mt-1 tabular-nums">{{ formatRupiah(rekapTunjanganSummary.proyek) }}</div>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-emerald-700 uppercase">Total Tunjangan Tambahan</div>
+                    <div class="text-xl font-bold text-emerald-700 mt-1 tabular-nums">{{ formatRupiah(rekapTunjanganSummary.tambahan) }}</div>
+                </div>
+                <div class="bg-slate-900 text-white rounded-xl p-4">
+                    <div class="text-[11px] font-medium text-slate-300 uppercase">Total Semua Tunjangan</div>
+                    <div class="text-xl font-bold mt-1 tabular-nums">{{ formatRupiah(rekapTunjanganSummary.total) }}</div>
+                </div>
+            </div>
+
+            <!-- Filter Bar Rekap Tunjangan -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
+                <div class="flex flex-wrap items-end gap-3 w-full sm:w-auto">
+                    <div class="w-full sm:w-auto sm:min-w-[250px]">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Periode Cut Off</label>
+                        <SearchableSelect
+                            v-model="slipPeriodeFilter"
+                            :options="periodeOptionsFull"
+                            placeholder="Semua Periode"
+                            :empty-value="''"
+                            compact
+                        />
+                    </div>
+                    <div class="w-full sm:w-auto sm:min-w-[200px]">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
+                        <SearchableSelect
+                            v-model="rekapArmadaFilter"
+                            :options="armadaFilterOptions"
+                            placeholder="Semua Armada"
+                            :empty-value="0"
+                            compact
+                        />
+                    </div>
+                    <div class="w-full sm:w-auto sm:min-w-[220px]">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari NIK / Nama / Jabatan Crew</label>
+                        <input
+                            v-model="rekapSearch"
+                            type="text"
+                            placeholder="Ketik NIK atau nama crew..."
+                            class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        />
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <router-link
+                        v-if="authStore.can('slip_gaji', 'view')"
+                        to="/penggajian"
+                        class="px-3 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                    >
+                        ← Cut Off Penggajian
+                    </router-link>
+                    <button
+                        type="button"
+                        @click="exportRekapTunjanganExcelSmart"
+                        :disabled="filteredRekapSlips.length === 0"
+                        class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                        :class="
+                            selectedRekapSlips.length > 0
+                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                                : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                        "
+                    >
+                        <Download class="w-3.5 h-3.5" />
+                        <span>
+                            {{
+                                selectedRekapSlips.length > 0
+                                    ? `Export Excel Terpilih (${selectedRekapSlips.length})`
+                                    : 'Export Excel Tunjangan'
+                            }}
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Rincian Tunjangan Semua Crew -->
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900">Rincian Tunjangan per Crew</h3>
+                        <p class="text-xs text-slate-500">Centang crew tertentu untuk <strong>Export Excel Terpilih</strong>, atau export semua / per crew.</p>
+                    </div>
+                    <div v-if="selectedRekapSlipIds.length" class="flex items-center gap-2 text-xs">
+                        <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold tabular-nums">
+                            {{ selectedRekapSlipIds.length }} crew terpilih
+                        </span>
+                        <button
+                            type="button"
+                            @click="selectedRekapSlipIds = []"
+                            class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium cursor-pointer"
+                        >
+                            Kosongkan
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left align-top">
+                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-3 py-3 w-10 text-center">
+                                    <input
+                                        type="checkbox"
+                                        :checked="allFilteredRekapSelected"
+                                        @change="toggleAllFilteredRekap"
+                                        title="Pilih semua crew yang tampil"
+                                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                </th>
+                                <th class="px-4 py-3 w-64">Crew &amp; Periode</th>
+                                <th class="px-4 py-3">Rincian Tunjangan yang Didapat</th>
+                                <th class="px-4 py-3 text-right w-44">Total Tunjangan</th>
+                                <th class="px-4 py-3 text-right w-28">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr
+                                v-for="s in filteredRekapSlips"
+                                :key="s.id"
+                                class="transition-colors"
+                                :class="selectedRekapSlipIds.includes(s.id) ? 'bg-emerald-50/40' : 'hover:bg-slate-50/70'"
+                            >
+                                <td class="px-3 py-3 text-center align-top">
+                                    <input
+                                        type="checkbox"
+                                        :checked="selectedRekapSlipIds.includes(s.id)"
+                                        @change="toggleRekapSlip(s.id)"
+                                        class="mt-1 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                                    />
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <div class="font-semibold text-sm text-slate-900">{{ s.crew?.nama || '-' }}</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        <span class="font-mono">{{ s.crew?.pin || s.crew?.nik || '-' }}</span> · {{ s.crew?.jabatan?.nama || '-' }}
+                                    </div>
+                                    <div class="inline-block mt-1.5 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                        {{ s.periode?.nama || '-' }}
+                                    </div>
+                                    <div v-if="s.crew?.nama_bank || s.crew?.no_rekening" class="text-[10px] text-slate-400 mt-1">
+                                        {{ s.crew?.nama_bank }} · {{ s.crew?.no_rekening }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 align-top">
+                                    <div class="space-y-1">
+                                        <div
+                                            v-for="d in slipTunjanganItems(s)"
+                                            :key="d.id"
+                                            class="flex items-center justify-between gap-4 border-b border-slate-100 pb-1 last:border-b-0"
+                                        >
+                                            <span class="text-slate-700">{{ d.komponen }}</span>
+                                            <span class="tabular-nums font-medium text-slate-900 whitespace-nowrap">{{ formatRupiah(d.nominal) }}</span>
+                                        </div>
+                                        <div v-if="!slipTunjanganItems(s).length" class="text-slate-400 italic">
+                                            Tidak ada tunjangan pada periode ini
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-right align-top">
+                                    <div class="text-sm font-bold text-emerald-700 tabular-nums">
+                                        {{ formatRupiah(slipTotalTunjangan(s)) }}
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-right align-top whitespace-nowrap">
+                                    <button
+                                        type="button"
+                                        @click="exportCrewTunjanganExcel(s)"
+                                        title="Export Excel tunjangan crew ini"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold cursor-pointer"
+                                    >
+                                        <Download class="w-3 h-3" />
+                                        Excel
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredRekapSlips.length">
+                                <td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">
+                                    Belum ada data tunjangan untuk filter ini. Silakan klik <strong>Hitung Slip Gaji</strong> di menu Cut Off Penggajian.
+                                </td>
+                            </tr>
+                        </tbody>
+                        <tfoot v-if="filteredRekapSlips.length" class="bg-slate-900 text-white font-bold text-xs">
+                            <tr>
+                                <td colspan="2" class="px-4 py-3">GRAND TOTAL ({{ filteredRekapSlips.length }} Crew)</td>
+                                <td class="px-4 py-3 text-right tabular-nums text-sky-300">
+                                    Proyek: {{ formatRupiah(rekapTunjanganSummary.proyek) }} · Tambahan: {{ formatRupiah(rekapTunjanganSummary.tambahan) }}
+                                </td>
+                                <td class="px-4 py-3 text-right tabular-nums text-base text-emerald-300">{{ formatRupiah(rekapTunjanganSummary.total) }}</td>
+                                <td class="px-4 py-3"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- SECTION 2: TUNJANGAN CREW (GAJI POKOK & UPAH HARIAN DISABLED) -->
         <div v-if="section === 'tunjangan'" class="grid lg:grid-cols-3 gap-6">
             <!-- Daftar Crew -->
@@ -1929,6 +2134,60 @@ async function exportSelectedRekapExcel() {
     await exportRekapGajiXlsx(
         chosen,
         `rekap-gaji-terpilih-${slugPeriode}.xlsx`,
+        periodeLabel,
+        selectedRekapArmadaTitle()
+    );
+}
+
+function slipTunjanganItems(slip) {
+    return (slip?.details || []).filter(
+        (d) => d.jenis === 'pendapatan' && !/^Upah Harian/i.test(String(d.komponen || '').trim())
+    );
+}
+
+function slipTotalTunjangan(slip) {
+    return slipTunjanganItems(slip).reduce((sum, d) => sum + Number(d.nominal || 0), 0);
+}
+
+const rekapTunjanganSummary = computed(() => {
+    return filteredRekapSlips.value.reduce(
+        (acc, s) => {
+            for (const d of slipTunjanganItems(s)) {
+                const nom = Number(d.nominal || 0);
+                if (/^Tunjangan Proyek/i.test(String(d.komponen || '').trim())) {
+                    acc.proyek += nom;
+                } else {
+                    acc.tambahan += nom;
+                }
+                acc.total += nom;
+            }
+            return acc;
+        },
+        { proyek: 0, tambahan: 0, total: 0 }
+    );
+});
+
+async function exportCrewTunjanganExcel(slip) {
+    if (!slip) return;
+    const slugCrew = String(slip.crew?.nama || 'crew').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const slugPeriode = String(slip.periode?.nama || 'periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const periodeLabel = slip.periode ? formatPeriodeRangeId(slip.periode) : '-';
+    const armadaTitle = slip.crew?.armada ? (slip.crew.armada.nama || slip.crew.armada.kode) : 'Rumah / HO';
+    const { exportRekapTunjanganXlsx } = await import('@/utils/payrollExcel');
+    await exportRekapTunjanganXlsx([slip], `rekap-tunjangan-${slugCrew}-${slugPeriode}.xlsx`, periodeLabel, armadaTitle);
+}
+
+async function exportRekapTunjanganExcelSmart() {
+    const target = selectedRekapSlips.value.length > 0 ? selectedRekapSlips.value : filteredRekapSlips.value;
+    if (!target.length) return;
+    const selectedP = periodes.value.find((p) => String(p.id) === slipPeriodeFilter.value);
+    const slugPeriode = String(selectedP?.nama || 'semua-periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const suffix = selectedRekapSlips.value.length > 0 ? '-terpilih' : '';
+    const periodeLabel = selectedP ? formatPeriodeRangeId(selectedP) : '';
+    const { exportRekapTunjanganXlsx } = await import('@/utils/payrollExcel');
+    await exportRekapTunjanganXlsx(
+        target,
+        `rekap-tunjangan${suffix}-${slugPeriode}.xlsx`,
         periodeLabel,
         selectedRekapArmadaTitle()
     );

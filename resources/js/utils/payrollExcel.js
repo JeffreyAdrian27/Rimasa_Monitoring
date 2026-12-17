@@ -167,39 +167,23 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
 
     const parsed = slipList.map(parseSlipRow);
 
-    // Collect dynamic extra allowance column names across all exported slips
-    const extraColsSet = new Set();
     let hasPengurangLain = false;
     for (const row of parsed) {
-        for (const k of Object.keys(row.extraPendapatan)) {
-            extraColsSet.add(k);
-        }
         if (row.pengurangLain > 0) hasPengurangLain = true;
     }
-    const extraPendapatanCols = Array.from(extraColsSet);
 
-    // Build column definitions grouped by section
+    // Build column definitions grouped by section (tanpa Armada & tanpa Tunjangan; Tunjangan di export Rekap Tunjangan)
     const infoCols = [
         { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
         { header: 'NIK', key: 'nik', width: 20, align: 'left', type: 'text' },
         { header: 'Nama Crew', key: 'nama', width: 26, align: 'left', type: 'text' },
         { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
-        { header: 'Armada', key: 'armada', width: 20, align: 'left', type: 'text' },
     ];
 
     const pendapatanCols = [
         { header: 'Hari Kerja', key: 'hari_kerja', width: 12, align: 'center', type: 'text' },
-        { header: 'Upah Harian (Rp)', key: 'upah_harian', width: 17, align: 'right', type: 'currency', sumInRow: 'pendapatan' },
-        { header: 'Tunj. Proyek (Rp)', key: 'tunj_proyek', width: 17, align: 'right', type: 'currency', sumInRow: 'pendapatan' },
-        ...extraPendapatanCols.map((name, idx) => ({
-            header: `${name} (Rp)`,
-            key: `extra_pend_${idx}`,
-            extraName: name,
-            width: Math.max(16, Math.min(24, name.length + 6)),
-            align: 'right',
-            type: 'currency',
-            sumInRow: 'pendapatan',
-        })),
+        { header: 'Basic (Rp)', key: 'basic', width: 17, align: 'right', type: 'currency' },
+        { header: 'Basic / Hari Kerja (Rp)', key: 'upah_harian', width: 20, align: 'right', type: 'currency', sumInRow: 'pendapatan' },
         { header: 'Total Pendapatan (Rp)', key: 'total_pendapatan', width: 19, align: 'right', type: 'currency', isSubtotal: 'pendapatan' },
     ];
 
@@ -375,21 +359,17 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     parsed.forEach((item, idx) => {
         const rowNum = dataStartRow + idx;
         const s = item.slip;
-        const armadaLabel = s.crew?.armada ? (s.crew.armada.nama || s.crew.armada.kode) : 'Rumah / HO';
-
         const rowValues = {
             no: idx + 1,
-            periode: s.periode?.nama || '-',
             nik: String(s.crew?.pin || '-'),
             nama: s.crew?.nama || '-',
             jabatan: s.crew?.jabatan?.nama || '-',
-            armada: armadaLabel,
             bank: s.crew?.nama_bank || '-',
             norek: String(s.crew?.no_rekening || '-'),
             atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
             hari_kerja: item.hariKerja,
+            basic: Number(s.crew?.gaji_pokok || 0),
             upah_harian: item.upahHarian,
-            tunj_proyek: item.tunjanganProyek,
             bpjs_tk: item.bpjsTk,
             bpjs_kes: item.bpjsKes,
             kasbon: item.kasbon,
@@ -400,10 +380,6 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             keterangan: item.notes || '-',
         };
 
-        extraPendapatanCols.forEach((name, eIdx) => {
-            rowValues[`extra_pend_${eIdx}`] = item.extraPendapatan[name] || 0;
-        });
-
         const firstPendL = colLetter(pendNumericCols[0].colNum);
         const lastPendL = colLetter(pendNumericCols[pendNumericCols.length - 1].colNum);
         const firstPengL = colLetter(pengNumericCols[0].colNum);
@@ -411,17 +387,20 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         const totPendL = colLetter(totalPendColNum);
         const totPengL = colLetter(totalPengColNum);
 
+        const totalPendBasicOnly = item.upahHarian;
+        const totalPengVal = Number(s.total_pengurang || 0);
+
         rowValues.total_pendapatan = {
             formula: `SUM(${firstPendL}${rowNum}:${lastPendL}${rowNum})`,
-            result: Number(s.total_pendapatan || 0),
+            result: totalPendBasicOnly,
         };
         rowValues.total_pengurang = {
             formula: `SUM(${firstPengL}${rowNum}:${lastPengL}${rowNum})`,
-            result: Number(s.total_pengurang || 0),
+            result: totalPengVal,
         };
         rowValues.gaji_bersih = {
             formula: `MAX(0,${totPendL}${rowNum}-${totPengL}${rowNum})`,
-            result: Number(s.gaji_bersih || 0),
+            result: Math.max(0, totalPendBasicOnly - totalPengVal),
         };
 
         const excelRow = ws.addRow(rowValues);
@@ -485,6 +464,264 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     };
 
     // Generate & download .xlsx
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePeriode = '', armadaTitle = '') {
+    if (!slipList || !slipList.length) return;
+
+    const parsed = slipList.map(parseSlipRow);
+
+    const extraColsSet = new Set();
+    for (const row of parsed) {
+        for (const k of Object.keys(row.extraPendapatan)) {
+            extraColsSet.add(k);
+        }
+    }
+    const extraPendapatanCols = Array.from(extraColsSet);
+
+    const infoCols = [
+        { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
+        { header: 'NIK', key: 'nik', width: 20, align: 'left', type: 'text' },
+        { header: 'Nama Crew', key: 'nama', width: 26, align: 'left', type: 'text' },
+        { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
+    ];
+
+    const tunjCols = [
+        { header: 'Hari Kerja', key: 'hari_kerja', width: 12, align: 'center', type: 'text' },
+        { header: 'Tunj. Proyek (Rp)', key: 'tunj_proyek', width: 18, align: 'right', type: 'currency', sumInRow: 'tunjangan' },
+        ...extraPendapatanCols.map((name, idx) => ({
+            header: `${name} (Rp)`,
+            key: `extra_tunj_${idx}`,
+            extraName: name,
+            width: Math.max(17, Math.min(25, name.length + 6)),
+            align: 'right',
+            type: 'currency',
+            sumInRow: 'tunjangan',
+        })),
+        { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 20, align: 'right', type: 'currency', isTotal: true },
+    ];
+
+    const bankCols = [
+        { header: 'Bank', key: 'bank', width: 13, align: 'left', type: 'text' },
+        { header: 'No. Rekening', key: 'norek', width: 19, align: 'left', type: 'text' },
+        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 24, align: 'left', type: 'text' },
+    ];
+
+    const allCols = [...infoCols, ...tunjCols, ...bankCols];
+    const totalColCount = allCols.length;
+    const infoEnd = infoCols.length;
+    const tunjStart = infoEnd + 1;
+    const tunjEnd = infoEnd + tunjCols.length;
+    const bankStart = tunjEnd + 1;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Rimasa Monitoring';
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet('Rekap Tunjangan', {
+        views: [{ state: 'frozen', xSplit: 3, ySplit: 7 }],
+        pageSetup: {
+            orientation: 'landscape',
+            paperSize: 9,
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 0,
+        },
+    });
+
+    ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
+
+    // Row 1: Title
+    ws.mergeCells(1, 1, 1, totalColCount);
+    const titleCell = ws.getCell(1, 1);
+    titleCell.value = 'REKAP TUNJANGAN CREW PROYEK';
+    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(1).height = 26;
+
+    // Row 2: ARMADA
+    const uniqueArmadas = Array.from(
+        new Set(slipList.map((s) => (s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'Rumah / HO')).filter(Boolean))
+    );
+    const resolvedArmada =
+        armadaTitle ||
+        (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
+    ws.mergeCells(2, 1, 2, 2);
+    ws.mergeCells(2, 3, 2, totalColCount);
+    const armadaLabelCell = ws.getCell(2, 1);
+    armadaLabelCell.value = 'ARMADA';
+    armadaLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    armadaLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    const armadaValCell = ws.getCell(2, 3);
+    armadaValCell.value = `: ${resolvedArmada}`;
+    armadaValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    armadaValCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(2).height = 22;
+
+    // Row 3: Periode Gaji
+    const uniquePeriodeObjs = [];
+    const seenPid = new Set();
+    for (const s of slipList) {
+        if (s.periode && !seenPid.has(s.periode.id)) {
+            seenPid.add(s.periode.id);
+            uniquePeriodeObjs.push(s.periode);
+        }
+    }
+    const periodeText =
+        subtitlePeriode ||
+        (uniquePeriodeObjs.length === 1
+            ? formatPeriodeRangeLabel(uniquePeriodeObjs[0])
+            : uniquePeriodeObjs.length > 1
+                ? 'Semua Periode'
+                : '-');
+    ws.mergeCells(3, 1, 3, 2);
+    ws.mergeCells(3, 3, 3, totalColCount);
+    const periodeLabelCell = ws.getCell(3, 1);
+    periodeLabelCell.value = 'Periode Gaji';
+    periodeLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    periodeLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    const periodeValCell = ws.getCell(3, 3);
+    periodeValCell.value = `: ${periodeText}`;
+    periodeValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    periodeValCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(3).height = 22;
+
+    // Row 4: Metadata
+    ws.mergeCells(4, 1, 4, totalColCount);
+    const metaCell = ws.getCell(4, 1);
+    metaCell.value = `Jumlah Crew: ${slipList.length}   |   Dicetak: ${formatNow()}`;
+    metaCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(4).height = 20;
+
+    // Row 5: Spacer
+    ws.getRow(5).height = 8;
+
+    // Row 6: Section Group Header
+    ws.getRow(6).height = 24;
+    const sectionGroups = [
+        { start: 1, end: infoEnd, label: 'DATA CREW' },
+        { start: tunjStart, end: tunjEnd, label: 'RINCIAN TUNJANGAN' },
+        { start: bankStart, end: totalColCount, label: 'DATA REKENING TRANSFER' },
+    ];
+    for (const grp of sectionGroups) {
+        if (grp.end > grp.start) {
+            ws.mergeCells(6, grp.start, 6, grp.end);
+        }
+        const cell = ws.getCell(6, grp.start);
+        cell.value = grp.label;
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        for (let c = grp.start; c <= grp.end; c++) {
+            ws.getCell(6, c).border = HEADER_BORDER;
+        }
+    }
+
+    // Row 7: Column Headers
+    const colHeaderRow = ws.getRow(7);
+    colHeaderRow.height = 28;
+    allCols.forEach((col, idx) => {
+        const cNum = idx + 1;
+        const cell = colHeaderRow.getCell(cNum);
+        cell.value = col.header;
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = HEADER_BORDER;
+    });
+
+    const tunjNumericCols = allCols
+        .map((c, i) => ({ c, colNum: i + 1 }))
+        .filter((x) => x.c.sumInRow === 'tunjangan');
+
+    const dataStartRow = 8;
+
+    parsed.forEach((item, idx) => {
+        const rowNum = dataStartRow + idx;
+        const s = item.slip;
+        const rowValues = {
+            no: idx + 1,
+            nik: String(s.crew?.pin || '-'),
+            nama: s.crew?.nama || '-',
+            jabatan: s.crew?.jabatan?.nama || '-',
+            hari_kerja: item.hariKerja,
+            tunj_proyek: item.tunjanganProyek,
+            bank: s.crew?.nama_bank || '-',
+            norek: String(s.crew?.no_rekening || '-'),
+            atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
+        };
+
+        let extraSum = 0;
+        extraPendapatanCols.forEach((name, eIdx) => {
+            const v = item.extraPendapatan[name] || 0;
+            rowValues[`extra_tunj_${eIdx}`] = v;
+            extraSum += v;
+        });
+
+        const firstTunjL = colLetter(tunjNumericCols[0].colNum);
+        const lastTunjL = colLetter(tunjNumericCols[tunjNumericCols.length - 1].colNum);
+
+        rowValues.total_tunjangan = {
+            formula: `SUM(${firstTunjL}${rowNum}:${lastTunjL}${rowNum})`,
+            result: item.tunjanganProyek + extraSum,
+        };
+
+        const excelRow = ws.addRow(rowValues);
+        excelRow.height = 22;
+
+        allCols.forEach((col, cIdx) => {
+            const cell = excelRow.getCell(cIdx + 1);
+            cell.border = THIN_BORDER;
+            const bold = Boolean(col.key === 'nama' || col.isTotal);
+            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left' };
+            if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
+            else if (col.key === 'nik' || col.key === 'norek') cell.numFmt = '@';
+        });
+    });
+
+    const dataEndRow = dataStartRow + parsed.length - 1;
+    const totalRowNum = dataEndRow + 1;
+    const totalRow = ws.getRow(totalRowNum);
+    totalRow.height = 26;
+
+    ws.mergeCells(totalRowNum, 1, totalRowNum, infoEnd);
+    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${parsed.length} CREW)`;
+
+    allCols.forEach((col, cIdx) => {
+        const colNum = cIdx + 1;
+        const cell = totalRow.getCell(colNum);
+        const letter = colLetter(colNum);
+        if (col.type === 'currency') {
+            cell.value = { formula: `SUM(${letter}${dataStartRow}:${letter}${dataEndRow})` };
+            cell.numFmt = CURRENCY_FMT;
+        } else if (colNum > infoEnd) {
+            cell.value = '';
+        }
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
+        cell.alignment = {
+            vertical: 'middle',
+            horizontal: colNum <= infoEnd ? 'center' : col.align || 'right',
+        };
+        cell.border = TOTAL_BORDER;
+    });
+
+    ws.autoFilter = {
+        from: { row: 7, column: 1 },
+        to: { row: 7, column: totalColCount },
+    };
+
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

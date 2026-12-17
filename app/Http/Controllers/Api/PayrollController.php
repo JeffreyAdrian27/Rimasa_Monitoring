@@ -119,16 +119,23 @@ class PayrollController extends Controller
                 ];
             });
 
+        $slips = SlipGaji::with(['crew.jabatan', 'crew.armada.jenisAset', 'periode', 'details'])
+            ->where(function ($q) {
+                $q->where('status', '!=', 'draft')
+                    ->orWhereHas('crew', fn ($c) => $c->where('is_active', true));
+            })
+            ->orderByDesc('id')
+            ->get()
+            ->each(function (SlipGaji $slip) {
+                if ($slip->crew) {
+                    $slip->crew->setAttribute('gaji_pokok', $slip->crew->gaji_pokok);
+                }
+            });
+
         return response()->json([
             'periodes' => $periodes,
             'active_periode_id' => $activePeriode?->id,
-            'slips' => SlipGaji::with(['crew.jabatan', 'crew.armada.jenisAset', 'periode', 'details'])
-                ->where(function ($q) {
-                    $q->where('status', '!=', 'draft')
-                        ->orWhereHas('crew', fn ($c) => $c->where('is_active', true));
-                })
-                ->orderByDesc('id')
-                ->get(),
+            'slips' => $slips,
             'kasbon' => Kasbon::with('crew:id,nama')->orderByDesc('tanggal')->limit(50)->get(),
             'cicilan' => Cicilan::with('crew:id,nama')->where('is_active', true)->get(),
             'claim' => Claim::with('crew:id,nama')->orderByDesc('tanggal')->limit(50)->get(),

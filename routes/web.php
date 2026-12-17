@@ -85,7 +85,7 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
 
     // Penggajian & Master Tunjangan / Potongan (Kasbon, BPJS, Klaim, Cuti, Uang Makan, Slip Gaji, Rekap Detail)
     Route::get('/payroll', [PayrollController::class, 'index'])
-        ->middleware('permission:slip_gaji|rekap_gaji|master_tunjangan|uang_makan|potongan_kasbon|potongan_bpjs|potongan_klaim|potongan_cuti,view');
+        ->middleware('permission:slip_gaji|rekap_gaji|rekap_tunjangan|master_tunjangan|uang_makan|potongan_kasbon|potongan_bpjs|potongan_klaim|potongan_cuti,view');
     Route::put('/payroll/crew/{crew}/master', [PayrollController::class, 'saveCrewMaster'])
         ->middleware('permission:master_tunjangan|slip_gaji,edit');
     Route::post('/payroll/tunjangan/import', [PayrollController::class, 'importTunjangan'])
