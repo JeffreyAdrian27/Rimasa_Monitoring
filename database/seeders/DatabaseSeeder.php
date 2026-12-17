@@ -48,7 +48,7 @@ class DatabaseSeeder extends Seeder
             ['key' => 'potongan_kasbon', 'name' => 'Kasbon', 'group_name' => 'Potongan', 'route_path' => '/potongan/kasbon', 'sort_order' => 11],
             ['key' => 'potongan_bpjs', 'name' => 'BPJS TK & BPJS Kes', 'group_name' => 'Potongan', 'route_path' => '/potongan/bpjs', 'sort_order' => 12],
             ['key' => 'potongan_klaim', 'name' => 'Klaim', 'group_name' => 'Potongan', 'route_path' => '/potongan/klaim', 'sort_order' => 13],
-            ['key' => 'slip_gaji', 'name' => 'Cut Off & Slip Gaji', 'group_name' => 'Penggajian', 'route_path' => '/penggajian', 'sort_order' => 14],
+            ['key' => 'slip_gaji', 'name' => 'Cut Off Penggajian', 'group_name' => 'Penggajian', 'route_path' => '/penggajian', 'sort_order' => 14],
             ['key' => 'rekap_gaji', 'name' => 'Rekap Detail Gaji', 'group_name' => 'Penggajian', 'route_path' => '/penggajian/rekap', 'sort_order' => 15],
             ['key' => 'master_dokumen', 'name' => 'Dokumen Armada', 'group_name' => 'Dokumen', 'route_path' => '/dokumen', 'sort_order' => 16],
             ['key' => 'master_asuransi', 'name' => 'Monitoring Asuransi', 'group_name' => 'Asuransi', 'route_path' => '/asuransi', 'sort_order' => 17],

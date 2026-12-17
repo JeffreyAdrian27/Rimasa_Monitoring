@@ -7,7 +7,7 @@
             {{ errorMsg }}
         </div>
 
-        <!-- SECTION 1: CUT OFF & SLIP GAJI -->
+        <!-- SECTION 1: CUT OFF PENGGAJIAN -->
         <div v-if="section === 'slip'" class="space-y-6">
             <form
                 v-if="authStore.can('slip_gaji', editingPeriodeId ? 'edit' : 'create')"
@@ -52,12 +52,21 @@
                         <h3 class="text-sm font-semibold text-slate-900">Periode Cut Off Penggajian</h3>
                         <span class="text-[11px] text-slate-500">Tunjangan &amp; seluruh Potongan (Kasbon, BPJS, Klaim, Cuti) otomatis ditarik saat klik Hitung Slip Gaji</span>
                     </div>
-                    <input
-                        v-model="periodeSearch"
-                        type="text"
-                        placeholder="Cari periode / tanggal / status..."
-                        class="w-full sm:w-60 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
-                    />
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <router-link
+                            v-if="authStore.can('rekap_gaji', 'view')"
+                            to="/penggajian/rekap"
+                            class="px-3 h-[34px] inline-flex items-center rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap"
+                        >
+                            Lihat Rekap Detail Gaji →
+                        </router-link>
+                        <input
+                            v-model="periodeSearch"
+                            type="text"
+                            placeholder="Cari periode / tanggal / status..."
+                            class="w-full sm:w-60 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        />
+                    </div>
                 </div>
                 <div class="divide-y divide-slate-100">
                     <div v-for="p in filteredPeriodes" :key="p.id" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -125,77 +134,6 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Slip Gaji List -->
-            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-sm font-semibold text-slate-900">Daftar Slip Gaji Crew</h3>
-                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                        <router-link
-                            v-if="authStore.can('rekap_gaji', 'view')"
-                            to="/penggajian/rekap"
-                            class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold"
-                        >
-                            Lihat Rekap Detail Semua Crew →
-                        </router-link>
-                        <input
-                            v-model="slipCrewSearch"
-                            type="text"
-                            placeholder="Cari nama / NIK / jabatan crew..."
-                            class="w-full sm:w-52 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
-                        />
-                        <div class="w-full sm:w-auto sm:min-w-[200px]">
-                            <SearchableSelect
-                                v-model="slipPeriodeFilter"
-                                :options="periodeOptions"
-                                placeholder="Semua Periode"
-                                :empty-value="''"
-                                compact
-                            />
-                        </div>
-                        <button
-                            type="button"
-                            @click="printAllSlips"
-                            :disabled="filteredSlips.length === 0"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                        >
-                            <Printer class="w-3.5 h-3.5" />
-                            <span>Cetak Semua Slip ({{ filteredSlips.length }})</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
-                            <tr>
-                                <th class="px-4 py-2.5">Periode</th>
-                                <th class="px-4 py-2.5">Crew</th>
-                                <th class="px-4 py-2.5 text-right">Total Pendapatan</th>
-                                <th class="px-4 py-2.5 text-right">Total Pengurang</th>
-                                <th class="px-4 py-2.5 text-right">Gaji Bersih</th>
-                                <th class="px-4 py-2.5">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <tr v-for="s in filteredSlips" :key="s.id">
-                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ s.periode?.nama }}</td>
-                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ s.crew?.nama }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums text-emerald-700">{{ formatRupiah(s.total_pendapatan) }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums text-rose-700">{{ formatRupiah(s.total_pengurang) }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums font-bold text-slate-900">{{ formatRupiah(s.gaji_bersih) }}</td>
-                                <td class="px-4 py-2.5">
-                                    <button @click="selectedSlip = s" class="text-xs font-semibold text-sky-600 hover:underline cursor-pointer">
-                                        Lihat / Cetak
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr v-if="!filteredSlips.length">
-                                <td colspan="6" class="px-4 py-6 text-center text-xs text-slate-400">Belum ada slip gaji. Klik "Hitung Slip Gaji" pada periode di atas.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
         </div>
 
         <!-- SECTION 1B: REKAP DETAIL GAJI SEMUA CREW -->
@@ -258,7 +196,7 @@
                         to="/penggajian"
                         class="px-3 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
                     >
-                        ← Cut Off &amp; Slip Gaji
+                        ← Cut Off Penggajian
                     </router-link>
                     <button
                         type="button"
@@ -426,7 +364,7 @@
                             </tr>
                             <tr v-if="!filteredRekapSlips.length">
                                 <td colspan="6" class="px-4 py-8 text-center text-xs text-slate-400">
-                                    Belum ada data slip gaji untuk filter ini. Silakan klik <strong>Hitung Slip Gaji</strong> di menu Cut Off & Slip Gaji.
+                                    Belum ada data slip gaji untuk filter ini. Silakan klik <strong>Hitung Slip Gaji</strong> di menu Cut Off Penggajian.
                                 </td>
                             </tr>
                         </tbody>
@@ -665,7 +603,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-semibold text-slate-900">Input Uang Makan Crew (Darat & Laut per Lokasi)</h3>
-                        <p class="text-xs text-slate-500">Terpisah dari Cut Off & Slip Gaji. Pilih rentang tanggal, jenis (Darat / Laut), lokasi, lalu pilih crew (bisa filter per armada atau semua crew).</p>
+                        <p class="text-xs text-slate-500">Terpisah dari Cut Off Penggajian. Pilih rentang tanggal, jenis (Darat / Laut), lokasi, lalu pilih crew (bisa filter per armada atau semua crew).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
                         <button type="button" @click="setUangMakanShortcut('1_15')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium cursor-pointer">Tgl 1–15</button>
@@ -904,7 +842,7 @@
                 <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-semibold text-slate-900">Daftar Uang Makan Crew</h3>
-                        <p class="text-xs text-slate-500">Pembayaran terpisah dari Cut Off & Slip Gaji (2 mingguan atau 1 bulan penuh).</p>
+                        <p class="text-xs text-slate-500">Pembayaran terpisah dari Cut Off Penggajian (2 mingguan atau 1 bulan penuh).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <input
