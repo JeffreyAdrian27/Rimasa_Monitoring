@@ -13,7 +13,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class SecurityController extends Controller
 {
@@ -37,15 +36,22 @@ class SecurityController extends Controller
 
     public function storeUser(Request $request): JsonResponse
     {
+        $passwordStrengthRule = function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! preg_match('/[A-Z]/', (string) $value) || ! preg_match('/[a-z]/', (string) $value)) {
+                $fail('Password harus mengandung minimal 1 huruf besar dan 1 huruf kecil.');
+            }
+            if (! preg_match('/[0-9]/', (string) $value)) {
+                $fail('Password harus mengandung minimal 1 angka.');
+            }
+        };
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:60', 'alpha_dash', 'unique:users,username'],
-            'password' => ['required', 'string', 'max:200', Password::min(8)->mixedCase()->numbers()],
+            'password' => ['required', 'string', 'min:8', 'max:200', $passwordStrengthRule],
             'role_type' => ['nullable', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
         ], [
             'password.min' => 'Password minimal 8 karakter.',
-            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
-            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
 
         $user = User::create([
@@ -67,16 +73,26 @@ class SecurityController extends Controller
 
     public function updateUser(Request $request, User $user): JsonResponse
     {
+        $passwordStrengthRule = function (string $attribute, mixed $value, \Closure $fail): void {
+            if ($value === null || $value === '') {
+                return;
+            }
+            if (! preg_match('/[A-Z]/', (string) $value) || ! preg_match('/[a-z]/', (string) $value)) {
+                $fail('Password harus mengandung minimal 1 huruf besar dan 1 huruf kecil.');
+            }
+            if (! preg_match('/[0-9]/', (string) $value)) {
+                $fail('Password harus mengandung minimal 1 angka.');
+            }
+        };
+
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'username' => ['sometimes', 'required', 'string', 'max:60', 'alpha_dash', Rule::unique('users', 'username')->ignore($user->id)],
             'role_type' => ['sometimes', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
             'is_active' => ['sometimes', 'boolean'],
-            'password' => ['nullable', 'string', 'max:200', Password::min(8)->mixedCase()->numbers()],
+            'password' => ['nullable', 'string', 'min:8', 'max:200', $passwordStrengthRule],
         ], [
             'password.min' => 'Password minimal 8 karakter.',
-            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
-            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
 
         $isSelf = $request->user() && $request->user()->id === $user->id;

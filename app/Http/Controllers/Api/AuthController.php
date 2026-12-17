@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
@@ -130,15 +129,21 @@ class AuthController extends Controller
             'new_password' => [
                 'required',
                 'string',
+                'min:8',
                 'max:200',
                 'confirmed',
                 'different:current_password',
-                Password::min(8)->mixedCase()->numbers(),
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! preg_match('/[A-Z]/', (string) $value) || ! preg_match('/[a-z]/', (string) $value)) {
+                        $fail('Password baru harus mengandung minimal 1 huruf besar dan 1 huruf kecil.');
+                    }
+                    if (! preg_match('/[0-9]/', (string) $value)) {
+                        $fail('Password baru harus mengandung minimal 1 angka.');
+                    }
+                },
             ],
         ], [
             'new_password.min' => 'Password baru minimal 8 karakter.',
-            'new_password.mixed' => 'Password baru harus mengandung huruf besar dan huruf kecil.',
-            'new_password.numbers' => 'Password baru harus mengandung minimal 1 angka.',
             'new_password.confirmed' => 'Konfirmasi password baru tidak cocok.',
             'new_password.different' => 'Password baru harus berbeda dari password lama.',
         ]);

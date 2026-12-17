@@ -262,7 +262,7 @@
 
                 <form @submit.prevent="submitResetPassword" class="space-y-3">
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (min. 8 karakter)</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (min. 8 karakter, huruf besar, kecil &amp; angka)</label>
                         <div class="relative">
                             <input
                                 v-model="resetPwValue"
