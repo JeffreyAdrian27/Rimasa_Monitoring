@@ -157,19 +157,22 @@ class AbsensiController extends Controller
         }
 
         $armada = ! empty($data['armada_id']) ? Armada::find($data['armada_id']) : null;
-        $proyek = ! empty($data['proyek_status_id']) ? ProyekStatus::find($data['proyek_status_id']) : null;
+        $allowLokasi = in_array($data['status_kehadiran'], ['hadir', 'standby'], true);
+        $proyek = $allowLokasi && ! empty($data['proyek_status_id']) ? ProyekStatus::find($data['proyek_status_id']) : null;
 
-        $lokasi = trim((string) ($data['lokasi'] ?? ''));
-        if ($proyek) {
-            $lokasi = $proyek->nama;
-        } elseif ($lokasi !== '') {
-            $matchedProyek = ProyekStatus::where('kategori', 'proyek')->whereRaw('LOWER(nama) = ?', [mb_strtolower($lokasi)])->first();
-            if ($matchedProyek) {
-                $proyek = $matchedProyek;
+        $lokasi = $allowLokasi ? trim((string) ($data['lokasi'] ?? '')) : '';
+        if ($allowLokasi) {
+            if ($proyek) {
+                $lokasi = $proyek->nama;
+            } elseif ($lokasi !== '') {
+                $matchedProyek = ProyekStatus::where('kategori', 'proyek')->whereRaw('LOWER(nama) = ?', [mb_strtolower($lokasi)])->first();
+                if ($matchedProyek) {
+                    $proyek = $matchedProyek;
+                }
+            } elseif ($armada && $armada->lokasi) {
+                $lokasi = (string) $armada->lokasi;
+                $proyek = ProyekStatus::where('kategori', 'proyek')->whereRaw('LOWER(nama) = ?', [mb_strtolower($lokasi)])->first();
             }
-        } elseif ($armada && $armada->lokasi) {
-            $lokasi = (string) $armada->lokasi;
-            $proyek = ProyekStatus::where('kategori', 'proyek')->whereRaw('LOWER(nama) = ?', [mb_strtolower($lokasi)])->first();
         }
 
         $user = $request->user();

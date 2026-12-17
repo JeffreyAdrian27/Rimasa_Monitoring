@@ -100,7 +100,7 @@
                         :options="proyekOptions"
                         placeholder="-- Pilih Proyek / Lokasi --"
                         :empty-value="null"
-                        :disabled="form.status_kehadiran !== 'hadir'"
+                        :disabled="!['hadir', 'standby'].includes(form.status_kehadiran)"
                         @change="syncFormArmadaFromLokasi"
                     />
                 </div>
@@ -442,14 +442,14 @@ async function submitAbsensi() {
     errorMsg.value = '';
     saving.value = true;
     try {
-        const isHadir = form.status_kehadiran === 'hadir';
+        const allowLokasi = ['hadir', 'standby'].includes(form.status_kehadiran);
         const res = await apiRequest('/api/absensi/range', {
             method: 'POST',
             body: JSON.stringify({
                 crew_ids: selectedCrewIds.value,
                 ...form,
-                proyek_status_id: isHadir ? form.proyek_status_id : null,
-                lokasi: isHadir ? form.lokasi : '',
+                proyek_status_id: allowLokasi ? form.proyek_status_id : null,
+                lokasi: allowLokasi ? form.lokasi : '',
             }),
         });
         notice.value = res.message;
