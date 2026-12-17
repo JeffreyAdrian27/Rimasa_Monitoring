@@ -331,6 +331,14 @@
                 >
                     Reset
                 </button>
+                <button
+                    v-if="authStore.can('master_asuransi', 'edit')"
+                    type="button"
+                    @click="openExcludedModal"
+                    class="sm:ml-auto px-3.5 h-[34px] rounded-lg border border-slate-300 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                    Unit Tidak Perlu Asuransi ({{ excludedArmada.length }})
+                </button>
             </div>
 
             <!-- Early Warning Alerts -->
@@ -459,18 +467,10 @@
                         >
                             Belum Lengkap ({{ filteredUninsuredGaps.filter((x) => !x.fully_uninsured).length }})
                         </button>
-                        <button
-                            type="button"
-                            @click="polisGapMode = 'excluded'"
-                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors"
-                            :class="polisGapMode === 'excluded' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'"
-                        >
-                            Tidak Perlu Asuransi ({{ filteredExcludedArmada.length }})
-                        </button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
-                    <table v-if="polisGapMode !== 'excluded'" class="w-full text-xs text-left">
+                    <table class="w-full text-xs text-left">
                         <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                             <tr>
                                 <th class="px-4 py-2.5">Tipe</th>
@@ -505,23 +505,13 @@
                                     </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1.5">
-                                        <button
-                                            v-if="authStore.can('master_asuransi', 'create')"
-                                            @click="openCreatePolis(u.armada_id)"
-                                            class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
-                                        >
-                                            + Input Polis
-                                        </button>
-                                        <button
-                                            v-if="authStore.can('master_asuransi', 'edit')"
-                                            @click="toggleUnitPerluAsuransi(u, false)"
-                                            title="Sembunyikan unit ini dari daftar gap karena tidak perlu asuransi"
-                                            class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
-                                        >
-                                            Tidak Perlu
-                                        </button>
-                                    </div>
+                                    <button
+                                        v-if="authStore.can('master_asuransi', 'create')"
+                                        @click="openCreatePolis(u.armada_id)"
+                                        class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                                    >
+                                        + Input Polis
+                                    </button>
                                 </td>
                             </tr>
                             <tr v-if="!displayedUninsuredGaps.length">
@@ -531,65 +521,8 @@
                             </tr>
                         </tbody>
                     </table>
-
-                    <!-- Daftar Unit yang Ditandai Tidak Perlu Asuransi -->
-                    <table v-else class="w-full text-xs text-left">
-                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
-                            <tr>
-                                <th class="px-4 py-2.5">Tipe</th>
-                                <th class="px-4 py-2.5">Kode / Nama Aset</th>
-                                <th class="px-4 py-2.5">Status Asuransi</th>
-                                <th class="px-4 py-2.5 text-right">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            <tr v-for="u in paginatedExcluded" :key="u.armada_id" class="hover:bg-slate-50">
-                                <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="u.is_crane ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'">
-                                        {{ u.tipe_label }}
-                                    </span>
-                                </td>
-                                <td class="px-4 py-2.5">
-                                    <div class="font-semibold text-slate-900">{{ u.kode }} — {{ u.nama }}</div>
-                                    <div class="text-[10px] text-slate-500">
-                                        {{ u.is_crane ? `SN: ${u.serial_number}` : `Lokasi: ${u.lokasi}` }}
-                                    </div>
-                                </td>
-                                <td class="px-4 py-2.5">
-                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
-                                        Tidak Perlu Asuransi (Dikecualikan)
-                                    </span>
-                                </td>
-                                <td class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <button
-                                        v-if="authStore.can('master_asuransi', 'edit')"
-                                        @click="toggleUnitPerluAsuransi(u, true)"
-                                        class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
-                                    >
-                                        Aktifkan Kembali
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr v-if="!filteredExcludedArmada.length">
-                                <td colspan="4" class="px-4 py-6 text-center text-xs text-slate-400">
-                                    Belum ada unit yang ditandai tidak perlu asuransi.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
                 </div>
-                <PaginationBar
-                    v-if="polisGapMode !== 'excluded'"
-                    v-model:page="gapsPage"
-                    :total="displayedUninsuredGaps.length"
-                    :per-page="asuransiPerPage"
-                />
-                <PaginationBar
-                    v-else
-                    v-model:page="gapsPage"
-                    :total="filteredExcludedArmada.length"
-                    :per-page="asuransiPerPage"
-                />
+                <PaginationBar v-model:page="gapsPage" :total="displayedUninsuredGaps.length" :per-page="asuransiPerPage" />
             </div>
         </div>
 
@@ -1329,6 +1262,141 @@
                             Tutup
                         </button>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL PILIH UNIT TIDAK PERLU ASURANSI -->
+        <div
+            v-if="showExcludedModal"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @click.self="showExcludedModal = false"
+        >
+            <div class="bg-white rounded-xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Pilih Unit yang Tidak Perlu Asuransi</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Centang unit (mis. usia sudah lama) agar disembunyikan dari daftar Peringatan &amp; Gap Asuransi.
+                        </p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full bg-slate-900 text-white text-xs font-semibold tabular-nums whitespace-nowrap">
+                        {{ excludedDraftIds.length }} Dipilih
+                    </span>
+                </div>
+
+                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2">
+                    <input
+                        v-model="excludedModalSearch"
+                        type="text"
+                        placeholder="Cari kode, nama unit, merk/tipe, SN, atau lokasi..."
+                        class="flex-1 min-w-[200px] px-3 h-[34px] rounded-lg border border-slate-300 bg-white text-xs"
+                    />
+                    <select
+                        v-model="excludedModalKategori"
+                        class="px-2.5 h-[34px] rounded-lg border border-slate-300 bg-white text-xs"
+                    >
+                        <option value="">Semua Kategori</option>
+                        <option value="crane">Crane</option>
+                        <option value="kapal">Kapal</option>
+                    </select>
+                    <select
+                        v-model="excludedModalFilter"
+                        class="px-2.5 h-[34px] rounded-lg border border-slate-300 bg-white text-xs"
+                    >
+                        <option value="all">Semua Unit ({{ armada.length }})</option>
+                        <option value="selected">Hanya yang Dipilih ({{ excludedDraftIds.length }})</option>
+                        <option value="unselected">Yang Perlu Asuransi</option>
+                    </select>
+                </div>
+
+                <div class="px-5 py-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span>Menampilkan <strong class="text-slate-700 tabular-nums">{{ filteredModalArmada.length }}</strong> unit</span>
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            @click="selectAllFilteredExcluded"
+                            class="font-semibold text-sky-700 hover:underline cursor-pointer"
+                        >
+                            Centang Semua Tampil
+                        </button>
+                        <span class="text-slate-300">|</span>
+                        <button
+                            type="button"
+                            @click="unselectAllFilteredExcluded"
+                            class="font-semibold text-slate-600 hover:underline cursor-pointer"
+                        >
+                            Hapus Centang Tampil
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0">
+                            <tr>
+                                <th class="px-4 py-2.5 w-10 text-center">Pilih</th>
+                                <th class="px-3 py-2.5">Tipe</th>
+                                <th class="px-3 py-2.5">Kode &amp; Nama Unit</th>
+                                <th class="px-3 py-2.5">Detail / Lokasi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="u in filteredModalArmada"
+                                :key="u.id"
+                                @click="toggleExcludedDraft(u.id)"
+                                class="cursor-pointer transition-colors"
+                                :class="excludedDraftIds.includes(u.id) ? 'bg-slate-100/90' : 'hover:bg-slate-50'"
+                            >
+                                <td class="px-4 py-2 text-center" @click.stop>
+                                    <input
+                                        type="checkbox"
+                                        :checked="excludedDraftIds.includes(u.id)"
+                                        @change="toggleExcludedDraft(u.id)"
+                                        class="rounded border-slate-300 text-slate-900 focus:ring-slate-500 cursor-pointer"
+                                    />
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    <span
+                                        class="px-2 py-0.5 rounded text-[10px] font-semibold"
+                                        :class="u.is_crane ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'"
+                                    >
+                                        {{ u.is_crane ? 'Crane' : (u.jenis_aset?.kode || 'Kapal') }}
+                                    </span>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <div class="font-semibold text-slate-900">{{ u.kode }} — {{ u.nama }}</div>
+                                </td>
+                                <td class="px-3 py-2 text-[11px] text-slate-500">
+                                    {{ u.is_crane ? (u.serial_number ? `SN: ${u.serial_number}` : '-') : (u.lokasi || '-') }}
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredModalArmada.length">
+                                <td colspan="4" class="px-4 py-8 text-center text-xs text-slate-400">
+                                    Tidak ada unit yang cocok dengan pencarian/filter.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="showExcludedModal = false"
+                        class="px-4 h-[36px] rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        @click="saveExcludedArmada"
+                        :disabled="savingExcluded"
+                        class="px-4 h-[36px] rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        {{ savingExcluded ? 'Menyimpan...' : `Simpan (${excludedDraftIds.length} Tidak Perlu Asuransi)` }}
+                    </button>
                 </div>
             </div>
         </div>
@@ -2266,23 +2334,73 @@ async function load() {
     Object.assign(masters, res.masters || {});
 }
 
-async function toggleUnitPerluAsuransi(unit, perluAsuransi) {
-    const label = `${unit.kode} — ${unit.nama}`;
-    const confirmMsg = perluAsuransi
-        ? `Aktifkan kembali pantauan asuransi untuk unit "${label}"?`
-        : `Tandai unit "${label}" tidak perlu asuransi agar tidak muncul di daftar peringatan/gap?`;
-    if (!window.confirm(confirmMsg)) return;
+const showExcludedModal = ref(false);
+const excludedDraftIds = ref([]);
+const excludedModalSearch = ref('');
+const excludedModalKategori = ref('');
+const excludedModalFilter = ref('all');
+const savingExcluded = ref(false);
+
+const filteredModalArmada = computed(() => {
+    const q = excludedModalSearch.value.trim().toLowerCase();
+    return armada.value.filter((u) => {
+        if (excludedModalKategori.value === 'crane' && !u.is_crane) return false;
+        if (excludedModalKategori.value === 'kapal' && u.is_crane) return false;
+        const isSelected = excludedDraftIds.value.includes(u.id);
+        if (excludedModalFilter.value === 'selected' && !isSelected) return false;
+        if (excludedModalFilter.value === 'unselected' && isSelected) return false;
+        if (q) {
+            const hay = [u.kode, u.nama, u.merk, u.tipe_unit, u.serial_number, u.lokasi]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+});
+
+function openExcludedModal() {
+    excludedDraftIds.value = excludedArmada.value.map((u) => Number(u.armada_id));
+    excludedModalSearch.value = '';
+    excludedModalKategori.value = '';
+    excludedModalFilter.value = 'all';
+    showExcludedModal.value = true;
+}
+
+function toggleExcludedDraft(id) {
+    const numId = Number(id);
+    const idx = excludedDraftIds.value.indexOf(numId);
+    if (idx === -1) excludedDraftIds.value.push(numId);
+    else excludedDraftIds.value.splice(idx, 1);
+}
+
+function selectAllFilteredExcluded() {
+    const merged = new Set([...excludedDraftIds.value, ...filteredModalArmada.value.map((u) => Number(u.id))]);
+    excludedDraftIds.value = Array.from(merged);
+}
+
+function unselectAllFilteredExcluded() {
+    const visibleIds = new Set(filteredModalArmada.value.map((u) => Number(u.id)));
+    excludedDraftIds.value = excludedDraftIds.value.filter((id) => !visibleIds.has(id));
+}
+
+async function saveExcludedArmada() {
     notice.value = '';
     errorMsg.value = '';
+    savingExcluded.value = true;
     try {
-        const res = await apiRequest(`/api/asuransi/armada/${unit.armada_id}/perlu-asuransi`, {
-            method: 'PATCH',
-            body: JSON.stringify({ perlu_asuransi: perluAsuransi }),
+        const res = await apiRequest('/api/asuransi/armada/perlu-asuransi-bulk', {
+            method: 'POST',
+            body: JSON.stringify({ excluded_armada_ids: excludedDraftIds.value }),
         });
         notice.value = res.message;
+        showExcludedModal.value = false;
         await load();
     } catch (e) {
-        errorMsg.value = e.message;
+        errorMsg.value = e.message || 'Gagal menyimpan pengaturan unit tidak perlu asuransi.';
+    } finally {
+        savingExcluded.value = false;
     }
 }
 

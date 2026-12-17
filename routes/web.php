@@ -194,6 +194,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_asuransi,edit');
     Route::patch('/asuransi/armada/{armada}/perlu-asuransi', [AsuransiController::class, 'togglePerluAsuransi'])
         ->middleware('permission:master_asuransi|master_armada,edit');
+    Route::post('/asuransi/armada/perlu-asuransi-bulk', [AsuransiController::class, 'syncExcludedArmada'])
+        ->middleware('permission:master_asuransi|master_armada,edit');
 
     Route::post('/asuransi/klaim', [AsuransiController::class, 'storeKlaim'])
         ->middleware('permission:master_asuransi,create');

@@ -180,6 +180,39 @@ class AsuransiController extends Controller
         ]);
     }
 
+    public function syncExcludedArmada(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'excluded_armada_ids' => ['present', 'array'],
+            'excluded_armada_ids.*' => ['integer', 'exists:armada,id'],
+        ]);
+
+        $excludedIds = array_values(array_unique(array_map('intval', $data['excluded_armada_ids'])));
+
+        if (empty($excludedIds)) {
+            Armada::where('is_active', true)->update(['perlu_asuransi' => true]);
+        } else {
+            Armada::where('is_active', true)
+                ->whereIn('id', $excludedIds)
+                ->update(['perlu_asuransi' => false]);
+            Armada::where('is_active', true)
+                ->whereNotIn('id', $excludedIds)
+                ->update(['perlu_asuransi' => true]);
+        }
+
+        AuditLog::record('sync_excluded_asuransi', 'asuransi', 'Armada', 'bulk', null, [
+            'excluded_count' => count($excludedIds),
+            'excluded_armada_ids' => $excludedIds,
+        ]);
+
+        return response()->json([
+            'message' => count($excludedIds) > 0
+                ? count($excludedIds) . ' unit ditandai tidak perlu asuransi dan disembunyikan dari daftar peringatan/gap.'
+                : 'Semua unit aktif kembali dipantau dalam daftar asuransi.',
+            'excluded_count' => count($excludedIds),
+        ]);
+    }
+
     public function storePolis(Request $request): JsonResponse
     {
         $data = $this->validatePolis($request);
