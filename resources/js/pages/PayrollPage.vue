@@ -2893,7 +2893,11 @@ function buildSlipPrintHtml(slipList) {
                       .join('')
                 : `<tr><td colspan="2" class="muted">-</td></tr>`;
 
-            const armadaLabel = s.crew?.armada ? `${s.crew.armada.kode} - ${s.crew.armada.nama}` : 'Crew';
+            const armadaNama = s.crew?.armada?.nama || s.crew?.armada?.kode || '';
+            const divisiNama = s.crew?.armada?.jenis_aset?.nama || '';
+            const armadaLabel = armadaNama
+                ? (divisiNama ? `${armadaNama} / ${divisiNama}` : armadaNama)
+                : 'Crew';
             const noRekLabel = [s.crew?.nama_bank, s.crew?.no_rekening].filter(Boolean).join(' ') || '-';
             const atasNama = (s.crew?.nama_pemilik_rekening || s.crew?.nama || '-').toUpperCase();
             const crewNama = (s.crew?.nama || '-').toUpperCase();

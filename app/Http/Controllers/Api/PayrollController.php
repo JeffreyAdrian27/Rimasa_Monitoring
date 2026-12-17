@@ -122,7 +122,7 @@ class PayrollController extends Controller
         return response()->json([
             'periodes' => $periodes,
             'active_periode_id' => $activePeriode?->id,
-            'slips' => SlipGaji::with(['crew.jabatan', 'crew.armada', 'periode', 'details'])
+            'slips' => SlipGaji::with(['crew.jabatan', 'crew.armada.jenisAset', 'periode', 'details'])
                 ->where(function ($q) {
                     $q->where('status', '!=', 'draft')
                         ->orWhereHas('crew', fn ($c) => $c->where('is_active', true));
