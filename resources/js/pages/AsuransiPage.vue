@@ -1310,6 +1310,29 @@
                     </select>
                 </div>
 
+                <!-- Daftar chip unit yang sudah dipilih agar selalu terlihat -->
+                <div
+                    v-if="selectedExcludedUnits.length"
+                    class="px-5 py-2.5 bg-sky-50/70 border-b border-sky-200 flex flex-wrap items-center gap-1.5 max-h-24 overflow-y-auto"
+                >
+                    <span class="text-[11px] font-semibold text-sky-900 mr-1">Dipilih:</span>
+                    <span
+                        v-for="sel in selectedExcludedUnits"
+                        :key="sel.id"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-sky-300 text-sky-800 text-[11px] font-medium"
+                    >
+                        <span>{{ sel.kode }} — {{ sel.nama }}</span>
+                        <button
+                            type="button"
+                            @click="toggleExcludedDraft(sel.id)"
+                            title="Hapus dari pilihan"
+                            class="text-sky-500 hover:text-rose-600 font-bold cursor-pointer leading-none ml-0.5"
+                        >
+                            ×
+                        </button>
+                    </span>
+                </div>
+
                 <div class="px-5 py-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                     <span>Menampilkan <strong class="text-slate-700 tabular-nums">{{ filteredModalArmada.length }}</strong> unit</span>
                     <div class="flex items-center gap-2">
@@ -1347,14 +1370,14 @@
                                 :key="u.id"
                                 @click="toggleExcludedDraft(u.id)"
                                 class="cursor-pointer transition-colors"
-                                :class="excludedDraftIds.includes(u.id) ? 'bg-slate-100/90' : 'hover:bg-slate-50'"
+                                :class="isExcludedSelected(u.id) ? 'bg-sky-50/80' : 'hover:bg-slate-50'"
                             >
                                 <td class="px-4 py-2 text-center" @click.stop>
                                     <input
                                         type="checkbox"
-                                        :checked="excludedDraftIds.includes(u.id)"
+                                        :checked="isExcludedSelected(u.id)"
                                         @change="toggleExcludedDraft(u.id)"
-                                        class="rounded border-slate-300 text-slate-900 focus:ring-slate-500 cursor-pointer"
+                                        class="w-4 h-4 rounded border-slate-300 accent-sky-600 cursor-pointer"
                                     />
                                 </td>
                                 <td class="px-3 py-2 whitespace-nowrap">
@@ -2341,12 +2364,18 @@ const excludedModalKategori = ref('');
 const excludedModalFilter = ref('all');
 const savingExcluded = ref(false);
 
+const isExcludedSelected = (id) => excludedDraftIds.value.includes(Number(id));
+
+const selectedExcludedUnits = computed(() =>
+    armada.value.filter((u) => excludedDraftIds.value.includes(Number(u.id)))
+);
+
 const filteredModalArmada = computed(() => {
     const q = excludedModalSearch.value.trim().toLowerCase();
     return armada.value.filter((u) => {
         if (excludedModalKategori.value === 'crane' && !u.is_crane) return false;
         if (excludedModalKategori.value === 'kapal' && u.is_crane) return false;
-        const isSelected = excludedDraftIds.value.includes(u.id);
+        const isSelected = isExcludedSelected(u.id);
         if (excludedModalFilter.value === 'selected' && !isSelected) return false;
         if (excludedModalFilter.value === 'unselected' && isSelected) return false;
         if (q) {
