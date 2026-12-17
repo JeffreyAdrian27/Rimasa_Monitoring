@@ -64,18 +64,18 @@
                 </div>
             </div>
 
-            <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
                 <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Dari Tanggal</label>
-                    <input v-model="form.start_date" @change="onStartDateChange" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                    <input v-model="form.start_date" @change="onStartDateChange" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
                 </div>
                 <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Sampai Tanggal</label>
-                    <input v-model="form.end_date" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                    <input v-model="form.end_date" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
                 </div>
                 <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Status Kehadiran</label>
-                    <select v-model="form.status_kehadiran" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
+                    <select v-model="form.status_kehadiran" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm bg-white">
                         <option value="hadir">Hadir di Proyek</option>
                         <option value="standby">Standby (STB)</option>
                         <option value="alfa">Alfa (A)</option>
@@ -104,13 +104,15 @@
                         @change="syncFormArmadaFromLokasi"
                     />
                 </div>
-                <button
-                    type="submit"
-                    :disabled="saving || !selectedCrewIds.length"
-                    class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer h-[38px]"
-                >
-                    {{ saving ? 'Menyimpan...' : `Simpan (${selectedCrewIds.length})` }}
-                </button>
+                <div class="flex items-end">
+                    <button
+                        type="submit"
+                        :disabled="saving || !selectedCrewIds.length"
+                        class="w-full px-4 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        {{ saving ? 'Menyimpan...' : `Simpan (${selectedCrewIds.length})` }}
+                    </button>
+                </div>
             </div>
         </form>
 

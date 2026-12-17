@@ -8,35 +8,39 @@
         <form
             v-if="authStore.can('hak_akses', 'create')"
             @submit.prevent="createUser"
-            class="bg-white border border-slate-200 rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3"
+            class="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
         >
-            <input v-model="newUser.name" required placeholder="Nama" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-            <input v-model="newUser.username" required placeholder="Username" class="px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-            <div class="relative">
-                <input
-                    v-model="newUser.password"
-                    :type="showNewUserPw ? 'text' : 'password'"
-                    required
-                    minlength="8"
-                    placeholder="Password (min 8)"
-                    class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-                <button
-                    type="button"
-                    @click="showNewUserPw = !showNewUserPw"
-                    class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
-                >
-                    <EyeOff v-if="showNewUserPw" class="w-4 h-4" />
-                    <Eye v-else class="w-4 h-4" />
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <input v-model="newUser.name" required placeholder="Nama" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                <input v-model="newUser.username" required placeholder="Username" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                <div class="relative">
+                    <input
+                        v-model="newUser.password"
+                        :type="showNewUserPw ? 'text' : 'password'"
+                        required
+                        minlength="8"
+                        placeholder="Password (min 8, A-z & 0-9)"
+                        class="w-full pl-3 pr-9 h-[38px] rounded-lg border border-slate-300 text-sm"
+                    />
+                    <button
+                        type="button"
+                        @click="showNewUserPw = !showNewUserPw"
+                        class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                        <EyeOff v-if="showNewUserPw" class="w-4 h-4" />
+                        <Eye v-else class="w-4 h-4" />
+                    </button>
+                </div>
+                <select v-model="newUser.role_type" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm bg-white">
+                    <option value="pegawai">Pegawai</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <div class="flex justify-end pt-1 border-t border-slate-100">
+                <button type="submit" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
+                    + Tambah User
                 </button>
             </div>
-            <select v-model="newUser.role_type" class="px-3 py-2 rounded-lg border border-slate-300 text-sm">
-                <option value="pegawai">Pegawai</option>
-                <option value="admin">Admin</option>
-            </select>
-            <button type="submit" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">
-                + Tambah User
-            </button>
         </form>
 
         <div class="grid lg:grid-cols-3 gap-6">

@@ -13,32 +13,34 @@
                 v-if="authStore.can('slip_gaji', editingPeriodeId ? 'edit' : 'create')"
                 ref="periodeFormRef"
                 @submit.prevent="savePeriode"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+                class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingPeriodeId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Periode Cut Off</label>
-                    <input v-model="periodeForm.nama" required placeholder="mis. Cut Off Jan 2027" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Periode Cut Off</label>
+                        <input v-model="periodeForm.nama" required placeholder="mis. Cut Off Jan 2027" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Mulai</label>
+                        <input v-model="periodeForm.tanggal_mulai" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-1">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Selesai</label>
+                        <input v-model="periodeForm.tanggal_selesai" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Mulai</label>
-                    <input v-model="periodeForm.tanggal_mulai" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Selesai</label>
-                    <input v-model="periodeForm.tanggal_selesai" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                        {{ editingPeriodeId ? 'Simpan' : '+ Buat Periode' }}
-                    </button>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                     <button
                         v-if="editingPeriodeId"
                         type="button"
                         @click="cancelEditPeriode"
-                        class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                         Batal
+                    </button>
+                    <button type="submit" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                        {{ editingPeriodeId ? 'Simpan Perubahan' : '+ Buat Periode' }}
                     </button>
                 </div>
             </form>
@@ -1003,47 +1005,46 @@
                 v-if="authStore.can('potongan_kasbon', editingKasbonId ? 'edit' : 'create') || authStore.can('slip_gaji', editingKasbonId ? 'edit' : 'create')"
                 ref="kasbonFormRef"
                 @submit.prevent="saveKasbon"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-start"
+                class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingKasbonId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
-                    <SearchableSelect v-model="kasbonForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
-                    <input v-model="kasbonForm.tanggal" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Kasbon (Rp)</label>
-                    <input v-model.number="kasbonForm.nominal" type="number" min="1" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
-                    <input v-model.number="kasbonForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                    <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
-                        Potongan: {{ formatRupiah(Math.round((kasbonForm.nominal || 0) / Math.max(1, kasbonForm.jumlah_cicilan || 1))) }}/bln
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
+                        <SearchableSelect v-model="kasbonForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
+                        <input v-model="kasbonForm.tanggal" type="date" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Kasbon (Rp)</label>
+                        <input v-model.number="kasbonForm.nominal" type="number" min="1" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
+                        <input v-model.number="kasbonForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                        <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
+                            Potongan: {{ formatRupiah(Math.round((kasbonForm.nominal || 0) / Math.max(1, kasbonForm.jumlah_cicilan || 1))) }}/bln
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
+                        <input v-model="kasbonForm.keterangan" placeholder="Keperluan kasbon" class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
                     </div>
                 </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
-                    <input v-model="kasbonForm.keterangan" placeholder="Keperluan kasbon" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                </div>
-                <div>
-                    <label class="hidden sm:block text-[11px] font-medium mb-1 select-none">&nbsp;</label>
-                    <div class="flex gap-2">
-                        <button type="submit" :disabled="!kasbonForm.crew_id" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                            {{ editingKasbonId ? 'Simpan' : '+ Simpan Kasbon' }}
-                        </button>
-                        <button
-                            v-if="editingKasbonId"
-                            type="button"
-                            @click="cancelEditKasbon"
-                            class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
-                        >
-                            Batal
-                        </button>
-                    </div>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                    <button
+                        v-if="editingKasbonId"
+                        type="button"
+                        @click="cancelEditKasbon"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        Batal
+                    </button>
+                    <button type="submit" :disabled="!kasbonForm.crew_id" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                        {{ editingKasbonId ? 'Simpan Perubahan' : '+ Simpan Kasbon' }}
+                    </button>
                 </div>
             </form>
 
@@ -1379,47 +1380,46 @@
                 v-if="authStore.can('potongan_klaim', editingClaimId ? 'edit' : 'create') || authStore.can('slip_gaji', editingClaimId ? 'edit' : 'create')"
                 ref="claimFormRef"
                 @submit.prevent="saveClaim"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-start"
+                class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingClaimId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
-                    <SearchableSelect v-model="claimForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
-                    <input v-model="claimForm.tanggal" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Klaim (Rp)</label>
-                    <input v-model.number="claimForm.nominal" type="number" min="1" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
-                    <input v-model.number="claimForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                    <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
-                        Potongan: {{ formatRupiah(Math.round((claimForm.nominal || 0) / Math.max(1, claimForm.jumlah_cicilan || 1))) }}/bln
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 items-start">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
+                        <SearchableSelect v-model="claimForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
+                        <input v-model="claimForm.tanggal" type="date" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Klaim (Rp)</label>
+                        <input v-model.number="claimForm.nominal" type="number" min="1" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
+                        <input v-model.number="claimForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                        <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
+                            Potongan: {{ formatRupiah(Math.round((claimForm.nominal || 0) / Math.max(1, claimForm.jumlah_cicilan || 1))) }}/bln
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
+                        <input v-model="claimForm.keterangan" placeholder="Detail klaim potongan" class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
                     </div>
                 </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
-                    <input v-model="claimForm.keterangan" placeholder="Detail klaim potongan" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm h-[38px]" />
-                </div>
-                <div>
-                    <label class="hidden sm:block text-[11px] font-medium mb-1 select-none">&nbsp;</label>
-                    <div class="flex gap-2">
-                        <button type="submit" :disabled="!claimForm.crew_id" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                            {{ editingClaimId ? 'Simpan' : '+ Simpan Klaim' }}
-                        </button>
-                        <button
-                            v-if="editingClaimId"
-                            type="button"
-                            @click="cancelEditClaim"
-                            class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
-                        >
-                            Batal
-                        </button>
-                    </div>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                    <button
+                        v-if="editingClaimId"
+                        type="button"
+                        @click="cancelEditClaim"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        Batal
+                    </button>
+                    <button type="submit" :disabled="!claimForm.crew_id" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                        {{ editingClaimId ? 'Simpan Perubahan' : '+ Simpan Klaim' }}
+                    </button>
                 </div>
             </form>
 
@@ -1554,27 +1554,31 @@
             <form
                 v-if="authStore.can('potongan_cuti', 'create') || authStore.can('slip_gaji', 'create')"
                 @submit.prevent="savePotonganCuti"
-                class="bg-white border border-slate-200 rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+                class="bg-white border border-slate-200 rounded-xl p-4 space-y-3.5"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
-                    <SearchableSelect v-model="cutiForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Crew</label>
+                        <SearchableSelect v-model="cutiForm.crew_id" :options="crewOptions" placeholder="-- Pilih Crew --" :empty-value="null" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
+                        <input v-model="cutiForm.tanggal" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nominal Potongan Cuti (Rp)</label>
+                        <input v-model.number="cutiForm.nominal" type="number" min="1" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
+                        <input v-model="cutiForm.keterangan" placeholder="Detail potongan cuti" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal</label>
-                    <input v-model="cutiForm.tanggal" type="date" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                <div class="flex justify-end pt-1 border-t border-slate-100">
+                    <button type="submit" :disabled="!cutiForm.crew_id" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                        + Simpan Potongan Cuti
+                    </button>
                 </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nominal Potongan Cuti (Rp)</label>
-                    <input v-model.number="cutiForm.nominal" type="number" min="1" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan</label>
-                    <input v-model="cutiForm.keterangan" placeholder="Detail potongan cuti" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <button type="submit" :disabled="!cutiForm.crew_id" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                    + Simpan Potongan Cuti
-                </button>
             </form>
 
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">

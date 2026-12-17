@@ -10,9 +10,10 @@
         <!-- TAB MASTER CREW -->
         <div v-if="section === 'crew'" class="space-y-4">
             <form
+                ref="crewFormRef"
                 v-if="authStore.can(pageKey, editingCrewId ? 'edit' : 'create')"
                 @submit.prevent="saveCrew"
-                class="bg-white border rounded-xl p-4 space-y-3.5"
+                class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingCrewId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
                 <div v-if="editingCrewId" class="flex items-center justify-between pb-2.5 border-b border-slate-100">
@@ -342,55 +343,73 @@
         <!-- TAB MASTER ARMADA -->
         <div v-if="section === 'armada'" class="space-y-4">
             <form
+                ref="armadaFormRef"
                 v-if="authStore.can(pageKey, editingArmadaId ? 'edit' : 'create')"
                 @submit.prevent="saveArmada"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+                class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingArmadaId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Kode Armada</label>
-                    <input v-model="armadaForm.kode" required placeholder="Kode Armada" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Armada</label>
-                    <input v-model="armadaForm.nama" required placeholder="Nama Armada" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Jenis Aset</label>
-                    <select v-model="armadaForm.jenis_aset_id" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
-                        <option value="">-- Jenis Aset --</option>
-                        <option v-for="j in masters.jenis_aset" :key="j.id" :value="j.id">{{ j.kode }} — {{ j.nama }}</option>
-                    </select>
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                        {{ editingArmadaId ? 'Simpan Perubahan' : '+ Tambah Armada' }}
+                <div v-if="editingArmadaId" class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                    <span class="text-xs font-semibold text-sky-700">Mode Edit Data Armada</span>
+                    <button
+                        type="button"
+                        @click="resetArmadaForm"
+                        class="text-xs font-medium text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                        Batal Edit
                     </button>
+                </div>
+
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Kode Armada</label>
+                        <input v-model="armadaForm.kode" required placeholder="Kode Armada" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Armada</label>
+                        <input v-model="armadaForm.nama" required placeholder="Nama Armada" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-1">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Jenis Aset</label>
+                        <select v-model="armadaForm.jenis_aset_id" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm bg-white">
+                            <option value="">-- Jenis Aset --</option>
+                            <option v-for="j in masters.jenis_aset" :key="j.id" :value="j.id">{{ j.kode }} — {{ j.nama }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Atribut Khusus Crane (hanya tampil jika Jenis Aset = Crane) -->
+                <div v-if="isSelectedJenisCrane" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Merk Crane</label>
+                        <input v-model="armadaForm.merk" placeholder="mis. Kato, Kobelco, Tadano" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tipe / Model</label>
+                        <input v-model="armadaForm.tipe_unit" placeholder="mis. KR25HV, RK250" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-1">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Serial Number</label>
+                        <input v-model="armadaForm.serial_number" placeholder="mis. L1234AJ" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm font-mono" />
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                     <button
                         v-if="editingArmadaId"
                         type="button"
                         @click="resetArmadaForm"
-                        class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                         Batal
                     </button>
+                    <button
+                        type="submit"
+                        class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        {{ editingArmadaId ? 'Simpan Perubahan' : '+ Tambah Armada' }}
+                    </button>
                 </div>
-
-                <!-- Atribut Khusus Crane (hanya tampil jika Jenis Aset = Crane) -->
-                <template v-if="isSelectedJenisCrane">
-                    <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Merk Crane</label>
-                        <input v-model="armadaForm.merk" placeholder="mis. Kato, Kobelco, Tadano" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tipe / Model</label>
-                        <input v-model="armadaForm.tipe_unit" placeholder="mis. KR25HV, RK250" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                    </div>
-                    <div class="lg:col-span-2">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Serial Number</label>
-                        <input v-model="armadaForm.serial_number" placeholder="mis. L1234AJ" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono" />
-                    </div>
-                </template>
             </form>
 
             <!-- Filter Master Armada -->
@@ -494,42 +513,57 @@
         <!-- TAB MASTER PROYEK / LOKASI -->
         <div v-if="section === 'proyek'" class="space-y-4">
             <form
+                ref="proyekFormRef"
                 v-if="authStore.can(pageKey, editingProyekId ? 'edit' : 'create')"
                 @submit.prevent="saveProyek"
-                class="bg-white border rounded-xl p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+                class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingProyekId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
             >
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Kode Matriks</label>
-                    <input v-model="proyekForm.kode" required maxlength="10" placeholder="D / P / S" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm uppercase" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Proyek / Lokasi</label>
-                    <input v-model="proyekForm.nama" required placeholder="mis. Dumai, Padang" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Uang Makan Darat (Rp)</label>
-                    <input v-model.number="proyekForm.uang_makan_darat" type="number" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Uang Makan Laut (Rp)</label>
-                    <input v-model.number="proyekForm.uang_makan_laut" type="number" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan (opsional)</label>
-                    <input v-model="proyekForm.keterangan" placeholder="Area operasional..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" />
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="flex-1 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer h-[38px]">
-                        {{ editingProyekId ? 'Simpan' : '+ Tambah' }}
+                <div v-if="editingProyekId" class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                    <span class="text-xs font-semibold text-sky-700">Mode Edit Proyek / Lokasi</span>
+                    <button
+                        type="button"
+                        @click="resetProyekForm"
+                        class="text-xs font-medium text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                        Batal Edit
                     </button>
+                </div>
+
+                <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Kode Matriks</label>
+                        <input v-model="proyekForm.kode" required maxlength="10" placeholder="D / P / S" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm uppercase" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Proyek / Lokasi</label>
+                        <input v-model="proyekForm.nama" required placeholder="mis. Dumai, Padang" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Uang Makan Darat (Rp)</label>
+                        <input v-model.number="proyekForm.uang_makan_darat" type="number" min="0" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Uang Makan Laut (Rp)</label>
+                        <input v-model.number="proyekForm.uang_makan_laut" type="number" min="0" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan (opsional)</label>
+                        <input v-model="proyekForm.keterangan" placeholder="Area operasional..." class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                     <button
                         v-if="editingProyekId"
                         type="button"
                         @click="resetProyekForm"
-                        class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer h-[38px]"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
                         Batal
+                    </button>
+                    <button type="submit" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                        {{ editingProyekId ? 'Simpan Perubahan' : '+ Tambah Proyek' }}
                     </button>
                 </div>
             </form>
@@ -1107,7 +1141,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { CalendarDays, Download, FileSpreadsheet, Pencil, SlidersHorizontal, Trash2, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
@@ -1687,6 +1721,20 @@ async function load() {
 }
 
 // --- CREW CRUD ---
+const crewFormRef = ref(null);
+const armadaFormRef = ref(null);
+const proyekFormRef = ref(null);
+
+function scrollToForm(elRef) {
+    nextTick(() => {
+        if (elRef?.value) {
+            elRef.value.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    });
+}
+
 function editCrew(c) {
     editingCrewId.value = c.id;
     Object.assign(crewForm, {
@@ -1701,6 +1749,7 @@ function editCrew(c) {
         gaji_pokok: Number(c.gaji_pokok || 0),
         pph: Number(c.pph || 0),
     });
+    scrollToForm(crewFormRef);
 }
 function resetCrewForm() {
     editingCrewId.value = null;
@@ -1819,6 +1868,7 @@ function editArmada(a) {
         serial_number: a.serial_number || '',
         no_lambung_sejenis: a.no_lambung_sejenis || '',
     });
+    scrollToForm(armadaFormRef);
 }
 function resetArmadaForm() {
     editingArmadaId.value = null;
@@ -1871,6 +1921,7 @@ function editProyek(p) {
         uang_makan_laut: Number(p.uang_makan_laut || 0),
         keterangan: p.keterangan || '',
     });
+    scrollToForm(proyekFormRef);
 }
 function resetProyekForm() {
     editingProyekId.value = null;
@@ -1908,6 +1959,7 @@ async function deleteProyek(p) {
 function editLokasi(l) {
     editingLokasiId.value = l.id;
     Object.assign(lokasiForm, { kode: l.kode, nama: l.nama, keterangan: l.keterangan || '' });
+    scrollToForm(null);
 }
 function resetLokasiForm() {
     editingLokasiId.value = null;

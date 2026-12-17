@@ -596,29 +596,42 @@
         <div v-if="activeSection === 'master'" class="space-y-4">
             <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
                 <h3 class="text-sm font-bold text-slate-900">Master Perusahaan Asuransi & Agen / Broker</h3>
-                <form v-if="authStore.can('master_asuransi', 'create')" @submit.prevent="savePerusahaan" class="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end text-xs">
-                    <div>
-                        <label class="block text-[11px] text-slate-500 mb-1">Perusahaan Asuransi</label>
-                        <input v-model="perusahaanForm.nama" required placeholder="mis. Aswata, MSIG" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300" />
+                <form
+                    ref="perusahaanFormRef"
+                    v-if="authStore.can('master_asuransi', editingPerusahaanId ? 'edit' : 'create')"
+                    @submit.prevent="savePerusahaan"
+                    class="space-y-3 text-xs scroll-mt-20 rounded-lg"
+                    :class="editingPerusahaanId ? 'p-3 border border-sky-400 ring-1 ring-sky-200 bg-sky-50/30' : ''"
+                >
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Perusahaan Asuransi</label>
+                            <input v-model="perusahaanForm.nama" required placeholder="mis. Aswata, MSIG" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Agen / Broker</label>
+                            <input v-model="perusahaanForm.agen" placeholder="mis. KBRU" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">PIC</label>
+                            <input v-model="perusahaanForm.pic_nama" placeholder="Nama PIC" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300 bg-white" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Kontak (HP / Email)</label>
+                            <input v-model="perusahaanForm.kontak" placeholder="08xx / email" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300 bg-white" />
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-[11px] text-slate-500 mb-1">Agen / Broker</label>
-                        <input v-model="perusahaanForm.agen" placeholder="mis. KBRU" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300" />
-                    </div>
-                    <div>
-                        <label class="block text-[11px] text-slate-500 mb-1">PIC</label>
-                        <input v-model="perusahaanForm.pic_nama" placeholder="Nama PIC" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300" />
-                    </div>
-                    <div>
-                        <label class="block text-[11px] text-slate-500 mb-1">Kontak (HP / Email)</label>
-                        <input v-model="perusahaanForm.kontak" placeholder="08xx / email" class="w-full px-2.5 h-[36px] rounded-lg border border-slate-300" />
-                    </div>
-                    <div class="flex gap-2">
-                        <button type="submit" class="flex-1 px-3.5 h-[36px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer">
-                            {{ editingPerusahaanId ? 'Simpan' : '+ Tambah' }}
-                        </button>
-                        <button v-if="editingPerusahaanId" type="button" @click="resetPerusahaanForm" class="px-3 h-[36px] rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                            v-if="editingPerusahaanId"
+                            type="button"
+                            @click="resetPerusahaanForm"
+                            class="px-3.5 h-[36px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 font-semibold cursor-pointer whitespace-nowrap"
+                        >
                             Batal
+                        </button>
+                        <button type="submit" class="px-4 h-[36px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer whitespace-nowrap">
+                            {{ editingPerusahaanId ? 'Simpan Perubahan' : '+ Tambah Perusahaan' }}
                         </button>
                     </div>
                 </form>
@@ -1248,7 +1261,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Ban, Download, Eye, GitBranchPlus, History, Pencil, Plus, ScanLine, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
@@ -1991,11 +2004,15 @@ async function deleteKlaim(k) {
 }
 
 // Master Perusahaan & Agen CRUD (Terpadu)
+const perusahaanFormRef = ref(null);
 const editingPerusahaanId = ref(null);
 const perusahaanForm = reactive({ nama: '', agen: '', pic_nama: '', kontak: '' });
 function editPerusahaan(p) {
     editingPerusahaanId.value = p.id;
     Object.assign(perusahaanForm, { nama: p.nama, agen: p.agen || '', pic_nama: p.pic_nama || '', kontak: p.kontak || '' });
+    nextTick(() => {
+        perusahaanFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 }
 function resetPerusahaanForm() {
     editingPerusahaanId.value = null;
@@ -2031,6 +2048,9 @@ const agenForm = reactive({ nama: '', pic_nama: '', kontak: '' });
 function editAgen(ag) {
     editingAgenId.value = ag.id;
     Object.assign(agenForm, { nama: ag.nama, pic_nama: ag.pic_nama || '', kontak: ag.kontak || '' });
+    nextTick(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
 }
 function resetAgenForm() {
     editingAgenId.value = null;
