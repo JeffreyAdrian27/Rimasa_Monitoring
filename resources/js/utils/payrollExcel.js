@@ -12,6 +12,7 @@ function parseSlipRow(slip) {
     const pengurang = details.filter((d) => d.jenis === 'pengurang');
 
     let hariKerja = '-';
+    let hariKerjaTunjangan = '';
     let upahHarian = 0;
     let tunjanganProyek = 0;
     const extraPendapatan = {};
@@ -27,13 +28,22 @@ function parseSlipRow(slip) {
             if (match) hariKerja = match[1];
         } else if (/^Tunjangan Proyek/i.test(label)) {
             tunjanganProyek += nom;
+            const match = label.match(/\(([^)]+)\)/);
+            if (match && !hariKerjaTunjangan) hariKerjaTunjangan = match[1];
             if (nom > 0) {
                 notes.push(label.replace(/^Tunjangan Proyek\s*/i, 'Proyek '));
             }
         } else {
+            const match = label.match(/\(([^)]+)\)/);
+            if (match && !hariKerjaTunjangan) hariKerjaTunjangan = match[1];
             const key = normalizeExtraPendapatanName(label) || 'Tunjangan Lain';
             extraPendapatan[key] = (extraPendapatan[key] || 0) + nom;
         }
+    }
+
+    const totalExtraTunj = Object.values(extraPendapatan).reduce((s, v) => s + Number(v || 0), 0);
+    if (!hariKerjaTunjangan) {
+        hariKerjaTunjangan = tunjanganProyek + totalExtraTunj > 0 ? '30/30 hr' : '0/30 hr';
     }
 
     let bpjsTk = 0;
@@ -81,6 +91,7 @@ function parseSlipRow(slip) {
     return {
         slip,
         hariKerja,
+        hariKerjaTunjangan,
         upahHarian,
         tunjanganProyek,
         extraPendapatan,
@@ -655,7 +666,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             nik: String(s.crew?.pin || '-'),
             nama: s.crew?.nama || '-',
             jabatan: s.crew?.jabatan?.nama || '-',
-            hari_kerja: item.hariKerja,
+            hari_kerja: item.hariKerjaTunjangan,
             tunj_proyek: item.tunjanganProyek,
             bank: s.crew?.nama_bank || '-',
             norek: String(s.crew?.no_rekening || '-'),
