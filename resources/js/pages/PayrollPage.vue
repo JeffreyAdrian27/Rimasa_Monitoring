@@ -58,7 +58,7 @@
                             to="/penggajian/rekap"
                             class="px-3 h-[34px] inline-flex items-center rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap"
                         >
-                            Lihat Rekap Detail Gaji →
+                            Lihat Rekap Detail Slip Gaji →
                         </router-link>
                         <input
                             v-model="periodeSearch"
@@ -216,12 +216,18 @@
                     </button>
                     <button
                         type="button"
-                        @click="printSlips(filteredRekapSlips)"
+                        @click="printSlips(selectedRekapSlips.length > 0 ? selectedRekapSlips : filteredRekapSlips)"
                         :disabled="filteredRekapSlips.length === 0"
                         class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                     >
                         <Printer class="w-3.5 h-3.5" />
-                        <span>Cetak Semua Slip ({{ filteredRekapSlips.length }})</span>
+                        <span>
+                            {{
+                                selectedRekapSlips.length > 0
+                                    ? `Cetak Slip Terpilih (${selectedRekapSlips.length})`
+                                    : `Cetak Semua Slip (${filteredRekapSlips.length})`
+                            }}
+                        </span>
                     </button>
                 </div>
             </div>
@@ -1844,13 +1850,10 @@ function formatPeriodeRangeId(periode) {
     const start = periode.tanggal_mulai || '';
     const end = periode.tanggal_selesai || '';
     if (!start && !end) return periode.nama || '';
-    const refDate = start || end;
-    const m = String(refDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    const bulanNama = m ? (fullMonthsId[Number(m[2]) - 1] || '') : '';
     const sameYear = start.slice(0, 4) === end.slice(0, 4);
     const startFmt = formatDateShortId(start, !sameYear);
     const endFmt = formatDateShortId(end, true);
-    return bulanNama ? `${bulanNama} (${startFmt} s.d ${endFmt})` : `${startFmt} s.d ${endFmt}`;
+    return `${startFmt} s.d ${endFmt}`;
 }
 function selectedRekapArmadaTitle() {
     if (!rekapArmadaFilter.value) return '';

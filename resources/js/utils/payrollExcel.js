@@ -156,13 +156,10 @@ function formatPeriodeRangeLabel(periode) {
     const start = periode.tanggal_mulai || '';
     const end = periode.tanggal_selesai || '';
     if (!start && !end) return periode.nama || '';
-    const refDate = start || end;
-    const m = String(refDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    const bulanNama = m ? (FULL_MONTHS_ID[Number(m[2]) - 1] || '') : '';
     const sameYear = start.slice(0, 4) === end.slice(0, 4);
     const startFmt = formatDateShortId(start, !sameYear);
     const endFmt = formatDateShortId(end, true);
-    return bulanNama ? `${bulanNama} (${startFmt} s.d ${endFmt})` : `${startFmt} s.d ${endFmt}`;
+    return `${startFmt} s.d ${endFmt}`;
 }
 
 export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = '', armadaTitle = '') {
@@ -383,7 +380,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         const rowValues = {
             no: idx + 1,
             periode: s.periode?.nama || '-',
-            nik: String(s.crew?.nik || '-'),
+            nik: String(s.crew?.pin || '-'),
             nama: s.crew?.nama || '-',
             jabatan: s.crew?.jabatan?.nama || '-',
             armada: armadaLabel,
