@@ -1851,26 +1851,60 @@ const periodeOptionsFull = computed(() =>
     }))
 );
 
+const shortMonthsId = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const fullMonthsId = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+function formatDateShortId(dateStr, includeYear = true) {
+    if (!dateStr) return '';
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(dateStr);
+    const day = Number(m[3]);
+    const mon = shortMonthsId[Number(m[2]) - 1] || m[2];
+    return includeYear ? `${day} ${mon} ${m[1]}` : `${day} ${mon}`;
+}
+function formatPeriodeRangeId(periode) {
+    if (!periode) return '';
+    const start = periode.tanggal_mulai || '';
+    const end = periode.tanggal_selesai || '';
+    if (!start && !end) return periode.nama || '';
+    const refDate = start || end;
+    const m = String(refDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const bulanNama = m ? (fullMonthsId[Number(m[2]) - 1] || '') : '';
+    const sameYear = start.slice(0, 4) === end.slice(0, 4);
+    const startFmt = formatDateShortId(start, !sameYear);
+    const endFmt = formatDateShortId(end, true);
+    return bulanNama ? `${bulanNama} (${startFmt} s.d ${endFmt})` : `${startFmt} s.d ${endFmt}`;
+}
+function selectedRekapArmadaTitle() {
+    if (!rekapArmadaFilter.value) return '';
+    const arm = armadaList.value.find((a) => Number(a.id) === Number(rekapArmadaFilter.value));
+    return arm ? (arm.nama || arm.kode || '') : '';
+}
+
 async function exportCrewExcel(slip) {
     if (!slip) return;
     const slugCrew = String(slip.crew?.nama || 'crew').toLowerCase().replace(/[^a-z0-9]+/g, '-');
     const slugPeriode = String(slip.periode?.nama || 'periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const periodeLabel = slip.periode
-        ? `${slip.periode.nama} (${slip.periode.tanggal_mulai || ''} s/d ${slip.periode.tanggal_selesai || ''})`
-        : '-';
+    const periodeLabel = slip.periode ? formatPeriodeRangeId(slip.periode) : '-';
+    const armadaTitle = slip.crew?.armada ? (slip.crew.armada.nama || slip.crew.armada.kode) : 'Rumah / HO';
     const { exportRekapGajiXlsx } = await import('@/utils/payrollExcel');
-    await exportRekapGajiXlsx([slip], `rekap-gaji-${slugCrew}-${slugPeriode}.xlsx`, periodeLabel);
+    await exportRekapGajiXlsx([slip], `rekap-gaji-${slugCrew}-${slugPeriode}.xlsx`, periodeLabel, armadaTitle);
 }
 
 async function exportAllRekapExcel() {
     if (!filteredRekapSlips.value.length) return;
     const selectedP = periodes.value.find((p) => String(p.id) === slipPeriodeFilter.value);
     const slugPeriode = String(selectedP?.nama || 'semua-periode').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const periodeLabel = selectedP
-        ? `${selectedP.nama} (${selectedP.tanggal_mulai || ''} s/d ${selectedP.tanggal_selesai || ''})`
-        : 'Semua Periode';
+    const periodeLabel = selectedP ? formatPeriodeRangeId(selectedP) : '';
     const { exportRekapGajiXlsx } = await import('@/utils/payrollExcel');
-    await exportRekapGajiXlsx(filteredRekapSlips.value, `rekap-detail-gaji-${slugPeriode}.xlsx`, periodeLabel);
+    await exportRekapGajiXlsx(
+        filteredRekapSlips.value,
+        `rekap-detail-gaji-${slugPeriode}.xlsx`,
+        periodeLabel,
+        selectedRekapArmadaTitle()
+    );
 }
 
 const allFilteredRekapSelected = computed(
@@ -1912,11 +1946,14 @@ async function exportSelectedRekapExcel() {
     if (!chosen.length) return;
     const selectedP = periodes.value.find((p) => String(p.id) === slipPeriodeFilter.value);
     const slugPeriode = String(selectedP?.nama || 'terpilih').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    const periodeLabel = selectedP
-        ? `${selectedP.nama} (${selectedP.tanggal_mulai || ''} s/d ${selectedP.tanggal_selesai || ''}) — ${chosen.length} Crew Terpilih`
-        : `${chosen.length} Crew Terpilih`;
+    const periodeLabel = selectedP ? formatPeriodeRangeId(selectedP) : '';
     const { exportRekapGajiXlsx } = await import('@/utils/payrollExcel');
-    await exportRekapGajiXlsx(chosen, `rekap-gaji-terpilih-${slugPeriode}.xlsx`, periodeLabel);
+    await exportRekapGajiXlsx(
+        chosen,
+        `rekap-gaji-terpilih-${slugPeriode}.xlsx`,
+        periodeLabel,
+        selectedRekapArmadaTitle()
+    );
 }
 
 const selectedUangMakanIds = ref([]);

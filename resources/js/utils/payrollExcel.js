@@ -113,29 +113,59 @@ function formatNow() {
 }
 
 const THIN_BORDER = {
-    top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-    left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-    bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-    right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+    top: { style: 'thin', color: { argb: 'FF000000' } },
+    left: { style: 'thin', color: { argb: 'FF000000' } },
+    bottom: { style: 'thin', color: { argb: 'FF000000' } },
+    right: { style: 'thin', color: { argb: 'FF000000' } },
 };
 
 const HEADER_BORDER = {
-    top: { style: 'thin', color: { argb: 'FF475569' } },
-    left: { style: 'thin', color: { argb: 'FF475569' } },
-    bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
-    right: { style: 'thin', color: { argb: 'FF475569' } },
+    top: { style: 'thin', color: { argb: 'FF000000' } },
+    left: { style: 'thin', color: { argb: 'FF000000' } },
+    bottom: { style: 'medium', color: { argb: 'FF000000' } },
+    right: { style: 'thin', color: { argb: 'FF000000' } },
 };
 
 const TOTAL_BORDER = {
-    top: { style: 'medium', color: { argb: 'FF0F172A' } },
-    left: { style: 'thin', color: { argb: 'FF94A3B8' } },
-    bottom: { style: 'double', color: { argb: 'FF0F172A' } },
-    right: { style: 'thin', color: { argb: 'FF94A3B8' } },
+    top: { style: 'medium', color: { argb: 'FF000000' } },
+    left: { style: 'thin', color: { argb: 'FF000000' } },
+    bottom: { style: 'double', color: { argb: 'FF000000' } },
+    right: { style: 'thin', color: { argb: 'FF000000' } },
 };
 
 const CURRENCY_FMT = '#,##0;-#,##0;"-"';
+const BLACK = 'FF000000';
 
-export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = '') {
+const SHORT_MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const FULL_MONTHS_ID = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+function formatDateShortId(dateStr, includeYear = true) {
+    if (!dateStr) return '';
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(dateStr);
+    const day = Number(m[3]);
+    const mon = SHORT_MONTHS_ID[Number(m[2]) - 1] || m[2];
+    return includeYear ? `${day} ${mon} ${m[1]}` : `${day} ${mon}`;
+}
+
+function formatPeriodeRangeLabel(periode) {
+    if (!periode) return '';
+    const start = periode.tanggal_mulai || '';
+    const end = periode.tanggal_selesai || '';
+    if (!start && !end) return periode.nama || '';
+    const refDate = start || end;
+    const m = String(refDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const bulanNama = m ? (FULL_MONTHS_ID[Number(m[2]) - 1] || '') : '';
+    const sameYear = start.slice(0, 4) === end.slice(0, 4);
+    const startFmt = formatDateShortId(start, !sameYear);
+    const endFmt = formatDateShortId(end, true);
+    return bulanNama ? `${bulanNama} (${startFmt} s.d ${endFmt})` : `${startFmt} s.d ${endFmt}`;
+}
+
+export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = '', armadaTitle = '') {
     if (!slipList || !slipList.length) return;
 
     const parsed = slipList.map(parseSlipRow);
@@ -218,7 +248,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Rekap Detail Gaji', {
-        views: [{ state: 'frozen', xSplit: 4, ySplit: 5 }],
+        views: [{ state: 'frozen', xSplit: 4, ySplit: 6 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9, // A4
@@ -230,73 +260,97 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
 
     ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
 
-    // Row 1: Title Banner
+    // Row 1: Title
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
-    titleCell.value = 'PT RIMASA — REKAP DETAIL GAJI CREW';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-    ws.getRow(1).height = 30;
+    titleCell.value = 'REKAP GAJI CREW PROYEK';
+    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(1).height = 26;
 
-    // Row 2: Subtitle metadata
-    const uniquePeriodes = Array.from(new Set(slipList.map((s) => s.periode?.nama).filter(Boolean)));
+    // Row 2: ARMADA (nama armada saja, tanpa kode)
+    const uniqueArmadas = Array.from(
+        new Set(slipList.map((s) => (s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'Rumah / HO')).filter(Boolean))
+    );
+    const resolvedArmada =
+        armadaTitle ||
+        (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
+    ws.mergeCells(2, 1, 2, 2);
+    ws.mergeCells(2, 3, 2, totalColCount);
+    const armadaLabelCell = ws.getCell(2, 1);
+    armadaLabelCell.value = 'ARMADA';
+    armadaLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    armadaLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    const armadaValCell = ws.getCell(2, 3);
+    armadaValCell.value = `: ${resolvedArmada}`;
+    armadaValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    armadaValCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(2).height = 22;
+
+    // Row 3: Periode Gaji
+    const uniquePeriodeObjs = [];
+    const seenPid = new Set();
+    for (const s of slipList) {
+        if (s.periode && !seenPid.has(s.periode.id)) {
+            seenPid.add(s.periode.id);
+            uniquePeriodeObjs.push(s.periode);
+        }
+    }
     const periodeText =
         subtitlePeriode ||
-        (uniquePeriodes.length === 1 ? uniquePeriodes[0] : uniquePeriodes.length > 1 ? 'Beberapa Periode' : '-');
-    ws.mergeCells(2, 1, 2, totalColCount);
-    const subCell = ws.getCell(2, 1);
-    subCell.value = `Periode: ${periodeText}   |   Jumlah Crew: ${slipList.length}   |   Dicetak: ${formatNow()}`;
-    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF334155' } };
-    subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-    subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-    ws.getRow(2).height = 20;
+        (uniquePeriodeObjs.length === 1
+            ? formatPeriodeRangeLabel(uniquePeriodeObjs[0])
+            : uniquePeriodeObjs.length > 1
+                ? 'Semua Periode'
+                : '-');
+    ws.mergeCells(3, 1, 3, 2);
+    ws.mergeCells(3, 3, 3, totalColCount);
+    const periodeLabelCell = ws.getCell(3, 1);
+    periodeLabelCell.value = 'Periode Gaji';
+    periodeLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    periodeLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    const periodeValCell = ws.getCell(3, 3);
+    periodeValCell.value = `: ${periodeText}`;
+    periodeValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
+    periodeValCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(3).height = 22;
 
-    // Row 3: Spacer
-    ws.getRow(3).height = 8;
+    // Row 4: Spacer
+    ws.getRow(4).height = 8;
 
-    // Row 4: Section Group Header
-    const groupHeaderRow = ws.getRow(4);
+    // Row 5: Section Group Header (tanpa warna latar agar hemat tinta)
+    const groupHeaderRow = ws.getRow(5);
     groupHeaderRow.height = 24;
 
     const sectionGroups = [
-        { start: infoStart, end: infoEnd, label: 'DATA CREW', bg: 'FF1E293B' },
-        { start: pendStart, end: pendEnd, label: 'PENDAPATAN ( + )', bg: 'FF065F46' },
-        { start: pengStart, end: pengEnd, label: 'PENGURANG ( - )', bg: 'FF9F1239' },
-        { start: netStart, end: netEnd, label: 'GAJI BERSIH', bg: 'FF0369A1' },
-        { start: bankStart, end: bankEnd, label: 'DATA REKENING TRANSFER', bg: 'FF1E293B' },
+        { start: infoStart, end: infoEnd, label: 'DATA CREW' },
+        { start: pendStart, end: pendEnd, label: 'PENDAPATAN ( + )' },
+        { start: pengStart, end: pengEnd, label: 'PENGURANG ( - )' },
+        { start: netStart, end: netEnd, label: 'GAJI BERSIH' },
+        { start: bankStart, end: bankEnd, label: 'DATA REKENING TRANSFER' },
     ];
 
     for (const grp of sectionGroups) {
         if (grp.end > grp.start) {
-            ws.mergeCells(4, grp.start, 4, grp.end);
+            ws.mergeCells(5, grp.start, 5, grp.end);
         }
-        const cell = ws.getCell(4, grp.start);
+        const cell = ws.getCell(5, grp.start);
         cell.value = grp.label;
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: grp.bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         for (let c = grp.start; c <= grp.end; c++) {
-            ws.getCell(4, c).border = HEADER_BORDER;
+            ws.getCell(5, c).border = HEADER_BORDER;
         }
     }
 
-    // Row 5: Column Headers
-    const colHeaderRow = ws.getRow(5);
+    // Row 6: Column Headers (tanpa warna latar)
+    const colHeaderRow = ws.getRow(6);
     colHeaderRow.height = 28;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = colHeaderRow.getCell(cNum);
         cell.value = col.header;
-
-        let bg = 'FF334155';
-        if (cNum >= pendStart && cNum <= pendEnd) bg = col.isSubtotal ? 'FF064E3B' : 'FF047857';
-        else if (cNum >= pengStart && cNum <= pengEnd) bg = col.isSubtotal ? 'FF881337' : 'FFBE123C';
-        else if (cNum >= netStart && cNum <= netEnd) bg = 'FF0C4A6E';
-        else if (cNum >= bankStart && cNum <= bankEnd) bg = 'FF334155';
-
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         cell.border = HEADER_BORDER;
     });
@@ -311,13 +365,13 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     const totalPendColNum = allCols.findIndex((c) => c.key === 'total_pendapatan') + 1;
     const totalPengColNum = allCols.findIndex((c) => c.key === 'total_pengurang') + 1;
 
-    const dataStartRow = 6;
+    const dataStartRow = 7;
 
     // Data Rows (1 crew = 1 row)
     parsed.forEach((item, idx) => {
         const rowNum = dataStartRow + idx;
         const s = item.slip;
-        const armadaLabel = s.crew?.armada ? `${s.crew.armada.kode} - ${s.crew.armada.nama}` : 'Rumah / HO';
+        const armadaLabel = s.crew?.armada ? (s.crew.armada.nama || s.crew.armada.kode) : 'Rumah / HO';
 
         const rowValues = {
             no: idx + 1,
@@ -369,36 +423,12 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         const excelRow = ws.addRow(rowValues);
         excelRow.height = 22;
 
-        const isZebra = idx % 2 === 1;
-
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
             cell.border = THIN_BORDER;
 
-            let bg = isZebra ? 'FFF8FAFC' : 'FFFFFFFF';
-            let fontColor = 'FF0F172A';
-            let bold = false;
-
-            if (col.key === 'nama') {
-                bold = true;
-            } else if (col.isSubtotal === 'pendapatan') {
-                bg = 'FFECFDF5';
-                fontColor = 'FF065F46';
-                bold = true;
-            } else if (col.isSubtotal === 'pengurang') {
-                bg = 'FFFFF1F2';
-                fontColor = 'FF9F1239';
-                bold = true;
-            } else if (col.isNet) {
-                bg = 'FFE0F2FE';
-                fontColor = 'FF0C4A6E';
-                bold = true;
-            } else if (col.key === 'keterangan') {
-                fontColor = 'FF475569';
-            }
-
-            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: fontColor } };
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            const bold = Boolean(col.key === 'nama' || col.isSubtotal || col.isNet);
+            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
             cell.alignment = {
                 vertical: 'middle',
                 horizontal: col.align || 'left',
@@ -436,18 +466,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             cell.value = '';
         }
 
-        let bg = 'FF0F172A';
-        let fontColor = 'FFFFFFFF';
-        if (col.isSubtotal === 'pendapatan') {
-            bg = 'FF065F46';
-        } else if (col.isSubtotal === 'pengurang') {
-            bg = 'FF9F1239';
-        } else if (col.isNet) {
-            bg = 'FF0369A1';
-        }
-
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: fontColor } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = {
             vertical: 'middle',
             horizontal: colNum <= infoEnd ? 'center' : col.align || 'right',
@@ -455,10 +474,10 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         cell.border = TOTAL_BORDER;
     });
 
-    // AutoFilter on Column Header Row (Row 5)
+    // AutoFilter on Column Header Row (Row 6)
     ws.autoFilter = {
-        from: { row: 5, column: 1 },
-        to: { row: 5, column: totalColCount },
+        from: { row: 6, column: 1 },
+        to: { row: 6, column: totalColCount },
     };
 
     // Generate & download .xlsx
@@ -526,22 +545,20 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
 
     ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
 
-    // Row 1: Title
+    // Row 1: Title (tanpa warna latar agar hemat tinta)
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
-    titleCell.value = 'PT RIMASA — REKAP UANG MAKAN CREW';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-    ws.getRow(1).height = 30;
+    titleCell.value = 'REKAP UANG MAKAN CREW';
+    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(1).height = 26;
 
     // Row 2: Subtitle
     ws.mergeCells(2, 1, 2, totalColCount);
     const subCell = ws.getCell(2, 1);
     subCell.value = `Filter: ${subtitleFilter}   |   Jumlah Data: ${items.length}   |   Dicetak: ${formatNow()}`;
-    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF334155' } };
-    subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-    subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
+    subCell.alignment = { vertical: 'middle', horizontal: 'left' };
     ws.getRow(2).height = 20;
 
     ws.getRow(3).height = 8;
@@ -549,16 +566,15 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
     // Row 4: Section Group Header
     ws.getRow(4).height = 24;
     const groups = [
-        { start: 1, end: infoEnd, label: 'DATA CREW', bg: 'FF1E293B' },
-        { start: detailStart, end: detailEnd, label: 'RINCIAN UANG MAKAN', bg: 'FF065F46' },
-        { start: bankStart, end: totalColCount, label: 'DATA REKENING TRANSFER', bg: 'FF1E293B' },
+        { start: 1, end: infoEnd, label: 'DATA CREW' },
+        { start: detailStart, end: detailEnd, label: 'RINCIAN UANG MAKAN' },
+        { start: bankStart, end: totalColCount, label: 'DATA REKENING TRANSFER' },
     ];
     for (const grp of groups) {
         ws.mergeCells(4, grp.start, 4, grp.end);
         const cell = ws.getCell(4, grp.start);
         cell.value = grp.label;
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: grp.bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         for (let c = grp.start; c <= grp.end; c++) {
             ws.getCell(4, c).border = HEADER_BORDER;
@@ -572,9 +588,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
         const cNum = idx + 1;
         const cell = headerRow.getCell(cNum);
         cell.value = col.header;
-        const bg = cNum <= infoEnd || cNum >= bankStart ? 'FF334155' : col.isTotal ? 'FF064E3B' : 'FF047857';
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         cell.border = HEADER_BORDER;
     });
@@ -587,7 +601,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
 
     items.forEach((um, idx) => {
         const rowNum = dataStartRow + idx;
-        const armadaLabel = um.crew?.armada ? `${um.crew.armada.kode} - ${um.crew.armada.nama}` : 'Rumah / HO';
+        const armadaLabel = um.crew?.armada ? (um.crew.armada.nama || um.crew.armada.kode) : 'Rumah / HO';
         const rentang = `${um.tanggal_mulai || '-'} s/d ${um.tanggal_selesai || '-'}`;
 
         const excelRow = ws.addRow({
@@ -612,26 +626,12 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
         });
         excelRow.height = 22;
 
-        const isZebra = idx % 2 === 1;
-
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
             cell.border = THIN_BORDER;
 
-            let bg = isZebra ? 'FFF8FAFC' : 'FFFFFFFF';
-            let fontColor = 'FF0F172A';
-            let bold = col.key === 'nama';
-
-            if (col.isTotal) {
-                bg = 'FFECFDF5';
-                fontColor = 'FF065F46';
-                bold = true;
-            } else if (col.key === 'keterangan') {
-                fontColor = 'FF475569';
-            }
-
-            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: fontColor } };
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            const bold = Boolean(col.key === 'nama' || col.isTotal);
+            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
             cell.alignment = { vertical: 'middle', horizontal: col.align || 'left' };
 
             if (col.type === 'currency') {
@@ -663,9 +663,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
             cell.value = '';
         }
 
-        const bg = col.isTotal ? 'FF065F46' : 'FF0F172A';
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = {
             vertical: 'middle',
             horizontal: colNum <= infoEnd ? 'center' : col.align || 'right',
@@ -753,34 +751,31 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
 
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
-    titleCell.value = 'PT RIMASA — FINAL SETTLEMENT (CREW RESIGN)';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
-    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-    ws.getRow(1).height = 30;
+    titleCell.value = 'FINAL SETTLEMENT (CREW RESIGN)';
+    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(1).height = 26;
 
     ws.mergeCells(2, 1, 2, totalColCount);
     const subCell = ws.getCell(2, 1);
     subCell.value = `${subtitleInfo ? `${subtitleInfo}   |   ` : ''}Jumlah Crew: ${items.length}   |   Dicetak: ${formatNow()}`;
-    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF334155' } };
-    subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
-    subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
+    subCell.alignment = { vertical: 'middle', horizontal: 'left' };
     ws.getRow(2).height = 20;
 
     ws.getRow(3).height = 8;
 
     ws.getRow(4).height = 24;
     const groups = [
-        { start: 1, end: infoEnd, label: 'DATA CREW RESIGN', bg: 'FF1E293B' },
-        { start: finStart, end: finEnd, label: 'PERHITUNGAN FINAL SETTLEMENT & PELUNASAN', bg: 'FF0369A1' },
-        { start: bankStart, end: totalColCount, label: 'DATA REKENING TRANSFER', bg: 'FF1E293B' },
+        { start: 1, end: infoEnd, label: 'DATA CREW RESIGN' },
+        { start: finStart, end: finEnd, label: 'PERHITUNGAN FINAL SETTLEMENT & PELUNASAN' },
+        { start: bankStart, end: totalColCount, label: 'DATA REKENING TRANSFER' },
     ];
     for (const grp of groups) {
         ws.mergeCells(4, grp.start, 4, grp.end);
         const cell = ws.getCell(4, grp.start);
         cell.value = grp.label;
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: grp.bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         for (let c = grp.start; c <= grp.end; c++) {
             ws.getCell(4, c).border = HEADER_BORDER;
@@ -793,15 +788,7 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         const cNum = idx + 1;
         const cell = headerRow.getCell(cNum);
         cell.value = col.header;
-
-        let bg = 'FF334155';
-        if (col.isPend) bg = 'FF065F46';
-        else if (col.isPeng || col.isKurang) bg = 'FF9F1239';
-        else if (col.isNet) bg = 'FF0C4A6E';
-        else if (cNum >= finStart && cNum <= finEnd) bg = 'FF0284C7';
-
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         cell.border = HEADER_BORDER;
     });
@@ -826,7 +813,7 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
             else if (/Klaim/i.test(label)) klaim += nom;
         }
 
-        const armadaLabel = s.crew?.armada ? `${s.crew.armada.kode} - ${s.crew.armada.nama}` : 'Rumah / HO';
+        const armadaLabel = s.crew?.armada ? (s.crew.armada.nama || s.crew.armada.kode) : 'Rumah / HO';
         const dibayarkan = Math.max(0, Number(s.gaji_bersih || 0));
         const kurangBayar = Number(s.kurang_bayar_crew || 0);
         const terbayarLangsung = Number(s.kurang_bayar_terbayar || 0);
@@ -864,35 +851,12 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         });
         excelRow.height = 22;
 
-        const isZebra = idx % 2 === 1;
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
             cell.border = THIN_BORDER;
 
-            let bg = isZebra ? 'FFF8FAFC' : 'FFFFFFFF';
-            let fontColor = 'FF0F172A';
-            let bold = col.key === 'nama';
-
-            if (col.isPend) {
-                bg = 'FFECFDF5';
-                fontColor = 'FF065F46';
-                bold = true;
-            } else if (col.isPeng) {
-                bg = 'FFFFF1F2';
-                fontColor = 'FF9F1239';
-                bold = true;
-            } else if (col.isNet) {
-                bg = 'FFE0F2FE';
-                fontColor = 'FF0C4A6E';
-                bold = true;
-            } else if (col.isKurang && kurangBayar > 0) {
-                bg = 'FFFFE4E6';
-                fontColor = 'FFBE123C';
-                bold = true;
-            }
-
-            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: fontColor } };
-            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            const bold = Boolean(col.key === 'nama' || col.isPend || col.isPeng || col.isNet || (col.isKurang && kurangBayar > 0));
+            cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
             cell.alignment = { vertical: 'middle', horizontal: col.align || 'left' };
 
             if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
@@ -920,13 +884,7 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
             cell.value = '';
         }
 
-        let bg = 'FF0F172A';
-        if (col.isPend) bg = 'FF065F46';
-        else if (col.isPeng || col.isKurang) bg = 'FF9F1239';
-        else if (col.isNet) bg = 'FF0369A1';
-
-        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: BLACK } };
         cell.alignment = {
             vertical: 'middle',
             horizontal: colNum <= infoEnd ? 'center' : col.align || 'right',
