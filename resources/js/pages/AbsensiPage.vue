@@ -77,6 +77,7 @@
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Status Kehadiran</label>
                     <select v-model="form.status_kehadiran" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm">
                         <option value="hadir">Hadir di Proyek</option>
+                        <option value="standby">Standby (STB)</option>
                         <option value="alfa">Alfa (A)</option>
                         <option value="cuti">Cuti (C)</option>
                         <option value="ho">HO</option>
@@ -296,6 +297,7 @@ const allFilteredSelected = computed(
 function statusLabel(s) {
     const map = {
         hadir: 'Hadir di Proyek',
+        standby: 'Standby (STB)',
         alfa: 'Alfa',
         cuti: 'Cuti',
         rumah: 'Rumah',
@@ -440,11 +442,14 @@ async function submitAbsensi() {
     errorMsg.value = '';
     saving.value = true;
     try {
+        const isHadir = form.status_kehadiran === 'hadir';
         const res = await apiRequest('/api/absensi/range', {
             method: 'POST',
             body: JSON.stringify({
                 crew_ids: selectedCrewIds.value,
                 ...form,
+                proyek_status_id: isHadir ? form.proyek_status_id : null,
+                lokasi: isHadir ? form.lokasi : '',
             }),
         });
         notice.value = res.message;

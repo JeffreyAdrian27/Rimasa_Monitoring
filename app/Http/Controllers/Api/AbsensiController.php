@@ -146,7 +146,7 @@ class AbsensiController extends Controller
             'armada_id' => ['nullable', 'exists:armada,id'],
             'proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'lokasi' => ['nullable', 'string', 'max:120'],
-            'status_kehadiran' => ['required', 'in:hadir,alfa,cuti,rumah,ho'],
+            'status_kehadiran' => ['required', 'in:hadir,standby,alfa,cuti,rumah,ho'],
         ]);
 
         $start = Carbon::parse($data['start_date'])->startOfDay();
@@ -220,7 +220,7 @@ class AbsensiController extends Controller
     private function syncCrewPositionFromLatestAbsensi(int $crewId): void
     {
         $latest = AbsensiHarian::where('crew_id', $crewId)
-            ->whereIn('status_kehadiran', ['hadir', 'rumah', 'ho'])
+            ->whereIn('status_kehadiran', ['hadir', 'standby', 'rumah', 'ho'])
             ->orderByDesc('tanggal')
             ->first();
 
@@ -237,6 +237,11 @@ class AbsensiController extends Controller
             $crew->update([
                 'armada_id' => $latest->armada_id,
                 'proyek_status_id' => $latest->proyek_status_id,
+            ]);
+        } elseif ($latest->status_kehadiran === 'standby') {
+            $crew->update([
+                'armada_id' => $latest->armada_id,
+                'proyek_status_id' => null,
             ]);
         } elseif ($latest->status_kehadiran === 'rumah') {
             $crew->update([
@@ -255,6 +260,7 @@ class AbsensiController extends Controller
     {
         if ($status !== 'hadir') {
             return match ($status) {
+                'standby' => 'STB',
                 'alfa' => 'A',
                 'cuti' => 'C',
                 'mutasi_out' => 'MO',
@@ -294,7 +300,7 @@ class AbsensiController extends Controller
         // Always include active crews that do not yet have a record on this date
         $defaults = [];
         $prevMap = AbsensiHarian::whereDate('tanggal', '<', $tanggal)
-            ->whereIn('status_kehadiran', ['hadir', 'rumah', 'ho'])
+            ->whereIn('status_kehadiran', ['hadir', 'standby', 'rumah', 'ho'])
             ->orderByDesc('tanggal')
             ->get()
             ->unique('crew_id')
@@ -361,7 +367,7 @@ class AbsensiController extends Controller
             'items.*.armada_id' => ['nullable', 'exists:armada,id'],
             'items.*.proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'items.*.lokasi' => ['nullable', 'string', 'max:120'],
-            'items.*.status_kehadiran' => ['required', 'in:hadir,alfa,cuti,rumah,ho'],
+            'items.*.status_kehadiran' => ['required', 'in:hadir,standby,alfa,cuti,rumah,ho'],
         ]);
 
         $user = $request->user();

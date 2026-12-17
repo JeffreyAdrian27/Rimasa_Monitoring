@@ -356,6 +356,13 @@ class ResignSettlementController extends Controller
             ->whereIn('status_kehadiran', ['hadir', 'rumah'])
             ->get();
 
+        $hariStandby = AbsensiHarian::where('crew_id', $crew->id)
+            ->whereDate('tanggal', '>=', $mulaiStr)
+            ->whereDate('tanggal', '<=', $selesaiStr)
+            ->where('is_approved', true)
+            ->where('status_kehadiran', 'standby')
+            ->count();
+
         $hariCuti = AbsensiHarian::where('crew_id', $crew->id)
             ->whereDate('tanggal', '>=', $mulaiStr)
             ->whereDate('tanggal', '<=', $selesaiStr)
@@ -386,7 +393,7 @@ class ResignSettlementController extends Controller
         $maxHariTunjangan = max(0, 30 - ($hariCuti + $hariAlfaEksplisit));
 
         $hariKerja = min($maxHariTunjangan, $absensiApproved->count());
-        $hariKerjaUpah = min($maxHariUpah, $absensiApproved->count() + $hariCutiDalamJatah);
+        $hariKerjaUpah = min($maxHariUpah, $absensiApproved->count() + $hariStandby + $hariCutiDalamJatah);
         $upahDibayar = round($upahHarian * $hariKerjaUpah);
 
         $pendapatanItems = [

@@ -807,7 +807,7 @@ class PayrollController extends Controller
             // Upah harian SELALU gaji_pokok / 30 (terlepas bulan 28/29/30/31 hari)
             $upahHarian = $gajiPokok / 30;
 
-            // Crew status 'hadir' maupun 'rumah' tetap dihitung upah harian & tunjangan proyek sesuai lokasi penempatannya
+            // Crew status 'hadir' (di proyek) maupun 'rumah' dihitung upah harian & tunjangan
             $absensiApproved = AbsensiHarian::with('proyekStatus')
                 ->where('crew_id', $crew->id)
                 ->whereDate('tanggal', '>=', $mulaiStr)
@@ -815,6 +815,14 @@ class PayrollController extends Controller
                 ->where('is_approved', true)
                 ->whereIn('status_kehadiran', ['hadir', 'rumah'])
                 ->get();
+
+            // Crew status 'standby' (STB) mendapat upah harian (gaji pokok / 30), tetapi TIDAK mendapat tunjangan
+            $hariStandby = AbsensiHarian::where('crew_id', $crew->id)
+                ->whereDate('tanggal', '>=', $mulaiStr)
+                ->whereDate('tanggal', '<=', $selesaiStr)
+                ->where('is_approved', true)
+                ->where('status_kehadiran', 'standby')
+                ->count();
 
             // Hitung absensi cuti & alfa approved pada periode ini & cek jatah cuti per siklus 6 bulan (dari tgl_hired)
             $hariCuti = AbsensiHarian::where('crew_id', $crew->id)
@@ -849,10 +857,10 @@ class PayrollController extends Controller
             $maxHariUpah = max(0, 30 - $totalHariAlfa);
             $maxHariTunjangan = max(0, 30 - ($hariCuti + $hariAlfaEksplisit));
 
-            // Hari kerja untuk Tunjangan (Proyek & Tambahan): dipotong setiap hari cuti & alpha
+            // Hari kerja untuk Tunjangan (Proyek & Tambahan): hanya hadir di proyek (standby, cuti, alpha tidak dapat tunjangan)
             $hariKerja = min($maxHariTunjangan, $absensiApproved->count());
-            // Hari upah pokok: hari hadir + cuti dalam jatah, dikurangi setiap hari Alpha
-            $hariKerjaUpah = min($maxHariUpah, $absensiApproved->count() + $hariCutiDalamJatah);
+            // Hari upah pokok: hari hadir + standby + cuti dalam jatah, dikurangi setiap hari Alpha
+            $hariKerjaUpah = min($maxHariUpah, $absensiApproved->count() + $hariStandby + $hariCutiDalamJatah);
             $upahDibayar = round($upahHarian * $hariKerjaUpah);
 
             $pendapatanDetails = [
