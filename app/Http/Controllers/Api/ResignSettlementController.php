@@ -456,13 +456,8 @@ class ResignSettlementController extends Controller
             if ($terbayar >= $totalCicilan) {
                 continue;
             }
-            $perBln = $k->nominal_per_bulan !== null
-                ? (float) $k->nominal_per_bulan
-                : round(((float) $k->nominal) / $totalCicilan);
             $sisaCicilan = $totalCicilan - $terbayar;
-            $sisaNominal = $terbayar === 0
-                ? (float) $k->nominal
-                : max(0.0, min((float) $k->nominal, round($perBln * $sisaCicilan)));
+            $sisaNominal = $k->remainingNominal();
 
             if ($sisaNominal > 0) {
                 $settledKasbonIds[] = $k->id;
@@ -483,13 +478,8 @@ class ResignSettlementController extends Controller
             if ($terbayar >= $totalCicilan) {
                 continue;
             }
-            $perBln = $cl->nominal_per_bulan !== null
-                ? (float) $cl->nominal_per_bulan
-                : round(((float) $cl->nominal) / $totalCicilan);
             $sisaCicilan = $totalCicilan - $terbayar;
-            $sisaNominal = $terbayar === 0
-                ? (float) $cl->nominal
-                : max(0.0, min((float) $cl->nominal, round($perBln * $sisaCicilan)));
+            $sisaNominal = $cl->remainingNominal();
 
             if ($sisaNominal > 0) {
                 $settledClaimIds[] = $cl->id;

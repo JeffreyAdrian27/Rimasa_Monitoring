@@ -1205,13 +1205,28 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Kasbon (Rp)</label>
-                        <input v-model.number="kasbonForm.nominal" type="number" min="1" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                        <input
+                            v-model.number="kasbonForm.nominal"
+                            @input="onKasbonNominalOrCountChange"
+                            type="number"
+                            min="1"
+                            required
+                            class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]"
+                        />
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
-                        <input v-model.number="kasbonForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                        <input
+                            v-model.number="kasbonForm.jumlah_cicilan"
+                            @input="onKasbonNominalOrCountChange"
+                            type="number"
+                            min="1"
+                            max="60"
+                            required
+                            class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]"
+                        />
                         <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
-                            Potongan: {{ formatRupiah(Math.round((kasbonForm.nominal || 0) / Math.max(1, kasbonForm.jumlah_cicilan || 1))) }}/bln
+                            Rata-rata: {{ formatRupiah(Math.round((kasbonForm.nominal || 0) / Math.max(1, kasbonForm.jumlah_cicilan || 1))) }}/bln
                         </div>
                     </div>
                     <div class="sm:col-span-2">
@@ -1219,6 +1234,87 @@
                         <input v-model="kasbonForm.keterangan" placeholder="Keperluan kasbon" class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
                     </div>
                 </div>
+
+                <!-- Rincian Per Cicilan (muncul otomatis saat cicilan > 1) -->
+                <div v-if="(kasbonForm.jumlah_cicilan || 1) > 1" class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800">
+                                Rincian Tagihan per Cicilan ({{ kasbonForm.jadwal_cicilan.length }}x)
+                            </div>
+                            <p class="text-[11px] text-slate-500">
+                                Anda bisa mengatur nominal masing-masing cicilan secara manual. Total seluruh cicilan harus sama persis dengan Total Kasbon.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="distributeKasbonRounded(100000)"
+                                class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                            >
+                                Bagi Bulat 100rb
+                            </button>
+                            <button
+                                type="button"
+                                @click="distributeKasbonEvenly"
+                                class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                            >
+                                Bagi Rata
+                            </button>
+                            <button
+                                v-if="kasbonJadwalDiff !== 0"
+                                type="button"
+                                @click="adjustLastKasbonInstallment"
+                                class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                                Sesuaikan ke Cicilan {{ kasbonForm.jadwal_cicilan.length }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                        <div v-for="(_, idx) in kasbonForm.jadwal_cicilan" :key="idx">
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-1">Cicilan {{ idx + 1 }} (Rp)</label>
+                            <input
+                                v-model.number="kasbonForm.jadwal_cicilan[idx]"
+                                type="number"
+                                min="0"
+                                required
+                                class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 bg-white text-xs text-right tabular-nums"
+                            />
+                        </div>
+                    </div>
+
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs border"
+                        :class="
+                            kasbonJadwalDiff === 0 && Number(kasbonForm.nominal || 0) > 0
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-rose-50 border-rose-200 text-rose-800'
+                        "
+                    >
+                        <div class="flex flex-wrap items-center gap-3 tabular-nums">
+                            <span>Total Rincian Cicilan: <strong>{{ formatRupiah(kasbonJadwalSum) }}</strong></span>
+                            <span class="text-slate-400">|</span>
+                            <span>Total Kasbon: <strong>{{ formatRupiah(kasbonForm.nominal || 0) }}</strong></span>
+                        </div>
+                        <div class="font-bold tabular-nums">
+                            <span v-if="kasbonJadwalDiff === 0 && Number(kasbonForm.nominal || 0) > 0">
+                                ✓ Cocok dengan Total Tagihan
+                            </span>
+                            <span v-else-if="kasbonJadwalDiff > 0">
+                                Kurang {{ formatRupiah(kasbonJadwalDiff) }}
+                            </span>
+                            <span v-else-if="kasbonJadwalDiff < 0">
+                                Lebih {{ formatRupiah(Math.abs(kasbonJadwalDiff)) }}
+                            </span>
+                            <span v-else>
+                                Isi Total Kasbon terlebih dahulu
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                     <button
                         v-if="editingKasbonId"
@@ -1228,7 +1324,11 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" :disabled="!kasbonForm.crew_id" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                    <button
+                        type="submit"
+                        :disabled="!kasbonForm.crew_id || Number(kasbonForm.nominal || 0) <= 0 || ((kasbonForm.jumlah_cicilan || 1) > 1 && kasbonJadwalDiff !== 0)"
+                        class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+                    >
                         {{ editingKasbonId ? 'Simpan Perubahan' : '+ Simpan Kasbon' }}
                     </button>
                 </div>
@@ -1265,7 +1365,10 @@
                                     <span class="text-slate-400 ml-1">({{ k.cicilan_terbayar || 0 }}/{{ k.jumlah_cicilan || 1 }})</span>
                                 </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
-                                    {{ formatRupiah(k.nominal_per_bulan ?? Math.round(k.nominal / Math.max(1, k.jumlah_cicilan || 1))) }}
+                                    <div>{{ formatKasbonPerBulan(k) }}</div>
+                                    <div v-if="Array.isArray(k.jadwal_cicilan) && k.jadwal_cicilan.length > 1" class="text-[10px] font-normal text-slate-400 mt-0.5">
+                                        {{ k.jadwal_cicilan.map((v, i) => `C${i + 1}: ${formatAngka(v)}`).join(' · ') }}
+                                    </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-center">
                                     <span
@@ -1580,13 +1683,28 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Klaim (Rp)</label>
-                        <input v-model.number="claimForm.nominal" type="number" min="1" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                        <input
+                            v-model.number="claimForm.nominal"
+                            @input="onClaimNominalOrCountChange"
+                            type="number"
+                            min="1"
+                            required
+                            class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]"
+                        />
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Cicilan (Bulan)</label>
-                        <input v-model.number="claimForm.jumlah_cicilan" type="number" min="1" max="60" required class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
+                        <input
+                            v-model.number="claimForm.jumlah_cicilan"
+                            @input="onClaimNominalOrCountChange"
+                            type="number"
+                            min="1"
+                            max="60"
+                            required
+                            class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]"
+                        />
                         <div class="text-[10px] text-sky-700 font-semibold mt-1 tabular-nums">
-                            Potongan: {{ formatRupiah(Math.round((claimForm.nominal || 0) / Math.max(1, claimForm.jumlah_cicilan || 1))) }}/bln
+                            Rata-rata: {{ formatRupiah(Math.round((claimForm.nominal || 0) / Math.max(1, claimForm.jumlah_cicilan || 1))) }}/bln
                         </div>
                     </div>
                     <div class="sm:col-span-2">
@@ -1594,6 +1712,87 @@
                         <input v-model="claimForm.keterangan" placeholder="Detail klaim potongan" class="w-full px-3 rounded-lg border border-slate-300 text-sm h-[38px]" />
                     </div>
                 </div>
+
+                <!-- Rincian Per Cicilan Klaim (muncul otomatis saat cicilan > 1) -->
+                <div v-if="(claimForm.jumlah_cicilan || 1) > 1" class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800">
+                                Rincian Tagihan per Cicilan ({{ claimForm.jadwal_cicilan.length }}x)
+                            </div>
+                            <p class="text-[11px] text-slate-500">
+                                Anda bisa mengatur nominal masing-masing cicilan secara manual. Total seluruh cicilan harus sama persis dengan Total Klaim.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="distributeClaimRounded(100000)"
+                                class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                            >
+                                Bagi Bulat 100rb
+                            </button>
+                            <button
+                                type="button"
+                                @click="distributeClaimEvenly"
+                                class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                            >
+                                Bagi Rata
+                            </button>
+                            <button
+                                v-if="claimJadwalDiff !== 0"
+                                type="button"
+                                @click="adjustLastClaimInstallment"
+                                class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                                Sesuaikan ke Cicilan {{ claimForm.jadwal_cicilan.length }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                        <div v-for="(_, idx) in claimForm.jadwal_cicilan" :key="idx">
+                            <label class="block text-[10px] font-semibold text-slate-600 mb-1">Cicilan {{ idx + 1 }} (Rp)</label>
+                            <input
+                                v-model.number="claimForm.jadwal_cicilan[idx]"
+                                type="number"
+                                min="0"
+                                required
+                                class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 bg-white text-xs text-right tabular-nums"
+                            />
+                        </div>
+                    </div>
+
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs border"
+                        :class="
+                            claimJadwalDiff === 0 && Number(claimForm.nominal || 0) > 0
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-rose-50 border-rose-200 text-rose-800'
+                        "
+                    >
+                        <div class="flex flex-wrap items-center gap-3 tabular-nums">
+                            <span>Total Rincian Cicilan: <strong>{{ formatRupiah(claimJadwalSum) }}</strong></span>
+                            <span class="text-slate-400">|</span>
+                            <span>Total Klaim: <strong>{{ formatRupiah(claimForm.nominal || 0) }}</strong></span>
+                        </div>
+                        <div class="font-bold tabular-nums">
+                            <span v-if="claimJadwalDiff === 0 && Number(claimForm.nominal || 0) > 0">
+                                ✓ Cocok dengan Total Tagihan
+                            </span>
+                            <span v-else-if="claimJadwalDiff > 0">
+                                Kurang {{ formatRupiah(claimJadwalDiff) }}
+                            </span>
+                            <span v-else-if="claimJadwalDiff < 0">
+                                Lebih {{ formatRupiah(Math.abs(claimJadwalDiff)) }}
+                            </span>
+                            <span v-else>
+                                Isi Total Klaim terlebih dahulu
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                     <button
                         v-if="editingClaimId"
@@ -1603,7 +1802,11 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" :disabled="!claimForm.crew_id" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                    <button
+                        type="submit"
+                        :disabled="!claimForm.crew_id || Number(claimForm.nominal || 0) <= 0 || ((claimForm.jumlah_cicilan || 1) > 1 && claimJadwalDiff !== 0)"
+                        class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+                    >
                         {{ editingClaimId ? 'Simpan Perubahan' : '+ Simpan Klaim' }}
                     </button>
                 </div>
@@ -1640,7 +1843,10 @@
                                     <span class="text-slate-400 ml-1">({{ cl.cicilan_terbayar || 0 }}/{{ cl.jumlah_cicilan || 1 }})</span>
                                 </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
-                                    {{ formatRupiah(cl.nominal_per_bulan ?? Math.round(cl.nominal / Math.max(1, cl.jumlah_cicilan || 1))) }}
+                                    <div>{{ formatKasbonPerBulan(cl) }}</div>
+                                    <div v-if="Array.isArray(cl.jadwal_cicilan) && cl.jadwal_cicilan.length > 1" class="text-[10px] font-normal text-slate-400 mt-0.5">
+                                        {{ cl.jadwal_cicilan.map((v, i) => `C${i + 1}: ${formatAngka(v)}`).join(' · ') }}
+                                    </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-center">
                                     <span
@@ -2620,10 +2826,10 @@ const editingPeriodeId = ref(null);
 const periodeForm = reactive({ nama: '', tanggal_mulai: todayStr(), tanggal_selesai: todayStr() });
 const kasbonFormRef = ref(null);
 const editingKasbonId = ref(null);
-const kasbonForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, keterangan: '' });
+const kasbonForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, jadwal_cicilan: [], keterangan: '' });
 const claimFormRef = ref(null);
 const editingClaimId = ref(null);
-const claimForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, keterangan: '' });
+const claimForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, jadwal_cicilan: [], keterangan: '' });
 const cutiForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, keterangan: '' });
 const firstDayOfMonthStr = () => {
     const d = new Date();
@@ -2960,12 +3166,88 @@ const reopenPeriode = (p) => {
     runAction(() => apiRequest(`/api/payroll/periode/${p.id}/reopen`, { method: 'POST' }));
 };
 
+const kasbonJadwalSum = computed(() =>
+    (kasbonForm.jadwal_cicilan || []).reduce((sum, v) => sum + Math.round(Number(v || 0)), 0)
+);
+
+const kasbonJadwalDiff = computed(() => Math.round(Number(kasbonForm.nominal || 0)) - kasbonJadwalSum.value);
+
+function buildEvenSchedule(total, count) {
+    const n = Math.max(1, Math.min(60, Math.round(Number(count || 1))));
+    const amt = Math.max(0, Math.round(Number(total || 0)));
+    if (n <= 1) return [];
+    const base = Math.floor(amt / n);
+    const list = Array.from({ length: n }, () => base);
+    list[n - 1] = amt - base * (n - 1);
+    return list;
+}
+
+function distributeKasbonEvenly() {
+    kasbonForm.jadwal_cicilan = buildEvenSchedule(kasbonForm.nominal, kasbonForm.jumlah_cicilan);
+}
+
+function distributeKasbonRounded(step = 100000) {
+    const n = Math.max(1, Math.min(60, Math.round(Number(kasbonForm.jumlah_cicilan || 1))));
+    const amt = Math.max(0, Math.round(Number(kasbonForm.nominal || 0)));
+    if (n <= 1) {
+        kasbonForm.jadwal_cicilan = [];
+        return;
+    }
+    const base = Math.floor(amt / n / step) * step;
+    if (base <= 0) {
+        distributeKasbonEvenly();
+        return;
+    }
+    const list = Array.from({ length: n }, () => base);
+    list[n - 1] = amt - base * (n - 1);
+    kasbonForm.jadwal_cicilan = list;
+}
+
+function adjustLastKasbonInstallment() {
+    const n = kasbonForm.jadwal_cicilan.length;
+    if (n < 1) return;
+    const sumBeforeLast = kasbonForm.jadwal_cicilan
+        .slice(0, n - 1)
+        .reduce((s, v) => s + Math.round(Number(v || 0)), 0);
+    const remainder = Math.round(Number(kasbonForm.nominal || 0)) - sumBeforeLast;
+    kasbonForm.jadwal_cicilan[n - 1] = Math.max(0, remainder);
+}
+
+function onKasbonNominalOrCountChange() {
+    const n = Math.max(1, Math.min(60, Math.round(Number(kasbonForm.jumlah_cicilan || 1))));
+    if (n <= 1) {
+        kasbonForm.jadwal_cicilan = [];
+        return;
+    }
+    distributeKasbonRounded(100000);
+}
+
+function formatKasbonPerBulan(k) {
+    const jadwal = Array.isArray(k.jadwal_cicilan) ? k.jadwal_cicilan.map((v) => Number(v || 0)) : [];
+    if (jadwal.length > 1) {
+        const minV = Math.min(...jadwal);
+        const maxV = Math.max(...jadwal);
+        if (minV !== maxV) {
+            return `${formatRupiah(minV)} – ${formatRupiah(maxV)}`;
+        }
+        return formatRupiah(minV);
+    }
+    return formatRupiah(k.nominal_per_bulan ?? Math.round(k.nominal / Math.max(1, k.jumlah_cicilan || 1)));
+}
+
 function editKasbon(k) {
     editingKasbonId.value = k.id;
     kasbonForm.crew_id = k.crew_id;
     kasbonForm.tanggal = k.tanggal;
     kasbonForm.nominal = Number(k.nominal || 0);
     kasbonForm.jumlah_cicilan = Number(k.jumlah_cicilan || 1);
+    if (Array.isArray(k.jadwal_cicilan) && k.jadwal_cicilan.length === kasbonForm.jumlah_cicilan) {
+        kasbonForm.jadwal_cicilan = k.jadwal_cicilan.map((v) => Number(v || 0));
+    } else if (kasbonForm.jumlah_cicilan > 1) {
+        kasbonForm.jadwal_cicilan = buildEvenSchedule(kasbonForm.nominal, kasbonForm.jumlah_cicilan);
+    } else {
+        kasbonForm.jadwal_cicilan = [];
+    }
     kasbonForm.keterangan = k.keterangan || '';
     kasbonFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -2976,6 +3258,7 @@ function cancelEditKasbon() {
     kasbonForm.tanggal = todayStr();
     kasbonForm.nominal = 0;
     kasbonForm.jumlah_cicilan = 1;
+    kasbonForm.jadwal_cicilan = [];
     kasbonForm.keterangan = '';
 }
 
@@ -2984,7 +3267,14 @@ const saveKasbon = () =>
         const isEdit = Boolean(editingKasbonId.value);
         const url = isEdit ? `/api/payroll/kasbon/${editingKasbonId.value}` : '/api/payroll/kasbon';
         const method = isEdit ? 'PUT' : 'POST';
-        const res = await apiRequest(url, { method, body: JSON.stringify(kasbonForm) });
+        const payload = {
+            ...kasbonForm,
+            jadwal_cicilan:
+                (kasbonForm.jumlah_cicilan || 1) > 1 && kasbonForm.jadwal_cicilan.length === kasbonForm.jumlah_cicilan
+                    ? kasbonForm.jadwal_cicilan.map((v) => Math.round(Number(v || 0)))
+                    : null,
+        };
+        const res = await apiRequest(url, { method, body: JSON.stringify(payload) });
         cancelEditKasbon();
         return res;
     });
@@ -2995,12 +3285,65 @@ const deleteKasbon = (k) => {
     runAction(() => apiRequest(`/api/payroll/kasbon/${k.id}`, { method: 'DELETE' }));
 };
 
+const claimJadwalSum = computed(() =>
+    (claimForm.jadwal_cicilan || []).reduce((sum, v) => sum + Math.round(Number(v || 0)), 0)
+);
+
+const claimJadwalDiff = computed(() => Math.round(Number(claimForm.nominal || 0)) - claimJadwalSum.value);
+
+function distributeClaimEvenly() {
+    claimForm.jadwal_cicilan = buildEvenSchedule(claimForm.nominal, claimForm.jumlah_cicilan);
+}
+
+function distributeClaimRounded(step = 100000) {
+    const n = Math.max(1, Math.min(60, Math.round(Number(claimForm.jumlah_cicilan || 1))));
+    const amt = Math.max(0, Math.round(Number(claimForm.nominal || 0)));
+    if (n <= 1) {
+        claimForm.jadwal_cicilan = [];
+        return;
+    }
+    const base = Math.floor(amt / n / step) * step;
+    if (base <= 0) {
+        distributeClaimEvenly();
+        return;
+    }
+    const list = Array.from({ length: n }, () => base);
+    list[n - 1] = amt - base * (n - 1);
+    claimForm.jadwal_cicilan = list;
+}
+
+function adjustLastClaimInstallment() {
+    const n = claimForm.jadwal_cicilan.length;
+    if (n < 1) return;
+    const sumBeforeLast = claimForm.jadwal_cicilan
+        .slice(0, n - 1)
+        .reduce((s, v) => s + Math.round(Number(v || 0)), 0);
+    const remainder = Math.round(Number(claimForm.nominal || 0)) - sumBeforeLast;
+    claimForm.jadwal_cicilan[n - 1] = Math.max(0, remainder);
+}
+
+function onClaimNominalOrCountChange() {
+    const n = Math.max(1, Math.min(60, Math.round(Number(claimForm.jumlah_cicilan || 1))));
+    if (n <= 1) {
+        claimForm.jadwal_cicilan = [];
+        return;
+    }
+    distributeClaimRounded(100000);
+}
+
 function editClaim(cl) {
     editingClaimId.value = cl.id;
     claimForm.crew_id = cl.crew_id;
     claimForm.tanggal = cl.tanggal;
     claimForm.nominal = Number(cl.nominal || 0);
     claimForm.jumlah_cicilan = Number(cl.jumlah_cicilan || 1);
+    if (Array.isArray(cl.jadwal_cicilan) && cl.jadwal_cicilan.length === claimForm.jumlah_cicilan) {
+        claimForm.jadwal_cicilan = cl.jadwal_cicilan.map((v) => Number(v || 0));
+    } else if (claimForm.jumlah_cicilan > 1) {
+        claimForm.jadwal_cicilan = buildEvenSchedule(claimForm.nominal, claimForm.jumlah_cicilan);
+    } else {
+        claimForm.jadwal_cicilan = [];
+    }
     claimForm.keterangan = cl.keterangan || '';
     claimFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -3011,6 +3354,7 @@ function cancelEditClaim() {
     claimForm.tanggal = todayStr();
     claimForm.nominal = 0;
     claimForm.jumlah_cicilan = 1;
+    claimForm.jadwal_cicilan = [];
     claimForm.keterangan = '';
 }
 
@@ -3019,7 +3363,14 @@ const saveClaim = () =>
         const isEdit = Boolean(editingClaimId.value);
         const url = isEdit ? `/api/payroll/claim/${editingClaimId.value}` : '/api/payroll/claim';
         const method = isEdit ? 'PUT' : 'POST';
-        const res = await apiRequest(url, { method, body: JSON.stringify(claimForm) });
+        const payload = {
+            ...claimForm,
+            jadwal_cicilan:
+                (claimForm.jumlah_cicilan || 1) > 1 && claimForm.jadwal_cicilan.length === claimForm.jumlah_cicilan
+                    ? claimForm.jadwal_cicilan.map((v) => Math.round(Number(v || 0)))
+                    : null,
+        };
+        const res = await apiRequest(url, { method, body: JSON.stringify(payload) });
         cancelEditClaim();
         return res;
     });

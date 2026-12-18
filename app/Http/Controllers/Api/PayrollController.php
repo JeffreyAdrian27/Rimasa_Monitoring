@@ -638,23 +638,47 @@ class PayrollController extends Controller
             'tanggal' => ['required', 'date'],
             'nominal' => ['required', 'numeric', 'min:1'],
             'jumlah_cicilan' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'jadwal_cicilan' => ['nullable', 'array'],
+            'jadwal_cicilan.*' => ['required', 'numeric', 'min:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
             'periode_cutoff_id' => ['nullable', 'exists:periode_cutoff,id'],
         ]);
 
         $cicilan = max(1, (int) ($data['jumlah_cicilan'] ?? 1));
-        $perBulan = round(((float) $data['nominal']) / $cicilan);
+        $nominalTotal = round((float) $data['nominal']);
+        $jadwal = null;
 
-        $kasbon = Kasbon::create($data + [
+        if (! empty($data['jadwal_cicilan'])) {
+            $jadwal = array_values(array_map(fn ($v) => round((float) $v), $data['jadwal_cicilan']));
+            if (count($jadwal) !== $cicilan) {
+                return response()->json([
+                    'message' => "Jumlah rincian cicilan (" . count($jadwal) . ") harus sama dengan jumlah cicilan ({$cicilan}x).",
+                ], 422);
+            }
+            $sumJadwal = round(array_sum($jadwal));
+            if ($sumJadwal !== $nominalTotal) {
+                $selisih = abs($nominalTotal - $sumJadwal);
+                $ket = $sumJadwal < $nominalTotal ? 'kurang' : 'lebih';
+
+                return response()->json([
+                    'message' => "Total rincian cicilan (Rp " . number_format($sumJadwal, 0, ',', '.') . ") {$ket} Rp " . number_format($selisih, 0, ',', '.') . " dari total tagihan kasbon (Rp " . number_format($nominalTotal, 0, ',', '.') . ").",
+                ], 422);
+            }
+        }
+
+        $perBulan = round($nominalTotal / $cicilan);
+
+        $kasbon = Kasbon::create(collect($data)->except('jadwal_cicilan')->all() + [
             'jumlah_cicilan' => $cicilan,
             'cicilan_terbayar' => 0,
             'nominal_per_bulan' => $perBulan,
+            'jadwal_cicilan' => $jadwal,
             'created_by' => $request->user()->id,
         ]);
         AuditLog::record('create_kasbon', 'penggajian', 'Kasbon', (string) $kasbon->id, null, $data + ['nominal_per_bulan' => $perBulan]);
         self::recalculateOpenGeneratedPeriodes([(int) $kasbon->crew_id]);
 
-        return response()->json(['message' => "Kasbon dicatat ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).', 'kasbon' => $kasbon], 201);
+        return response()->json(['message' => "Kasbon dicatat ({$cicilan}x cicilan, total Rp " . number_format($nominalTotal, 0, ',', '.') . ').', 'kasbon' => $kasbon], 201);
     }
 
     public function updateKasbon(Request $request, Kasbon $kasbon): JsonResponse
@@ -664,12 +688,35 @@ class PayrollController extends Controller
             'tanggal' => ['required', 'date'],
             'nominal' => ['required', 'numeric', 'min:1'],
             'jumlah_cicilan' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'jadwal_cicilan' => ['nullable', 'array'],
+            'jadwal_cicilan.*' => ['required', 'numeric', 'min:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
         $cicilan = max(1, (int) ($data['jumlah_cicilan'] ?? 1));
-        $perBulan = round(((float) $data['nominal']) / $cicilan);
-        $old = $kasbon->only(['crew_id', 'tanggal', 'nominal', 'jumlah_cicilan', 'nominal_per_bulan', 'keterangan']);
+        $nominalTotal = round((float) $data['nominal']);
+        $jadwal = null;
+
+        if (! empty($data['jadwal_cicilan'])) {
+            $jadwal = array_values(array_map(fn ($v) => round((float) $v), $data['jadwal_cicilan']));
+            if (count($jadwal) !== $cicilan) {
+                return response()->json([
+                    'message' => "Jumlah rincian cicilan (" . count($jadwal) . ") harus sama dengan jumlah cicilan ({$cicilan}x).",
+                ], 422);
+            }
+            $sumJadwal = round(array_sum($jadwal));
+            if ($sumJadwal !== $nominalTotal) {
+                $selisih = abs($nominalTotal - $sumJadwal);
+                $ket = $sumJadwal < $nominalTotal ? 'kurang' : 'lebih';
+
+                return response()->json([
+                    'message' => "Total rincian cicilan (Rp " . number_format($sumJadwal, 0, ',', '.') . ") {$ket} Rp " . number_format($selisih, 0, ',', '.') . " dari total tagihan kasbon (Rp " . number_format($nominalTotal, 0, ',', '.') . ").",
+                ], 422);
+            }
+        }
+
+        $perBulan = round($nominalTotal / $cicilan);
+        $old = $kasbon->only(['crew_id', 'tanggal', 'nominal', 'jumlah_cicilan', 'nominal_per_bulan', 'jadwal_cicilan', 'keterangan']);
 
         $kasbon->update([
             'crew_id' => $data['crew_id'],
@@ -678,6 +725,7 @@ class PayrollController extends Controller
             'jumlah_cicilan' => $cicilan,
             'cicilan_terbayar' => min((int) ($kasbon->cicilan_terbayar ?? 0), $cicilan),
             'nominal_per_bulan' => $perBulan,
+            'jadwal_cicilan' => $jadwal,
             'keterangan' => $data['keterangan'] ?? null,
         ]);
 
@@ -685,7 +733,7 @@ class PayrollController extends Controller
         self::recalculateOpenGeneratedPeriodes([(int) $kasbon->crew_id]);
 
         return response()->json([
-            'message' => "Kasbon diperbarui ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).',
+            'message' => "Kasbon diperbarui ({$cicilan}x cicilan, total Rp " . number_format($nominalTotal, 0, ',', '.') . ').',
             'kasbon' => $kasbon,
         ]);
     }
@@ -697,23 +745,47 @@ class PayrollController extends Controller
             'tanggal' => ['required', 'date'],
             'nominal' => ['required', 'numeric', 'min:1'],
             'jumlah_cicilan' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'jadwal_cicilan' => ['nullable', 'array'],
+            'jadwal_cicilan.*' => ['required', 'numeric', 'min:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
             'periode_cutoff_id' => ['nullable', 'exists:periode_cutoff,id'],
         ]);
 
         $cicilan = max(1, (int) ($data['jumlah_cicilan'] ?? 1));
-        $perBulan = round(((float) $data['nominal']) / $cicilan);
+        $nominalTotal = round((float) $data['nominal']);
+        $jadwal = null;
 
-        $claim = Claim::create($data + [
+        if (! empty($data['jadwal_cicilan'])) {
+            $jadwal = array_values(array_map(fn ($v) => round((float) $v), $data['jadwal_cicilan']));
+            if (count($jadwal) !== $cicilan) {
+                return response()->json([
+                    'message' => "Jumlah rincian cicilan (" . count($jadwal) . ") harus sama dengan jumlah cicilan ({$cicilan}x).",
+                ], 422);
+            }
+            $sumJadwal = round(array_sum($jadwal));
+            if ($sumJadwal !== $nominalTotal) {
+                $selisih = abs($nominalTotal - $sumJadwal);
+                $ket = $sumJadwal < $nominalTotal ? 'kurang' : 'lebih';
+
+                return response()->json([
+                    'message' => "Total rincian cicilan (Rp " . number_format($sumJadwal, 0, ',', '.') . ") {$ket} Rp " . number_format($selisih, 0, ',', '.') . " dari total tagihan klaim (Rp " . number_format($nominalTotal, 0, ',', '.') . ").",
+                ], 422);
+            }
+        }
+
+        $perBulan = round($nominalTotal / $cicilan);
+
+        $claim = Claim::create(collect($data)->except('jadwal_cicilan')->all() + [
             'jumlah_cicilan' => $cicilan,
             'cicilan_terbayar' => 0,
             'nominal_per_bulan' => $perBulan,
+            'jadwal_cicilan' => $jadwal,
             'created_by' => $request->user()->id,
         ]);
         AuditLog::record('create_claim', 'penggajian', 'Claim', (string) $claim->id, null, $data + ['nominal_per_bulan' => $perBulan]);
         self::recalculateOpenGeneratedPeriodes([(int) $claim->crew_id]);
 
-        return response()->json(['message' => "Klaim dicatat ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).', 'claim' => $claim], 201);
+        return response()->json(['message' => "Klaim dicatat ({$cicilan}x cicilan, total Rp " . number_format($nominalTotal, 0, ',', '.') . ').', 'claim' => $claim], 201);
     }
 
     public function updateClaim(Request $request, Claim $claim): JsonResponse
@@ -723,12 +795,35 @@ class PayrollController extends Controller
             'tanggal' => ['required', 'date'],
             'nominal' => ['required', 'numeric', 'min:1'],
             'jumlah_cicilan' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'jadwal_cicilan' => ['nullable', 'array'],
+            'jadwal_cicilan.*' => ['required', 'numeric', 'min:0'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
 
         $cicilan = max(1, (int) ($data['jumlah_cicilan'] ?? 1));
-        $perBulan = round(((float) $data['nominal']) / $cicilan);
-        $old = $claim->only(['crew_id', 'tanggal', 'nominal', 'jumlah_cicilan', 'nominal_per_bulan', 'keterangan']);
+        $nominalTotal = round((float) $data['nominal']);
+        $jadwal = null;
+
+        if (! empty($data['jadwal_cicilan'])) {
+            $jadwal = array_values(array_map(fn ($v) => round((float) $v), $data['jadwal_cicilan']));
+            if (count($jadwal) !== $cicilan) {
+                return response()->json([
+                    'message' => "Jumlah rincian cicilan (" . count($jadwal) . ") harus sama dengan jumlah cicilan ({$cicilan}x).",
+                ], 422);
+            }
+            $sumJadwal = round(array_sum($jadwal));
+            if ($sumJadwal !== $nominalTotal) {
+                $selisih = abs($nominalTotal - $sumJadwal);
+                $ket = $sumJadwal < $nominalTotal ? 'kurang' : 'lebih';
+
+                return response()->json([
+                    'message' => "Total rincian cicilan (Rp " . number_format($sumJadwal, 0, ',', '.') . ") {$ket} Rp " . number_format($selisih, 0, ',', '.') . " dari total tagihan klaim (Rp " . number_format($nominalTotal, 0, ',', '.') . ").",
+                ], 422);
+            }
+        }
+
+        $perBulan = round($nominalTotal / $cicilan);
+        $old = $claim->only(['crew_id', 'tanggal', 'nominal', 'jumlah_cicilan', 'nominal_per_bulan', 'jadwal_cicilan', 'keterangan']);
 
         $claim->update([
             'crew_id' => $data['crew_id'],
@@ -737,6 +832,7 @@ class PayrollController extends Controller
             'jumlah_cicilan' => $cicilan,
             'cicilan_terbayar' => min((int) ($claim->cicilan_terbayar ?? 0), $cicilan),
             'nominal_per_bulan' => $perBulan,
+            'jadwal_cicilan' => $jadwal,
             'keterangan' => $data['keterangan'] ?? null,
         ]);
 
@@ -744,7 +840,7 @@ class PayrollController extends Controller
         self::recalculateOpenGeneratedPeriodes([(int) $claim->crew_id]);
 
         return response()->json([
-            'message' => "Klaim diperbarui ({$cicilan}x cicilan @ Rp " . number_format($perBulan, 0, ',', '.') . '/bln).',
+            'message' => "Klaim diperbarui ({$cicilan}x cicilan, total Rp " . number_format($nominalTotal, 0, ',', '.') . ').',
             'claim' => $claim,
         ]);
     }
@@ -1029,9 +1125,7 @@ class PayrollController extends Controller
                 if ($ke === null || $ke > $totalCicilan) {
                     continue;
                 }
-                $potonganBln = $k->nominal_per_bulan !== null
-                    ? (float) $k->nominal_per_bulan
-                    : round(((float) $k->nominal) / $totalCicilan);
+                $potonganBln = $k->nominalForInstallment($ke);
 
                 if ($totalCicilan <= 1) {
                     $kasbonLangsungTotal += $potonganBln;
@@ -1052,9 +1146,7 @@ class PayrollController extends Controller
                 if ($ke === null || $ke > $totalCicilan) {
                     continue;
                 }
-                $potonganBln = $cl->nominal_per_bulan !== null
-                    ? (float) $cl->nominal_per_bulan
-                    : round(((float) $cl->nominal) / $totalCicilan);
+                $potonganBln = $cl->nominalForInstallment($ke);
 
                 if ($totalCicilan <= 1) {
                     $claimLangsungTotal += $potonganBln;
