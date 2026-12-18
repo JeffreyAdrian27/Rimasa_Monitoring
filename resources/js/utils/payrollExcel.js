@@ -302,34 +302,29 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
 
     ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
 
-    // Row 1: Title
+    // Row 1: Title (center & font besar)
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
     titleCell.value = 'REKAP GAJI CREW PROYEK';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(1).height = 26;
+    titleCell.font = { name: 'Calibri', size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
 
-    // Row 2: ARMADA (nama armada saja, tanpa kode)
+    // Row 2: ARMADA (center & font lebih besar)
     const uniqueArmadas = Array.from(
         new Set(slipList.map((s) => (s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'Rumah / HO')).filter(Boolean))
     );
     const resolvedArmada =
         armadaTitle ||
         (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
-    ws.mergeCells(2, 1, 2, 2);
-    ws.mergeCells(2, 3, 2, totalColCount);
-    const armadaLabelCell = ws.getCell(2, 1);
-    armadaLabelCell.value = 'ARMADA';
-    armadaLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    armadaLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    const armadaValCell = ws.getCell(2, 3);
-    armadaValCell.value = `: ${resolvedArmada}`;
-    armadaValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    armadaValCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(2).height = 22;
+    ws.mergeCells(2, 1, 2, totalColCount);
+    const armadaValCell = ws.getCell(2, 1);
+    armadaValCell.value = `ARMADA : ${resolvedArmada}`;
+    armadaValCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: BLACK } };
+    armadaValCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 24;
 
-    // Row 3: Periode Gaji
+    // Row 3: Periode Gaji (center & font lebih besar)
     const uniquePeriodeObjs = [];
     const seenPid = new Set();
     for (const s of slipList) {
@@ -345,25 +340,20 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             : uniquePeriodeObjs.length > 1
                 ? 'Semua Periode'
                 : '-');
-    ws.mergeCells(3, 1, 3, 2);
-    ws.mergeCells(3, 3, 3, totalColCount);
-    const periodeLabelCell = ws.getCell(3, 1);
-    periodeLabelCell.value = 'Periode Gaji';
-    periodeLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    periodeLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    const periodeValCell = ws.getCell(3, 3);
-    periodeValCell.value = `: ${periodeText}`;
-    periodeValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    periodeValCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(3).height = 22;
+    ws.mergeCells(3, 1, 3, totalColCount);
+    const periodeValCell = ws.getCell(3, 1);
+    periodeValCell.value = `Periode Gaji : ${periodeText}`;
+    periodeValCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: BLACK } };
+    periodeValCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(3).height = 24;
 
     // Row 4: Metadata (Jumlah Crew & Waktu Cetak)
     ws.mergeCells(4, 1, 4, totalColCount);
     const metaCell = ws.getCell(4, 1);
     metaCell.value = `Jumlah Crew: ${slipList.length}   |   Dicetak: ${formatNow()}`;
-    metaCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
-    metaCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(4).height = 20;
+    metaCell.font = { name: 'Calibri', size: 11, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(4).height = 22;
 
     // Row 5: Spacer
     ws.getRow(5).height = 8;
@@ -656,34 +646,29 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
 
-    // Row 1: Title
+    // Row 1: Title (center & font besar)
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
     titleCell.value = 'REKAP TUNJANGAN CREW PROYEK';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(1).height = 26;
+    titleCell.font = { name: 'Calibri', size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
 
-    // Row 2: ARMADA
+    // Row 2: ARMADA (center & font lebih besar)
     const uniqueArmadas = Array.from(
         new Set(slipList.map((s) => (s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'Rumah / HO')).filter(Boolean))
     );
     const resolvedArmada =
         armadaTitle ||
         (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
-    ws.mergeCells(2, 1, 2, 2);
-    ws.mergeCells(2, 3, 2, totalColCount);
-    const armadaLabelCell = ws.getCell(2, 1);
-    armadaLabelCell.value = 'ARMADA';
-    armadaLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    armadaLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    const armadaValCell = ws.getCell(2, 3);
-    armadaValCell.value = `: ${resolvedArmada}`;
-    armadaValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    armadaValCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(2).height = 22;
+    ws.mergeCells(2, 1, 2, totalColCount);
+    const armadaValCell = ws.getCell(2, 1);
+    armadaValCell.value = `ARMADA : ${resolvedArmada}`;
+    armadaValCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: BLACK } };
+    armadaValCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 24;
 
-    // Row 3: Periode Gaji
+    // Row 3: Periode Gaji (center & font lebih besar)
     const uniquePeriodeObjs = [];
     const seenPid = new Set();
     for (const s of slipList) {
@@ -699,25 +684,20 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             : uniquePeriodeObjs.length > 1
                 ? 'Semua Periode'
                 : '-');
-    ws.mergeCells(3, 1, 3, 2);
-    ws.mergeCells(3, 3, 3, totalColCount);
-    const periodeLabelCell = ws.getCell(3, 1);
-    periodeLabelCell.value = 'Periode Gaji';
-    periodeLabelCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    periodeLabelCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    const periodeValCell = ws.getCell(3, 3);
-    periodeValCell.value = `: ${periodeText}`;
-    periodeValCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: BLACK } };
-    periodeValCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(3).height = 22;
+    ws.mergeCells(3, 1, 3, totalColCount);
+    const periodeValCell = ws.getCell(3, 1);
+    periodeValCell.value = `Periode Gaji : ${periodeText}`;
+    periodeValCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: BLACK } };
+    periodeValCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(3).height = 24;
 
     // Row 4: Metadata
     ws.mergeCells(4, 1, 4, totalColCount);
     const metaCell = ws.getCell(4, 1);
     metaCell.value = `Jumlah Crew: ${slipList.length}   |   Dicetak: ${formatNow()}`;
-    metaCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
-    metaCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(4).height = 20;
+    metaCell.font = { name: 'Calibri', size: 11, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(4).height = 22;
 
     // Row 5: Spacer
     ws.getRow(5).height = 8;
@@ -916,17 +896,17 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
     titleCell.value = 'REKAP UANG MAKAN CREW';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(1).height = 26;
+    titleCell.font = { name: 'Calibri', size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
 
     // Row 2: Subtitle
     ws.mergeCells(2, 1, 2, totalColCount);
     const subCell = ws.getCell(2, 1);
     subCell.value = `Filter: ${subtitleFilter}   |   Jumlah Data: ${items.length}   |   Dicetak: ${formatNow()}`;
-    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
-    subCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(2).height = 20;
+    subCell.font = { name: 'Calibri', size: 11, italic: true, color: { argb: BLACK } };
+    subCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 22;
 
     ws.getRow(3).height = 8;
 
@@ -1116,16 +1096,16 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
     titleCell.value = 'FINAL SETTLEMENT (CREW RESIGN)';
-    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: BLACK } };
-    titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(1).height = 26;
+    titleCell.font = { name: 'Calibri', size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
 
     ws.mergeCells(2, 1, 2, totalColCount);
     const subCell = ws.getCell(2, 1);
     subCell.value = `${subtitleInfo ? `${subtitleInfo}   |   ` : ''}Jumlah Crew: ${items.length}   |   Dicetak: ${formatNow()}`;
-    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: BLACK } };
-    subCell.alignment = { vertical: 'middle', horizontal: 'left' };
-    ws.getRow(2).height = 20;
+    subCell.font = { name: 'Calibri', size: 11, italic: true, color: { argb: BLACK } };
+    subCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 22;
 
     ws.getRow(3).height = 8;
 
