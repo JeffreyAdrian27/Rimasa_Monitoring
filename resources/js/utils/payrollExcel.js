@@ -147,6 +147,41 @@ const TOTAL_BORDER = {
 const CURRENCY_FMT = '#,##0;-#,##0;"-"';
 const BLACK = 'FF000000';
 
+function autoFitColumns(ws, allCols, headerRowNum, dataStartRow, totalRowNum) {
+    const formatNumStr = (v) => {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n === 0) return '-';
+        return Math.round(n).toLocaleString('en-US');
+    };
+
+    allCols.forEach((col, idx) => {
+        const cNum = idx + 1;
+        // Measure longest line of header text (accounting for \n and AutoFilter arrow)
+        const headerLines = String(col.header || '').split('\n');
+        let maxLen = Math.max(...headerLines.map((l) => l.length)) + 4;
+
+        for (let r = dataStartRow; r <= totalRowNum; r++) {
+            const rawVal = ws.getCell(r, cNum).value;
+            let text = '';
+            if (rawVal && typeof rawVal === 'object' && 'result' in rawVal) {
+                text = col.type === 'currency' ? formatNumStr(rawVal.result) : String(rawVal.result ?? '');
+            } else if (rawVal && typeof rawVal === 'object' && 'formula' in rawVal) {
+                text = col.type === 'currency' ? '999,999,999' : '';
+            } else if (rawVal !== null && rawVal !== undefined) {
+                text = col.type === 'currency' ? formatNumStr(rawVal) : String(rawVal);
+            }
+            const lines = text.split('\n');
+            const longest = Math.max(...lines.map((l) => l.length), 0);
+            if (longest + 3 > maxLen) {
+                maxLen = longest + 3;
+            }
+        }
+
+        const minW = col.key === 'no' ? 6 : 11;
+        ws.getColumn(cNum).width = Math.min(48, Math.max(minW, maxLen));
+    });
+}
+
 const SHORT_MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const FULL_MONTHS_ID = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -194,8 +229,8 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     const pendapatanCols = [
         { header: 'Hari Kerja', key: 'hari_kerja', width: 12, align: 'center', type: 'text' },
         { header: 'Basic (Rp)', key: 'basic', width: 17, align: 'right', type: 'currency' },
-        { header: 'Basic / Hari Kerja (Rp)', key: 'upah_harian', width: 20, align: 'right', type: 'currency', sumInRow: 'pendapatan' },
-        { header: 'Total Pendapatan (Rp)', key: 'total_pendapatan', width: 19, align: 'right', type: 'currency', isSubtotal: 'pendapatan' },
+        { header: 'Rate Upah Harian', key: 'rate_upah_harian', width: 18, align: 'right', type: 'currency', skipGrandTotal: true },
+        { header: 'Total Pendapatan (Rp)', key: 'total_pendapatan', width: 20, align: 'right', type: 'currency', isSubtotal: 'pendapatan' },
     ];
 
     const pengurangCols = [
@@ -211,7 +246,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     ];
 
     const summaryCols = [
-        { header: 'Gaji Bersih (Rp)', key: 'gaji_bersih', width: 20, align: 'right', type: 'currency', isNet: true },
+        { header: 'Gaji Bersih (Rp)\n(TRANSFER)', key: 'gaji_bersih', width: 20, align: 'right', type: 'currency', isNet: true },
     ];
 
     const bankCols = [
@@ -344,7 +379,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
 
     // Row 7: Column Headers (tanpa warna latar)
     const colHeaderRow = ws.getRow(7);
-    colHeaderRow.height = 28;
+    colHeaderRow.height = 34;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = colHeaderRow.getCell(cNum);
@@ -355,14 +390,18 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     });
 
     // Helper column indices for Excel formulas
-    const pendNumericCols = allCols
-        .map((c, i) => ({ c, colNum: i + 1 }))
-        .filter((x) => x.c.sumInRow === 'pendapatan');
+    const basicColNum = allCols.findIndex((c) => c.key === 'basic') + 1;
+    const rateUpahColNum = allCols.findIndex((c) => c.key === 'rate_upah_harian') + 1;
     const pengNumericCols = allCols
         .map((c, i) => ({ c, colNum: i + 1 }))
         .filter((x) => x.c.sumInRow === 'pengurang');
     const totalPendColNum = allCols.findIndex((c) => c.key === 'total_pendapatan') + 1;
     const totalPengColNum = allCols.findIndex((c) => c.key === 'total_pengurang') + 1;
+
+    const parseDaysNumGaji = (str) => {
+        const m = String(str || '').match(/(\d+)\s*\/\s*30/);
+        return m ? Number(m[1]) : 0;
+    };
 
     const dataStartRow = 8;
 
@@ -370,6 +409,20 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     parsed.forEach((item, idx) => {
         const rowNum = dataStartRow + idx;
         const s = item.slip;
+        const basicVal = Number(s.crew?.gaji_pokok || 0);
+        const daysNum = parseDaysNumGaji(item.hariKerja);
+        const rateHarianVal = basicVal / 30;
+
+        const basicL = colLetter(basicColNum);
+        const rateUpahL = colLetter(rateUpahColNum);
+        const firstPengL = colLetter(pengNumericCols[0].colNum);
+        const lastPengL = colLetter(pengNumericCols[pengNumericCols.length - 1].colNum);
+        const totPendL = colLetter(totalPendColNum);
+        const totPengL = colLetter(totalPengColNum);
+
+        const totalPendBasicOnly = item.upahHarian || Math.round(rateHarianVal * daysNum);
+        const totalPengVal = Number(s.total_pengurang || 0);
+
         const rowValues = {
             no: idx + 1,
             nik: String(s.crew?.pin || '-'),
@@ -379,8 +432,11 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             norek: String(s.crew?.no_rekening || '-'),
             atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
             hari_kerja: item.hariKerja,
-            basic: Number(s.crew?.gaji_pokok || 0),
-            upah_harian: item.upahHarian,
+            basic: basicVal,
+            rate_upah_harian: {
+                formula: `${basicL}${rowNum}/30`,
+                result: rateHarianVal,
+            },
             bpjs_tk: item.bpjsTk,
             bpjs_kes: item.bpjsKes,
             kasbon: item.kasbon,
@@ -391,18 +447,8 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             keterangan: item.notes || '-',
         };
 
-        const firstPendL = colLetter(pendNumericCols[0].colNum);
-        const lastPendL = colLetter(pendNumericCols[pendNumericCols.length - 1].colNum);
-        const firstPengL = colLetter(pengNumericCols[0].colNum);
-        const lastPengL = colLetter(pengNumericCols[pengNumericCols.length - 1].colNum);
-        const totPendL = colLetter(totalPendColNum);
-        const totPengL = colLetter(totalPengColNum);
-
-        const totalPendBasicOnly = item.upahHarian;
-        const totalPengVal = Number(s.total_pengurang || 0);
-
         rowValues.total_pendapatan = {
-            formula: `SUM(${firstPendL}${rowNum}:${lastPendL}${rowNum})`,
+            formula: `ROUND(${rateUpahL}${rowNum}*${daysNum},0)`,
             result: totalPendBasicOnly,
         };
         rowValues.total_pengurang = {
@@ -453,7 +499,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         const cell = totalRow.getCell(colNum);
         const letter = colLetter(colNum);
 
-        if (col.type === 'currency') {
+        if (col.type === 'currency' && !col.skipGrandTotal) {
             cell.value = { formula: `SUM(${letter}${dataStartRow}:${letter}${dataEndRow})` };
             cell.numFmt = CURRENCY_FMT;
         } else if (colNum > infoEnd) {
@@ -473,6 +519,8 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         from: { row: 7, column: 1 },
         to: { row: 7, column: totalColCount },
     };
+
+    autoFitColumns(ws, allCols, 7, dataStartRow, totalRowNum);
 
     // Generate & download .xlsx
     const buffer = await wb.xlsx.writeBuffer();
@@ -494,9 +542,51 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     const parsed = slipList.map(parseSlipRow);
 
+    // Helper: ambil nilai full 30 hari per crew (prioritas master crew, fallback hitung balik dari detail slip)
+    const parseDaysNum = (str) => {
+        const m = String(str || '').match(/(\d+)\s*\/\s*30/);
+        return m ? Number(m[1]) : 0;
+    };
+
+    const enriched = parsed.map((item) => {
+        const s = item.slip;
+        const daysNum = parseDaysNum(item.hariKerjaTunjangan);
+        const masterTunjProyek = Number(s.crew?.tunjangan_proyek || 0);
+        const fullTunjProyek =
+            masterTunjProyek > 0
+                ? masterTunjProyek
+                : daysNum > 0 && item.tunjanganProyek > 0
+                    ? Math.round((item.tunjanganProyek * 30) / daysNum)
+                    : 0;
+
+        const fullExtra = {};
+        // 1) Dari master tunjangan tambahan aktif crew
+        const masterExtras = (s.crew?.tunjangan_tambahan || []).filter((t) => t.is_active !== false);
+        for (const t of masterExtras) {
+            const name = normalizeExtraPendapatanName(t.nama) || 'Tunjangan Lain';
+            const nom = Number(t.nominal || 0);
+            if (nom > 0) {
+                fullExtra[name] = (fullExtra[name] || 0) + nom;
+            }
+        }
+        // 2) Fallback jika ada tunjangan di detail slip historis yang belum ada di master sekarang
+        for (const [name, proratedVal] of Object.entries(item.extraPendapatan)) {
+            if (!fullExtra[name] && Number(proratedVal || 0) > 0 && daysNum > 0) {
+                fullExtra[name] = Math.round((Number(proratedVal) * 30) / daysNum);
+            }
+        }
+
+        return {
+            ...item,
+            daysNum,
+            fullTunjProyek,
+            fullExtra,
+        };
+    });
+
     const extraColsSet = new Set();
-    for (const row of parsed) {
-        for (const k of Object.keys(row.extraPendapatan)) {
+    for (const row of enriched) {
+        for (const k of Object.keys(row.fullExtra)) {
             extraColsSet.add(k);
         }
     }
@@ -521,7 +611,9 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             type: 'currency',
             sumInRow: 'tunjangan',
         })),
-        { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 20, align: 'right', type: 'currency', isTotal: true },
+        { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 18, align: 'right', type: 'currency', isTotal: true },
+        { header: 'RATE HARIAN TOTAL TUNJANGAN', key: 'rate_harian', width: 18, align: 'right', type: 'currency', isTotal: true, skipGrandTotal: true },
+        { header: 'TOTAL TUNJANGAN YG DITERIMA (TRANSFER)', key: 'total_diterima', width: 22, align: 'right', type: 'currency', isTotal: true },
     ];
 
     const bankCols = [
@@ -642,7 +734,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     // Row 7: Column Headers
     const colHeaderRow = ws.getRow(7);
-    colHeaderRow.height = 28;
+    colHeaderRow.height = 38;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = colHeaderRow.getCell(cNum);
@@ -655,10 +747,14 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     const tunjNumericCols = allCols
         .map((c, i) => ({ c, colNum: i + 1 }))
         .filter((x) => x.c.sumInRow === 'tunjangan');
+    const totalTunjColNum = allCols.findIndex((c) => c.key === 'total_tunjangan') + 1;
+    const rateHarianColNum = allCols.findIndex((c) => c.key === 'rate_harian') + 1;
+    const totalTunjL = colLetter(totalTunjColNum);
+    const rateHarianL = colLetter(rateHarianColNum);
 
     const dataStartRow = 8;
 
-    parsed.forEach((item, idx) => {
+    enriched.forEach((item, idx) => {
         const rowNum = dataStartRow + idx;
         const s = item.slip;
         const rowValues = {
@@ -667,25 +763,37 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             nama: s.crew?.nama || '-',
             jabatan: s.crew?.jabatan?.nama || '-',
             hari_kerja: item.hariKerjaTunjangan,
-            tunj_proyek: item.tunjanganProyek,
+            tunj_proyek: item.fullTunjProyek,
             bank: s.crew?.nama_bank || '-',
             norek: String(s.crew?.no_rekening || '-'),
             atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
         };
 
-        let extraSum = 0;
+        let extraFullSum = 0;
         extraPendapatanCols.forEach((name, eIdx) => {
-            const v = item.extraPendapatan[name] || 0;
+            const v = item.fullExtra[name] || 0;
             rowValues[`extra_tunj_${eIdx}`] = v;
-            extraSum += v;
+            extraFullSum += v;
         });
+
+        const fullTotal = item.fullTunjProyek + extraFullSum;
+        const rateHarianVal = fullTotal / 30;
+        const diterimaVal = Math.round(rateHarianVal * item.daysNum);
 
         const firstTunjL = colLetter(tunjNumericCols[0].colNum);
         const lastTunjL = colLetter(tunjNumericCols[tunjNumericCols.length - 1].colNum);
 
         rowValues.total_tunjangan = {
             formula: `SUM(${firstTunjL}${rowNum}:${lastTunjL}${rowNum})`,
-            result: item.tunjanganProyek + extraSum,
+            result: fullTotal,
+        };
+        rowValues.rate_harian = {
+            formula: `${totalTunjL}${rowNum}/30`,
+            result: rateHarianVal,
+        };
+        rowValues.total_diterima = {
+            formula: `ROUND(${rateHarianL}${rowNum}*${item.daysNum},0)`,
+            result: diterimaVal,
         };
 
         const excelRow = ws.addRow(rowValues);
@@ -702,19 +810,19 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
         });
     });
 
-    const dataEndRow = dataStartRow + parsed.length - 1;
+    const dataEndRow = dataStartRow + enriched.length - 1;
     const totalRowNum = dataEndRow + 1;
     const totalRow = ws.getRow(totalRowNum);
     totalRow.height = 26;
 
     ws.mergeCells(totalRowNum, 1, totalRowNum, infoEnd);
-    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${parsed.length} CREW)`;
+    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${enriched.length} CREW)`;
 
     allCols.forEach((col, cIdx) => {
         const colNum = cIdx + 1;
         const cell = totalRow.getCell(colNum);
         const letter = colLetter(colNum);
-        if (col.type === 'currency') {
+        if (col.type === 'currency' && !col.skipGrandTotal) {
             cell.value = { formula: `SUM(${letter}${dataStartRow}:${letter}${dataEndRow})` };
             cell.numFmt = CURRENCY_FMT;
         } else if (colNum > infoEnd) {
@@ -732,6 +840,8 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
         from: { row: 7, column: 1 },
         to: { row: 7, column: totalColCount },
     };
+
+    autoFitColumns(ws, allCols, 7, dataStartRow, totalRowNum);
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
@@ -927,6 +1037,8 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
         from: { row: 5, column: 1 },
         to: { row: 5, column: totalColCount },
     };
+
+    autoFitColumns(ws, allCols, 5, dataStartRow, totalRowNum);
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], {
@@ -1148,6 +1260,8 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         from: { row: 5, column: 1 },
         to: { row: 5, column: totalColCount },
     };
+
+    autoFitColumns(ws, allCols, 5, dataStartRow, totalRowNum);
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], {

@@ -119,7 +119,7 @@ class PayrollController extends Controller
                 ];
             });
 
-        $slips = SlipGaji::with(['crew.jabatan', 'crew.armada.jenisAset', 'periode', 'details'])
+        $slips = SlipGaji::with(['crew.jabatan', 'crew.armada.jenisAset', 'crew.tunjanganTambahan', 'periode', 'details'])
             ->where(function ($q) {
                 $q->where('status', '!=', 'draft')
                     ->orWhereHas('crew', fn ($c) => $c->where('is_active', true));
