@@ -183,8 +183,9 @@ function autoFitColumns(ws, allCols, headerRowNum, dataStartRow, totalRowNum) {
 
         // For currency columns, also account for grand total row width (slightly wider than single row)
         if (col.type === 'currency') {
-            const totalW = dataMax > 0 ? dataMax + 3 : 11;
-            ws.getColumn(cNum).width = Math.min(18, Math.max(12, totalW));
+            const minCurr = col.minWidth || 12;
+            const totalW = dataMax > 0 ? dataMax + 3 : minCurr;
+            ws.getColumn(cNum).width = Math.min(20, Math.max(minCurr, totalW));
             return;
         }
 
@@ -622,7 +623,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
         })),
         { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 15, align: 'right', type: 'currency', isTotal: true },
         { header: 'Rate Harian Total Tunjangan', key: 'rate_harian', width: 15, align: 'right', type: 'currency', isTotal: true, skipGrandTotal: true },
-        { header: 'Total Tunjangan yg Diterima\n(TRANSFER)', key: 'total_diterima', width: 17, align: 'right', type: 'currency', isTotal: true },
+        { header: 'Total Tunjangan\nyg Diterima\n(TRANSFER)', key: 'total_diterima', width: 17, minWidth: 17, align: 'right', type: 'currency', isTotal: true },
     ];
 
     const bankCols = [
@@ -743,7 +744,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     // Row 7: Column Headers
     const colHeaderRow = ws.getRow(7);
-    colHeaderRow.height = 42;
+    colHeaderRow.height = 54;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = colHeaderRow.getCell(cNum);
