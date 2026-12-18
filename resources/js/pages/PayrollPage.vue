@@ -89,13 +89,13 @@
                                 Hitung Slip Gaji
                             </button>
                             <button
-                                v-else-if="p.status === 'open' && periodeHasSlips(p.id)"
+                                v-else-if="p.status === 'open' && periodeHasSlips(p.id) && authStore.can('slip_gaji', 'create')"
                                 type="button"
-                                @click="slipPeriodeFilter = String(p.id)"
-                                title="Slip periode ini sudah dihitung dan otomatis memperbarui jika ada perubahan data. Klik untuk melihat slip periode ini."
-                                class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-semibold cursor-pointer"
+                                @click="generate(p.id)"
+                                title="Auto-hitung aktif (otomatis terbarui saat ada perubahan di aplikasi). Klik untuk hitung ulang / refresh manual."
+                                class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 text-xs font-semibold cursor-pointer"
                             >
-                                Auto-Hitung Aktif
+                                Hitung Ulang
                             </button>
                             <button
                                 v-if="p.status === 'open' && authStore.can('slip_gaji', 'edit')"
