@@ -154,31 +154,46 @@ function autoFitColumns(ws, allCols, headerRowNum, dataStartRow, totalRowNum) {
         return Math.round(n).toLocaleString('en-US');
     };
 
+    const dataEndRow = totalRowNum - 1;
+
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
-        // Measure longest line of header text (accounting for \n and AutoFilter arrow)
-        const headerLines = String(col.header || '').split('\n');
-        let maxLen = Math.max(...headerLines.map((l) => l.length)) + 4;
 
-        for (let r = dataStartRow; r <= totalRowNum; r++) {
+        if (col.key === 'no') {
+            ws.getColumn(cNum).width = 5;
+            return;
+        }
+
+        // Measure data rows only (never merged "TOTAL KESELURUHAN" label in col 1)
+        let dataMax = 0;
+        for (let r = dataStartRow; r <= dataEndRow; r++) {
             const rawVal = ws.getCell(r, cNum).value;
             let text = '';
             if (rawVal && typeof rawVal === 'object' && 'result' in rawVal) {
                 text = col.type === 'currency' ? formatNumStr(rawVal.result) : String(rawVal.result ?? '');
             } else if (rawVal && typeof rawVal === 'object' && 'formula' in rawVal) {
-                text = col.type === 'currency' ? '999,999,999' : '';
+                text = col.type === 'currency' ? '99,999,999' : '';
             } else if (rawVal !== null && rawVal !== undefined) {
                 text = col.type === 'currency' ? formatNumStr(rawVal) : String(rawVal);
             }
             const lines = text.split('\n');
             const longest = Math.max(...lines.map((l) => l.length), 0);
-            if (longest + 3 > maxLen) {
-                maxLen = longest + 3;
-            }
+            if (longest > dataMax) dataMax = longest;
         }
 
-        const minW = col.key === 'no' ? 6 : 11;
-        ws.getColumn(cNum).width = Math.min(48, Math.max(minW, maxLen));
+        // For currency columns, also account for grand total row width (slightly wider than single row)
+        if (col.type === 'currency') {
+            const totalW = dataMax > 0 ? dataMax + 3 : 11;
+            ws.getColumn(cNum).width = Math.min(18, Math.max(12, totalW));
+            return;
+        }
+
+        // For short fixed columns (NIK/PIN, Hari Kerja, Bank, Jenis, etc.)
+        const headerWords = String(col.header || '').split(/[\s\n]+/);
+        const longestHeaderWord = Math.max(...headerWords.map((w) => w.length), 0);
+        const target = Math.max(dataMax + 2, longestHeaderWord + 2);
+        const maxCap = col.key === 'nama' || col.key === 'atas_nama' ? 28 : col.key === 'jabatan' ? 20 : 22;
+        ws.getColumn(cNum).width = Math.min(maxCap, Math.max(8, target));
     });
 }
 
@@ -379,7 +394,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
 
     // Row 7: Column Headers (tanpa warna latar)
     const colHeaderRow = ws.getRow(7);
-    colHeaderRow.height = 34;
+    colHeaderRow.height = 40;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = colHeaderRow.getCell(cNum);
@@ -472,7 +487,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             cell.alignment = {
                 vertical: 'middle',
                 horizontal: col.align || 'left',
-                wrapText: col.key === 'keterangan',
+                wrapText: col.type === 'text',
             };
 
             if (col.type === 'currency') {
@@ -513,12 +528,6 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         };
         cell.border = TOTAL_BORDER;
     });
-
-    // AutoFilter on Column Header Row (Row 7)
-    ws.autoFilter = {
-        from: { row: 7, column: 1 },
-        to: { row: 7, column: totalColCount },
-    };
 
     autoFitColumns(ws, allCols, 7, dataStartRow, totalRowNum);
 
@@ -611,9 +620,9 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             type: 'currency',
             sumInRow: 'tunjangan',
         })),
-        { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 18, align: 'right', type: 'currency', isTotal: true },
-        { header: 'RATE HARIAN TOTAL TUNJANGAN', key: 'rate_harian', width: 18, align: 'right', type: 'currency', isTotal: true, skipGrandTotal: true },
-        { header: 'TOTAL TUNJANGAN YG DITERIMA (TRANSFER)', key: 'total_diterima', width: 22, align: 'right', type: 'currency', isTotal: true },
+        { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 15, align: 'right', type: 'currency', isTotal: true },
+        { header: 'Rate Harian Total Tunjangan', key: 'rate_harian', width: 15, align: 'right', type: 'currency', isTotal: true, skipGrandTotal: true },
+        { header: 'Total Tunjangan yg Diterima\n(TRANSFER)', key: 'total_diterima', width: 17, align: 'right', type: 'currency', isTotal: true },
     ];
 
     const bankCols = [
@@ -734,7 +743,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     // Row 7: Column Headers
     const colHeaderRow = ws.getRow(7);
-    colHeaderRow.height = 38;
+    colHeaderRow.height = 42;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = colHeaderRow.getCell(cNum);
@@ -804,7 +813,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             cell.border = THIN_BORDER;
             const bold = Boolean(col.key === 'nama' || col.isTotal);
             cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
-            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left' };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
             if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
             else if (col.key === 'nik' || col.key === 'norek') cell.numFmt = '@';
         });
@@ -835,11 +844,6 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
         };
         cell.border = TOTAL_BORDER;
     });
-
-    ws.autoFilter = {
-        from: { row: 7, column: 1 },
-        to: { row: 7, column: totalColCount },
-    };
 
     autoFitColumns(ws, allCols, 7, dataStartRow, totalRowNum);
 
@@ -994,7 +998,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
 
             const bold = Boolean(col.key === 'nama' || col.isTotal);
             cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
-            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left' };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
 
             if (col.type === 'currency') {
                 cell.numFmt = CURRENCY_FMT;
@@ -1032,11 +1036,6 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
         };
         cell.border = TOTAL_BORDER;
     });
-
-    ws.autoFilter = {
-        from: { row: 5, column: 1 },
-        to: { row: 5, column: totalColCount },
-    };
 
     autoFitColumns(ws, allCols, 5, dataStartRow, totalRowNum);
 
@@ -1221,7 +1220,7 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
 
             const bold = Boolean(col.key === 'nama' || col.isPend || col.isPeng || col.isNet || (col.isKurang && kurangBayar > 0));
             cell.font = { name: 'Calibri', size: 10, bold, color: { argb: BLACK } };
-            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left' };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
 
             if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
             else if (col.key === 'nik' || col.key === 'norek') cell.numFmt = '@';
@@ -1255,11 +1254,6 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         };
         cell.border = TOTAL_BORDER;
     });
-
-    ws.autoFilter = {
-        from: { row: 5, column: 1 },
-        to: { row: 5, column: totalColCount },
-    };
 
     autoFitColumns(ws, allCols, 5, dataStartRow, totalRowNum);
 
