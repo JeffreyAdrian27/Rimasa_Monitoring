@@ -1139,7 +1139,7 @@
                                     />
                                 </td>
                                 <td class="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap">
-                                    <div class="font-medium text-slate-800">{{ um.tanggal_mulai || '-' }} s/d {{ um.tanggal_selesai || '-' }}</div>
+                                    <div class="font-medium text-slate-800">{{ formatTanggalId(um.tanggal_mulai) }} s/d {{ formatTanggalId(um.tanggal_selesai) }}</div>
                                 </td>
                                 <td class="px-4 py-2.5 font-medium text-slate-900">{{ um.crew?.nama || '-' }}</td>
                                 <td class="px-4 py-2.5">
@@ -1339,38 +1339,38 @@
                     <table class="w-full text-sm text-left">
                         <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                             <tr>
-                                <th class="px-4 py-2.5">Tanggal</th>
-                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5 whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-2.5 whitespace-nowrap">Crew</th>
                                 <th class="px-4 py-2.5">Keterangan</th>
-                                <th class="px-4 py-2.5 text-right">Total Kasbon</th>
-                                <th class="px-4 py-2.5 text-center">Cicilan</th>
-                                <th class="px-4 py-2.5 text-right">Potongan / Bln</th>
-                                <th class="px-4 py-2.5 text-center">Status</th>
+                                <th class="px-4 py-2.5 text-right whitespace-nowrap">Total Kasbon</th>
+                                <th class="px-4 py-2.5 text-center whitespace-nowrap">Cicilan</th>
+                                <th class="px-4 py-2.5 text-right whitespace-nowrap">Potongan / Bln</th>
+                                <th class="px-4 py-2.5 text-center whitespace-nowrap">Status</th>
                                 <th
                                     v-if="authStore.can('potongan_kasbon', 'edit') || authStore.can('potongan_kasbon', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')"
-                                    class="px-4 py-2.5 text-right"
+                                    class="px-4 py-2.5 text-right whitespace-nowrap"
                                 >
                                     Aksi
                                 </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="k in kasbonList" :key="k.id">
-                                <td class="px-4 py-2.5 tabular-nums text-xs">{{ k.tanggal }}</td>
-                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ k.crew?.nama }}</td>
-                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ k.keterangan || '-' }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ formatRupiah(k.nominal) }}</td>
-                                <td class="px-4 py-2.5 text-center text-xs tabular-nums">
+                            <tr v-for="k in kasbonList" :key="k.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-2.5 tabular-nums text-xs whitespace-nowrap">{{ formatTanggalId(k.tanggal) }}</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">{{ k.crew?.nama }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600 max-w-[200px]">{{ k.keterangan || '-' }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700 whitespace-nowrap">{{ formatRupiah(k.nominal) }}</td>
+                                <td class="px-4 py-2.5 text-center text-xs tabular-nums whitespace-nowrap">
                                     <span class="font-semibold">{{ k.jumlah_cicilan || 1 }}x</span>
                                     <span class="text-slate-400 ml-1">({{ k.cicilan_terbayar || 0 }}/{{ k.jumlah_cicilan || 1 }})</span>
                                 </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
-                                    <div>{{ formatKasbonPerBulan(k) }}</div>
-                                    <div v-if="Array.isArray(k.jadwal_cicilan) && k.jadwal_cicilan.length > 1" class="text-[10px] font-normal text-slate-400 mt-0.5">
+                                    <div class="whitespace-nowrap">{{ formatKasbonPerBulan(k) }}</div>
+                                    <div v-if="Array.isArray(k.jadwal_cicilan) && k.jadwal_cicilan.length > 1" class="text-[10px] font-normal text-slate-400 mt-0.5 max-w-[260px] ml-auto leading-relaxed">
                                         {{ k.jadwal_cicilan.map((v, i) => `C${i + 1}: ${formatAngka(v)}`).join(' · ') }}
                                     </div>
                                 </td>
-                                <td class="px-4 py-2.5 text-center">
+                                <td class="px-4 py-2.5 text-center whitespace-nowrap">
                                     <span
                                         class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                                         :class="(k.cicilan_terbayar || 0) >= (k.jumlah_cicilan || 1) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
@@ -1817,38 +1817,38 @@
                     <table class="w-full text-sm text-left">
                         <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                             <tr>
-                                <th class="px-4 py-2.5">Tanggal</th>
-                                <th class="px-4 py-2.5">Crew</th>
+                                <th class="px-4 py-2.5 whitespace-nowrap">Tanggal</th>
+                                <th class="px-4 py-2.5 whitespace-nowrap">Crew</th>
                                 <th class="px-4 py-2.5">Keterangan</th>
-                                <th class="px-4 py-2.5 text-right">Total Klaim</th>
-                                <th class="px-4 py-2.5 text-center">Cicilan</th>
-                                <th class="px-4 py-2.5 text-right">Potongan / Bln</th>
-                                <th class="px-4 py-2.5 text-center">Status</th>
+                                <th class="px-4 py-2.5 text-right whitespace-nowrap">Total Klaim</th>
+                                <th class="px-4 py-2.5 text-center whitespace-nowrap">Cicilan</th>
+                                <th class="px-4 py-2.5 text-right whitespace-nowrap">Potongan / Bln</th>
+                                <th class="px-4 py-2.5 text-center whitespace-nowrap">Status</th>
                                 <th
                                     v-if="authStore.can('potongan_klaim', 'edit') || authStore.can('potongan_klaim', 'delete') || authStore.can('slip_gaji', 'edit') || authStore.can('slip_gaji', 'delete')"
-                                    class="px-4 py-2.5 text-right"
+                                    class="px-4 py-2.5 text-right whitespace-nowrap"
                                 >
                                     Aksi
                                 </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="cl in claimList" :key="cl.id">
-                                <td class="px-4 py-2.5 tabular-nums text-xs">{{ cl.tanggal }}</td>
-                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ cl.crew?.nama }}</td>
-                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ cl.keterangan || '-' }}</td>
-                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ formatRupiah(cl.nominal) }}</td>
-                                <td class="px-4 py-2.5 text-center text-xs tabular-nums">
+                            <tr v-for="cl in claimList" :key="cl.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-2.5 tabular-nums text-xs whitespace-nowrap">{{ formatTanggalId(cl.tanggal) }}</td>
+                                <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">{{ cl.crew?.nama }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600 max-w-[200px]">{{ cl.keterangan || '-' }}</td>
+                                <td class="px-4 py-2.5 text-right tabular-nums text-slate-700 whitespace-nowrap">{{ formatRupiah(cl.nominal) }}</td>
+                                <td class="px-4 py-2.5 text-center text-xs tabular-nums whitespace-nowrap">
                                     <span class="font-semibold">{{ cl.jumlah_cicilan || 1 }}x</span>
                                     <span class="text-slate-400 ml-1">({{ cl.cicilan_terbayar || 0 }}/{{ cl.jumlah_cicilan || 1 }})</span>
                                 </td>
                                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">
-                                    <div>{{ formatKasbonPerBulan(cl) }}</div>
-                                    <div v-if="Array.isArray(cl.jadwal_cicilan) && cl.jadwal_cicilan.length > 1" class="text-[10px] font-normal text-slate-400 mt-0.5">
+                                    <div class="whitespace-nowrap">{{ formatKasbonPerBulan(cl) }}</div>
+                                    <div v-if="Array.isArray(cl.jadwal_cicilan) && cl.jadwal_cicilan.length > 1" class="text-[10px] font-normal text-slate-400 mt-0.5 max-w-[260px] ml-auto leading-relaxed">
                                         {{ cl.jadwal_cicilan.map((v, i) => `C${i + 1}: ${formatAngka(v)}`).join(' · ') }}
                                     </div>
                                 </td>
-                                <td class="px-4 py-2.5 text-center">
+                                <td class="px-4 py-2.5 text-center whitespace-nowrap">
                                     <span
                                         class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
                                         :class="(cl.cicilan_terbayar || 0) >= (cl.jumlah_cicilan || 1) ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
@@ -1927,7 +1927,7 @@
                                     <div class="font-medium text-slate-900">{{ ca.nama }}</div>
                                     <div class="text-[11px] text-slate-500">{{ ca.jabatan || '-' }}</div>
                                 </td>
-                                <td class="px-4 py-2.5 text-xs text-slate-600 tabular-nums">{{ (ca.tanggal_list || []).join(', ') }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600 tabular-nums">{{ (ca.tanggal_list || []).map(formatTanggalId).join(', ') }}</td>
                                 <td class="px-4 py-2.5 text-center text-xs font-semibold tabular-nums">{{ ca.hari_cuti }} hr</td>
                                 <td class="px-4 py-2.5 text-right text-xs tabular-nums text-slate-600">{{ formatRupiah(ca.upah_harian) }}</td>
                                 <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">{{ formatRupiah(ca.total_potongan) }}</td>
@@ -1974,23 +1974,24 @@
             </form>
 
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                     <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                         <tr>
-                            <th class="px-4 py-2.5">Tanggal</th>
-                            <th class="px-4 py-2.5">Crew</th>
+                            <th class="px-4 py-2.5 whitespace-nowrap">Tanggal</th>
+                            <th class="px-4 py-2.5 whitespace-nowrap">Crew</th>
                             <th class="px-4 py-2.5">Keterangan</th>
-                            <th class="px-4 py-2.5 text-right">Nominal</th>
-                            <th v-if="authStore.can('potongan_cuti', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">Aksi</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Nominal</th>
+                            <th v-if="authStore.can('potongan_cuti', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         <tr v-for="ct in potonganCutiList" :key="ct.id">
-                            <td class="px-4 py-2.5 tabular-nums text-xs">{{ ct.tanggal }}</td>
-                            <td class="px-4 py-2.5 font-medium text-slate-900">{{ ct.crew?.nama }}</td>
+                            <td class="px-4 py-2.5 tabular-nums text-xs whitespace-nowrap">{{ formatTanggalId(ct.tanggal) }}</td>
+                            <td class="px-4 py-2.5 font-medium text-slate-900 whitespace-nowrap">{{ ct.crew?.nama }}</td>
                             <td class="px-4 py-2.5 text-xs text-slate-600">{{ ct.keterangan || '-' }}</td>
-                            <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700">{{ formatRupiah(ct.nominal) }}</td>
-                            <td v-if="authStore.can('potongan_cuti', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right">
+                            <td class="px-4 py-2.5 text-right tabular-nums font-semibold text-rose-700 whitespace-nowrap">{{ formatRupiah(ct.nominal) }}</td>
+                            <td v-if="authStore.can('potongan_cuti', 'delete') || authStore.can('slip_gaji', 'delete')" class="px-4 py-2.5 text-right whitespace-nowrap">
                                 <button @click="deletePotonganCuti(ct)" title="Hapus" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer">
                                     <Trash2 class="w-4 h-4" />
                                 </button>
@@ -2001,6 +2002,7 @@
                         </tr>
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
 
@@ -2248,6 +2250,12 @@ const fullMonthsId = [
     'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
+function formatTanggalId(dateStr) {
+    if (!dateStr) return '-';
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(dateStr);
+    return `${m[3]}-${m[2]}-${m[1]}`;
+}
 function formatDateShortId(dateStr, includeYear = true) {
     if (!dateStr) return '';
     const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
