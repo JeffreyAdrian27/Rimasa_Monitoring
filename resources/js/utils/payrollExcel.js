@@ -1091,51 +1091,127 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
 export async function exportResignSettlementXlsx(items, filename, subtitleInfo = '') {
     if (!items || !items.length) return;
 
+    const formatTanggalId = (dateStr) => {
+        if (!dateStr) return '-';
+        const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return String(dateStr);
+        return `${m[3]}-${m[2]}-${m[1]}`;
+    };
+
+    // Parse each settlement row identically to Rekap Gaji Crew
+    let hasPengurangLain = false;
+    const parsedRows = items.map((s) => {
+        const pend = s.details?.pendapatan || [];
+        const peng = s.details?.pengurang || [];
+
+        let hariKerjaLabel = `${Number(s.hari_kerja || 0)}/30 hr`;
+        let daysNum = Number(s.hari_kerja || 0);
+        let upahHarian = 0;
+
+        for (const d of pend) {
+            const label = String(d.komponen || '').trim();
+            const nom = Number(d.nominal || 0);
+            if (/^Upah Harian/i.test(label)) {
+                upahHarian += nom;
+                const match = label.match(/\(([^)]+)\)/);
+                if (match) {
+                    hariKerjaLabel = match[1];
+                    const dm = match[1].match(/(\d+)\s*\/\s*30/);
+                    if (dm) daysNum = Number(dm[1]);
+                }
+            }
+        }
+
+        let bpjsTk = 0;
+        let bpjsKes = 0;
+        let kasbon = 0;
+        let klaim = 0;
+        let pph = 0;
+        let potLain = 0;
+
+        for (const d of peng) {
+            const label = String(d.komponen || '').trim();
+            const nom = Number(d.nominal || 0);
+            if (/^BPJS TK$/i.test(label)) bpjsTk += nom;
+            else if (/^BPJS Kesehatan$/i.test(label)) bpjsKes += nom;
+            else if (/Kasbon/i.test(label)) kasbon += nom;
+            else if (/Klaim/i.test(label)) klaim += nom;
+            else if (/^PPh/i.test(label)) pph += nom;
+            else if (nom > 0) {
+                potLain += nom;
+                hasPengurangLain = true;
+            }
+        }
+
+        return {
+            s,
+            hariKerjaLabel,
+            daysNum,
+            upahHarian,
+            bpjsTk,
+            bpjsKes,
+            kasbon,
+            klaim,
+            pph,
+            potLain,
+        };
+    });
+
+    // Kolom sama dengan Rekap Gaji Crew (NIK isi PIN, tanpa Periode Kerja Terakhir, Tgl Resign di posisi Armada)
     const infoCols = [
-        { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
-        { header: 'Tgl Resign', key: 'tgl_resign', width: 13, align: 'center', type: 'text' },
-        { header: 'Periode Kerja Terakhir', key: 'periode', width: 24, align: 'center', type: 'text' },
-        { header: 'NIK', key: 'nik', width: 15, align: 'left', type: 'text' },
-        { header: 'Nama Crew', key: 'nama', width: 24, align: 'left', type: 'text' },
-        { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
-        { header: 'Armada', key: 'armada', width: 20, align: 'left', type: 'text' },
+        { header: 'No', key: 'no', width: 6, align: 'center', type: 'int' },
+        { header: 'NIK', key: 'nik', width: 20, align: 'left', type: 'text' },
+        { header: 'Nama Crew', key: 'nama', width: 26, align: 'left', type: 'text' },
+        { header: 'Jabatan', key: 'jabatan', width: 20, align: 'left', type: 'text' },
+        { header: 'Tgl Resign', key: 'tgl_resign', width: 15, align: 'center', type: 'text' },
     ];
 
-    const financeCols = [
-        { header: 'Hari Kerja', key: 'hari_kerja', width: 11, align: 'center', type: 'int' },
-        { header: 'Total Pendapatan (Rp)', key: 'total_pendapatan', width: 20, align: 'right', type: 'currency', isPend: true },
-        { header: 'BPJS TK (Rp)', key: 'bpjs_tk', width: 14, align: 'right', type: 'currency' },
-        { header: 'BPJS Kes (Rp)', key: 'bpjs_kes', width: 14, align: 'right', type: 'currency' },
-        { header: 'PPh (Rp)', key: 'pph', width: 14, align: 'right', type: 'currency' },
-        { header: 'Pelunasan Kasbon (Rp)', key: 'kasbon', width: 19, align: 'right', type: 'currency' },
-        { header: 'Pelunasan Klaim (Rp)', key: 'klaim', width: 19, align: 'right', type: 'currency' },
-        { header: 'Total Pengurang (Rp)', key: 'total_pengurang', width: 20, align: 'right', type: 'currency', isPeng: true },
-        { header: 'Dibayarkan ke Crew (Rp)', key: 'dibayarkan', width: 21, align: 'right', type: 'currency', isNet: true },
-        { header: 'Kurang Bayar Crew (Rp)', key: 'kurang_bayar', width: 21, align: 'right', type: 'currency', isKurang: true },
-        { header: 'Terbayar Langsung (Rp)', key: 'terbayar_langsung', width: 20, align: 'right', type: 'currency', isPend: true },
-        { header: 'Sisa Tagihan Crew (Rp)', key: 'sisa_tagihan', width: 20, align: 'right', type: 'currency', isKurang: true },
-        { header: 'Status', key: 'status', width: 15, align: 'center', type: 'text' },
+    const pendapatanCols = [
+        { header: 'Hari Kerja', key: 'hari_kerja', width: 14, align: 'center', type: 'text' },
+        { header: 'Basic (Rp)', key: 'basic', width: 18, align: 'right', type: 'currency' },
+        { header: 'Rate Upah Harian', key: 'rate_upah_harian', width: 18, align: 'right', type: 'currency', skipGrandTotal: true },
+        { header: 'Total Pendapatan (Rp)', key: 'total_pendapatan', width: 22, align: 'right', type: 'currency', isSubtotal: 'pendapatan' },
+    ];
+
+    const pengurangCols = [
+        { header: 'BPJS TK (Rp)', key: 'bpjs_tk', width: 16, align: 'right', type: 'currency', sumInRow: 'pengurang' },
+        { header: 'BPJS Kes (Rp)', key: 'bpjs_kes', width: 16, align: 'right', type: 'currency', sumInRow: 'pengurang' },
+        { header: 'Kasbon (Rp)', key: 'kasbon', width: 16, align: 'right', type: 'currency', sumInRow: 'pengurang' },
+        { header: 'Klaim (Rp)', key: 'klaim', width: 16, align: 'right', type: 'currency', sumInRow: 'pengurang' },
+        { header: 'PPh (Rp)', key: 'pph', width: 15, align: 'right', type: 'currency', sumInRow: 'pengurang' },
+        ...(hasPengurangLain
+            ? [{ header: 'Pot. Lain (Rp)', key: 'pot_lain', width: 16, align: 'right', type: 'currency', sumInRow: 'pengurang' }]
+            : []),
+        { header: 'Total Pengurang (Rp)', key: 'total_pengurang', width: 20, align: 'right', type: 'currency', isSubtotal: 'pengurang' },
+    ];
+
+    const summaryCols = [
+        { header: 'Gaji Bersih (Rp)\n(TRANSFER)', key: 'gaji_bersih', width: 22, align: 'right', type: 'currency', isNet: true },
     ];
 
     const bankCols = [
-        { header: 'Bank', key: 'bank', width: 13, align: 'left', type: 'text' },
-        { header: 'No. Rekening', key: 'norek', width: 19, align: 'left', type: 'text' },
-        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 24, align: 'left', type: 'text' },
+        { header: 'Bank', key: 'bank', width: 14, align: 'left', type: 'text', isBank: true },
+        { header: 'No. Rekening', key: 'norek', width: 20, align: 'left', type: 'text', isBank: true },
+        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 26, align: 'left', type: 'text', isBank: true },
     ];
 
-    const allCols = [...infoCols, ...financeCols, ...bankCols];
+    const allCols = [...infoCols, ...pendapatanCols, ...pengurangCols, ...summaryCols, ...bankCols];
     const totalColCount = allCols.length;
     const infoEnd = infoCols.length;
-    const finStart = infoEnd + 1;
-    const finEnd = infoEnd + financeCols.length;
-    const bankStart = finEnd + 1;
+    const pendStart = infoEnd + 1;
+    const pendEnd = infoEnd + pendapatanCols.length;
+    const pengStart = pendEnd + 1;
+    const pengEnd = pendEnd + pengurangCols.length;
+    const netStart = pengEnd + 1;
+    const netEnd = pengEnd + summaryCols.length;
+    const bankStart = netEnd + 1;
 
     const wb = new ExcelJS.Workbook();
     wb.creator = 'Rimasa Monitoring';
     wb.created = new Date();
 
-    const ws = wb.addWorksheet('Final Settlement Resign', {
-        views: [{ state: 'frozen', xSplit: 5, ySplit: 5 }],
+    const ws = wb.addWorksheet('Rekap Gaji Karyawan Resign', {
+        views: [{ state: 'frozen', xSplit: 3, ySplit: 6 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9,
@@ -1147,41 +1223,58 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
 
     ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
 
+    // Row 1: Rekap Gaji
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
-    titleCell.value = 'FINAL SETTLEMENT (CREW RESIGN)';
+    titleCell.value = 'REKAP GAJI';
     titleCell.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: BLACK } };
     titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
-    ws.getRow(1).height = 34;
+    ws.getRow(1).height = 30;
 
+    // Row 2: Karyawan Resign
     ws.mergeCells(2, 1, 2, totalColCount);
-    const subCell = ws.getCell(2, 1);
-    subCell.value = `${subtitleInfo ? `${subtitleInfo}   |   ` : ''}Jumlah Crew: ${items.length}   |   Dicetak: ${formatNow()}`;
-    subCell.font = { name: FONT_NAME, size: 11, italic: true, color: { argb: BLACK } };
-    subCell.alignment = { vertical: 'middle', horizontal: 'center' };
-    ws.getRow(2).height = 22;
+    const subTitleCell = ws.getCell(2, 1);
+    subTitleCell.value = 'KARYAWAN RESIGN';
+    subTitleCell.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: BLACK } };
+    subTitleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 26;
 
-    ws.getRow(3).height = 8;
+    // Row 3: Metadata
+    ws.mergeCells(3, 1, 3, totalColCount);
+    const metaCell = ws.getCell(3, 1);
+    metaCell.value = `Jumlah Crew: ${items.length}   |   Dicetak: ${formatNow()}`;
+    metaCell.font = { name: FONT_NAME, size: 11, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(3).height = 22;
 
-    ws.getRow(4).height = 28;
+    // Row 4: Spacer
+    ws.getRow(4).height = 8;
+
+    // Row 5: Section Group Header
+    ws.getRow(5).height = 28;
     const groups = [
-        { start: 1, end: infoEnd, label: 'DATA CREW RESIGN' },
-        { start: finStart, end: finEnd, label: 'PERHITUNGAN FINAL SETTLEMENT & PELUNASAN' },
+        { start: 1, end: infoEnd, label: 'DATA CREW' },
+        { start: pendStart, end: pendEnd, label: 'PENDAPATAN ( + )' },
+        { start: pengStart, end: pengEnd, label: 'PENGURANG ( - )' },
+        { start: netStart, end: netEnd, label: 'GAJI BERSIH' },
         { start: bankStart, end: totalColCount, label: 'DATA REKENING TRANSFER' },
     ];
     for (const grp of groups) {
-        ws.mergeCells(4, grp.start, 4, grp.end);
-        const cell = ws.getCell(4, grp.start);
+        if (grp.end > grp.start) {
+            ws.mergeCells(5, grp.start, 5, grp.end);
+        }
+        const cell = ws.getCell(5, grp.start);
         cell.value = grp.label;
         cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         for (let c = grp.start; c <= grp.end; c++) {
-            ws.getCell(4, c).border = HEADER_BORDER;
+            ws.getCell(5, c).border = HEADER_BORDER;
         }
     }
 
-    const headerRow = ws.getRow(5);
-    headerRow.height = 44;
+    // Row 6: Column Headers
+    const headerRow = ws.getRow(6);
+    headerRow.height = 50;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = headerRow.getCell(cNum);
@@ -1191,69 +1284,75 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         cell.border = HEADER_BORDER;
     });
 
-    const dataStartRow = 6;
+    const basicColNum = allCols.findIndex((c) => c.key === 'basic') + 1;
+    const rateUpahColNum = allCols.findIndex((c) => c.key === 'rate_upah_harian') + 1;
+    const pengNumericCols = allCols
+        .map((c, i) => ({ c, colNum: i + 1 }))
+        .filter((x) => x.c.sumInRow === 'pengurang');
+    const totalPendColNum = allCols.findIndex((c) => c.key === 'total_pendapatan') + 1;
+    const totalPengColNum = allCols.findIndex((c) => c.key === 'total_pengurang') + 1;
 
-    items.forEach((s, idx) => {
-        const peng = s.details?.pengurang || [];
-        let bpjsTk = 0;
-        let bpjsKes = 0;
-        let pph = 0;
-        let kasbon = 0;
-        let klaim = 0;
+    const dataStartRow = 7;
 
-        for (const d of peng) {
-            const label = String(d.komponen || '');
-            const nom = Number(d.nominal || 0);
-            if (/^BPJS TK$/i.test(label)) bpjsTk += nom;
-            else if (/^BPJS Kesehatan$/i.test(label)) bpjsKes += nom;
-            else if (/^PPh/i.test(label)) pph += nom;
-            else if (/Kasbon/i.test(label)) kasbon += nom;
-            else if (/Klaim/i.test(label)) klaim += nom;
-        }
+    parsedRows.forEach((item, idx) => {
+        const rowNum = dataStartRow + idx;
+        const { s, hariKerjaLabel, daysNum, upahHarian, bpjsTk, bpjsKes, kasbon, klaim, pph, potLain } = item;
 
-        const armadaLabel = s.crew?.armada ? (s.crew.armada.nama || s.crew.armada.kode) : 'Rumah / HO';
-        const dibayarkan = Math.max(0, Number(s.gaji_bersih || 0));
-        const kurangBayar = Number(s.kurang_bayar_crew || 0);
-        const terbayarLangsung = Number(s.kurang_bayar_terbayar || 0);
-        const sisaTagihanVal = Math.max(0, kurangBayar - terbayarLangsung);
+        const basicVal = Number(s.crew?.gaji_pokok || 0);
+        const rateHarianVal = basicVal / 30;
+        const totalPendBasicOnly = upahHarian || Math.round(rateHarianVal * daysNum);
+        const totalPengVal = bpjsTk + bpjsKes + kasbon + klaim + pph + potLain;
 
-        const excelRow = ws.addRow({
+        const basicL = colLetter(basicColNum);
+        const rateUpahL = colLetter(rateUpahColNum);
+        const firstPengL = colLetter(pengNumericCols[0].colNum);
+        const lastPengL = colLetter(pengNumericCols[pengNumericCols.length - 1].colNum);
+        const totPendL = colLetter(totalPendColNum);
+        const totPengL = colLetter(totalPengColNum);
+
+        const rowValues = {
             no: idx + 1,
-            tgl_resign: s.tanggal_resign || '-',
-            periode: `${s.periode_mulai || '-'} s/d ${s.periode_selesai || '-'}`,
-            nik: String(s.crew?.nik || '-'),
+            nik: String(s.crew?.pin || '-'),
             nama: s.crew?.nama || '-',
             jabatan: String(s.crew?.jabatan?.nama || '-').toUpperCase(),
-            armada: armadaLabel,
-            hari_kerja: Number(s.hari_kerja || 0),
-            total_pendapatan: Number(s.total_pendapatan || 0),
+            tgl_resign: formatTanggalId(s.tanggal_resign),
+            hari_kerja: hariKerjaLabel,
+            basic: basicVal,
+            rate_upah_harian: {
+                formula: `${basicL}${rowNum}/30`,
+                result: rateHarianVal,
+            },
+            total_pendapatan: {
+                formula: `ROUND(${rateUpahL}${rowNum}*${daysNum},0)`,
+                result: totalPendBasicOnly,
+            },
             bpjs_tk: bpjsTk,
             bpjs_kes: bpjsKes,
-            pph,
             kasbon,
             klaim,
-            total_pengurang: Number(s.total_pengurang || 0),
-            dibayarkan,
-            kurang_bayar: kurangBayar,
-            terbayar_langsung: terbayarLangsung,
-            sisa_tagihan: sisaTagihanVal,
-            status:
-                kurangBayar > 0 && sisaTagihanVal > 0
-                    ? 'Belum Lunas'
-                    : s.status === 'settled'
-                        ? 'Lunas / Selesai'
-                        : 'Draft',
+            pph,
+            pot_lain: potLain,
+            total_pengurang: {
+                formula: `SUM(${firstPengL}${rowNum}:${lastPengL}${rowNum})`,
+                result: totalPengVal,
+            },
+            gaji_bersih: {
+                formula: `MAX(0,${totPendL}${rowNum}-${totPengL}${rowNum})`,
+                result: Math.max(0, totalPendBasicOnly - totalPengVal),
+            },
             bank: s.crew?.nama_bank || '-',
             norek: String(s.crew?.no_rekening || '-'),
             atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
-        });
+        };
+
+        const excelRow = ws.addRow(rowValues);
         excelRow.height = 26;
 
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
             cell.border = THIN_BORDER;
 
-            const bold = Boolean(col.key === 'nama' || col.isPend || col.isPeng || col.isNet || (col.isKurang && kurangBayar > 0));
+            const bold = Boolean(col.key === 'nama' || col.isSubtotal || col.isNet);
             cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold, color: { argb: BLACK } };
             cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
 
@@ -1262,20 +1361,20 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         });
     });
 
-    const dataEndRow = dataStartRow + items.length - 1;
+    const dataEndRow = dataStartRow + parsedRows.length - 1;
     const totalRowNum = dataEndRow + 1;
     const totalRow = ws.getRow(totalRowNum);
     totalRow.height = 30;
 
     ws.mergeCells(totalRowNum, 1, totalRowNum, infoEnd);
-    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${items.length} CREW)`;
+    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${parsedRows.length} CREW)`;
 
     allCols.forEach((col, cIdx) => {
         const colNum = cIdx + 1;
         const cell = totalRow.getCell(colNum);
         const letter = colLetter(colNum);
 
-        if (col.type === 'currency') {
+        if (col.type === 'currency' && !col.skipGrandTotal) {
             cell.value = { formula: `SUM(${letter}${dataStartRow}:${letter}${dataEndRow})` };
             cell.numFmt = CURRENCY_FMT;
         } else if (colNum > infoEnd) {
@@ -1290,7 +1389,7 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
         cell.border = TOTAL_BORDER;
     });
 
-    autoFitColumns(ws, allCols, 5, dataStartRow, totalRowNum);
+    autoFitColumns(ws, allCols, 6, dataStartRow, totalRowNum);
     appendSignatureBlock(ws, totalColCount, totalRowNum);
 
     const buffer = await wb.xlsx.writeBuffer();

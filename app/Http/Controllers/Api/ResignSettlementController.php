@@ -25,7 +25,8 @@ class ResignSettlementController extends Controller
 
         $settlements = ResignSettlement::with(['crew.jabatan', 'crew.armada'])
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->each(fn (ResignSettlement $s) => $s->crew?->append('gaji_pokok'));
 
         $crews = Crew::with(['jabatan:id,nama', 'armada:id,kode,nama'])
             ->where('is_active', false)
