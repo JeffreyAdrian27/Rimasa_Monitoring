@@ -36,22 +36,11 @@ class SecurityController extends Controller
 
     public function storeUser(Request $request): JsonResponse
     {
-        $passwordStrengthRule = function (string $attribute, mixed $value, \Closure $fail): void {
-            if (! preg_match('/[A-Z]/', (string) $value) || ! preg_match('/[a-z]/', (string) $value)) {
-                $fail('Password harus mengandung minimal 1 huruf besar dan 1 huruf kecil.');
-            }
-            if (! preg_match('/[0-9]/', (string) $value)) {
-                $fail('Password harus mengandung minimal 1 angka.');
-            }
-        };
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'max:60', 'alpha_dash', 'unique:users,username'],
-            'password' => ['required', 'string', 'min:8', 'max:200', $passwordStrengthRule],
+            'password' => ['required', 'string', 'max:200'],
             'role_type' => ['nullable', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
-        ], [
-            'password.min' => 'Password minimal 8 karakter.',
         ]);
 
         $user = User::create([
@@ -73,26 +62,12 @@ class SecurityController extends Controller
 
     public function updateUser(Request $request, User $user): JsonResponse
     {
-        $passwordStrengthRule = function (string $attribute, mixed $value, \Closure $fail): void {
-            if ($value === null || $value === '') {
-                return;
-            }
-            if (! preg_match('/[A-Z]/', (string) $value) || ! preg_match('/[a-z]/', (string) $value)) {
-                $fail('Password harus mengandung minimal 1 huruf besar dan 1 huruf kecil.');
-            }
-            if (! preg_match('/[0-9]/', (string) $value)) {
-                $fail('Password harus mengandung minimal 1 angka.');
-            }
-        };
-
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'username' => ['sometimes', 'required', 'string', 'max:60', 'alpha_dash', Rule::unique('users', 'username')->ignore($user->id)],
             'role_type' => ['sometimes', Rule::in(['admin', 'pegawai', 'input', 'acc', 'input_acc'])],
             'is_active' => ['sometimes', 'boolean'],
-            'password' => ['nullable', 'string', 'min:8', 'max:200', $passwordStrengthRule],
-        ], [
-            'password.min' => 'Password minimal 8 karakter.',
+            'password' => ['nullable', 'string', 'max:200'],
         ]);
 
         $isSelf = $request->user() && $request->user()->id === $user->id;

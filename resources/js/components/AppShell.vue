@@ -350,7 +350,12 @@
                         class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800/80 hover:bg-sky-600 text-slate-200 hover:text-white transition-colors cursor-pointer"
                     >
                         <KeyRound class="w-3.5 h-3.5" />
-                        Ganti Password
+                        <span>Ganti Password</span>
+                        <span
+                            v-if="recommendChangePassword"
+                            title="Disarankan mengganti password sementara"
+                            class="w-2 h-2 rounded-full bg-amber-400 shrink-0"
+                        />
                     </button>
                     <button
                         @click="authStore.logout()"
@@ -446,25 +451,51 @@
                         </svg>
                     </div>
                 </transition>
+                <div
+                    v-if="recommendChangePassword && !pwReminderDismissed"
+                    class="no-print mb-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900"
+                >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <KeyRound class="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>
+                            <strong>Pengingat Keamanan:</strong> Akun Anda masih menggunakan password awal/reset dari Admin. Disarankan untuk segera mengganti password pribadi Anda (opsional).
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            @click="openChangePasswordModal"
+                            class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                            Ubah Password
+                        </button>
+                        <button
+                            type="button"
+                            @click="pwReminderDismissed = true"
+                            title="Tutup pengingat"
+                            class="p-1.5 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer"
+                        >
+                            <X class="w-4 h-4" />
+                        </button>
+                    </div>
+                </div>
                 <slot />
             </main>
         </div>
 
-        <!-- Modal Ganti Password (Self-Service / Wajib Ganti Password) -->
-        <div v-if="showPwModal || forceChangePassword" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
+        <!-- Modal Ganti Password (Self-Service) -->
+        <div v-if="showPwModal" class="no-print fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
             <div class="bg-white rounded-xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4">
                 <div class="border-b border-slate-200 pb-3">
-                    <h3 class="text-sm font-bold text-slate-900">
-                        {{ forceChangePassword ? 'Wajib Ganti Password' : 'Ganti Password Akun' }}
-                    </h3>
+                    <h3 class="text-sm font-bold text-slate-900">Ganti Password Akun</h3>
                     <p class="text-xs text-slate-500">{{ authStore.user?.name }} ({{ authStore.user?.username }})</p>
                 </div>
 
                 <div
-                    v-if="forceChangePassword"
+                    v-if="recommendChangePassword"
                     class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"
                 >
-                    Akun Anda baru dibuat atau password baru saja direset oleh Admin. Silakan buat password baru terlebih dahulu sebelum melanjutkan.
+                    Akun Anda masih menggunakan password sementara dari Admin. Disarankan untuk menggantinya dengan password pribadi Anda.
                 </div>
 
                 <div v-if="pwNotice" class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
@@ -542,20 +573,11 @@
 
                     <div class="flex justify-end gap-2 pt-2">
                         <button
-                            v-if="!forceChangePassword"
                             type="button"
                             @click="showPwModal = false"
                             class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Batal
-                        </button>
-                        <button
-                            v-else
-                            type="button"
-                            @click="authStore.logout()"
-                            class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                        >
-                            Keluar
                         </button>
                         <button
                             type="submit"
@@ -661,7 +683,8 @@ function closeSidebar() {
     }
 }
 const showPwModal = ref(false);
-const forceChangePassword = computed(() => Boolean(authStore.user?.must_change_password));
+const recommendChangePassword = computed(() => Boolean(authStore.user?.must_change_password));
+const pwReminderDismissed = ref(false);
 const pwSaving = ref(false);
 const pwNotice = ref('');
 const pwError = ref('');

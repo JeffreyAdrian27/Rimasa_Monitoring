@@ -53,18 +53,6 @@ class ValidateActiveSession
             'last_activity_at' => now(),
         ]);
 
-        // Enforce mandatory password change before accessing operational APIs
-        if (
-            $user->must_change_password
-            && ($request->is('api/*') || $request->is('files/*'))
-            && ! $request->is('api/auth/me', 'api/auth/logout', 'api/auth/change-password')
-        ) {
-            return response()->json([
-                'message' => 'Anda wajib mengganti password terlebih dahulu sebelum menggunakan sistem.',
-                'must_change_password' => true,
-            ], 403);
-        }
-
         return $next($request);
     }
 

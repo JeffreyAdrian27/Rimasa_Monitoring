@@ -18,8 +18,7 @@
                         v-model="newUser.password"
                         :type="showNewUserPw ? 'text' : 'password'"
                         required
-                        minlength="8"
-                        placeholder="Password (min 8, A-z & 0-9)"
+                        placeholder="Password sementara"
                         class="w-full pl-3 pr-9 h-[38px] rounded-lg border border-slate-300 text-sm"
                     />
                     <button
@@ -262,14 +261,13 @@
 
                 <form @submit.prevent="submitResetPassword" class="space-y-3">
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (min. 8 karakter, huruf besar, kecil &amp; angka)</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Password Baru (Sementara)</label>
                         <div class="relative">
                             <input
                                 v-model="resetPwValue"
                                 :type="showResetPw ? 'text' : 'password'"
                                 required
-                                minlength="8"
-                                placeholder="Masukkan password baru"
+                                placeholder="Masukkan password sementara"
                                 class="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-sm"
                             />
                             <button
