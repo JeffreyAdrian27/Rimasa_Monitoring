@@ -55,7 +55,11 @@ class AbsensiController extends Controller
             $crewQuery->where('armada_id', $armadaId);
         }
         if ($search !== '') {
-            $crewQuery->where('nama', 'like', "%{$search}%");
+            $crewQuery->where(function ($q) use ($search) {
+                $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('pin', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            });
         }
 
         $crews = $crewQuery->get();
@@ -112,6 +116,7 @@ class AbsensiController extends Controller
 
             $matrixRows[] = [
                 'crew_id' => $crew->id,
+                'pin' => $crew->pin,
                 'nama' => $crew->nama,
                 'jabatan' => $crew->jabatan?->nama,
                 'armada_id' => $crew->armada_id,
@@ -127,7 +132,7 @@ class AbsensiController extends Controller
             'dates' => $dates,
             'rows' => $matrixRows,
             'masters' => [
-                'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'armada_id', 'proyek_status_id']),
+                'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'pin', 'nama', 'armada_id', 'proyek_status_id']),
                 'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(),
                 'proyek_status' => $lokasiMaster,
                 'lokasi_list' => $lokasiOptions,
@@ -323,6 +328,8 @@ class AbsensiController extends Controller
             $prev = $prevMap->get($crew->id);
             $defaults[] = [
                 'crew_id' => $crew->id,
+                'pin' => $crew->pin,
+                'nik' => $crew->nik,
                 'crew_nama' => $crew->nama,
                 'jabatan' => $crew->jabatan?->nama,
                 'armada_id' => $prev?->armada_id ?? $crew->armada_id,
@@ -352,7 +359,7 @@ class AbsensiController extends Controller
             'tanggal' => $tanggal,
             'records' => $records,
             'defaults' => $defaults,
-            'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama', 'armada_id', 'proyek_status_id']),
+            'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'pin', 'nama', 'armada_id', 'proyek_status_id']),
             'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(),
             'proyek_status' => $proyekMaster,
             'lokasi_list' => $proyekMaster->pluck('nama')->values(),

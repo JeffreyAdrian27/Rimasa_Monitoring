@@ -55,12 +55,12 @@
                 />
             </div>
             <div class="flex-1 min-w-[160px]">
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari Nama Crew</label>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari PIN / Nama Crew</label>
                 <input
                     v-model="filters.search"
                     @input="debouncedLoad"
                     type="text"
-                    placeholder="Ketik nama crew..."
+                    placeholder="Ketik PIN atau nama crew..."
                     class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
                 />
             </div>

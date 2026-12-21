@@ -36,6 +36,7 @@ class ResignSettlementController extends Controller
             ->get()
             ->map(fn (Crew $c) => [
                 'id' => $c->id,
+                'pin' => $c->pin,
                 'nik' => $c->nik,
                 'nama' => $c->nama,
                 'jabatan' => $c->jabatan?->nama,

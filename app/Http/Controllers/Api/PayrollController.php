@@ -92,6 +92,7 @@ class PayrollController extends Controller
 
                 return [
                     'id' => $c->id,
+                    'pin' => $c->pin,
                     'nik' => $c->nik,
                     'nama' => $c->nama,
                     'jabatan' => $c->jabatan?->nama,
@@ -151,7 +152,7 @@ class PayrollController extends Controller
                 ->orderByDesc('id')
                 ->limit(200)
                 ->get(),
-            'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'nama']),
+            'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'pin', 'nama']),
             'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))
                 ->orderBy('kode')
                 ->get(['id', 'kode', 'nama', 'lokasi']),

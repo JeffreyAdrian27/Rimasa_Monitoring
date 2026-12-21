@@ -523,7 +523,7 @@ const form = reactive({
 const crewOptions = computed(() =>
     crews.value.map((c) => ({
         value: c.id,
-        label: `${c.nama} (${c.nik || '-'}) — ${c.jabatan || '-'}`,
+        label: `${c.nama} (${c.pin || c.nik || '-'}) — ${c.jabatan || '-'}`,
         badge: `Resign ${c.tgl_resign}`,
     }))
 );
@@ -534,6 +534,7 @@ const filteredSettlements = computed(() => {
     return settlements.value.filter(
         (s) =>
             (s.crew?.nama || '').toLowerCase().includes(q) ||
+            (s.crew?.pin || '').toLowerCase().includes(q) ||
             (s.crew?.nik || '').toLowerCase().includes(q)
     );
 });

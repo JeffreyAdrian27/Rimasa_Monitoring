@@ -139,11 +139,11 @@
                 />
             </div>
             <div class="flex-1 min-w-[180px]">
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari Nama / Jabatan Crew</label>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / Nama / Jabatan Crew</label>
                 <input
                     v-model="filterSearch"
                     type="text"
-                    placeholder="Ketik nama crew..."
+                    placeholder="Ketik PIN, nama, atau jabatan..."
                     class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
                 />
             </div>
@@ -287,7 +287,13 @@ const filteredRows = computed(() => {
     return rows.value.filter((r) => {
         if (filterArmadaId.value && r.armada_id !== filterArmadaId.value) return false;
         if (filterLokasi.value && (r.lokasi || '').toLowerCase() !== filterLokasi.value.toLowerCase()) return false;
-        if (q && !(r.crew_nama || '').toLowerCase().includes(q) && !(r.jabatan || '').toLowerCase().includes(q)) return false;
+        if (
+            q &&
+            !(r.crew_nama || '').toLowerCase().includes(q) &&
+            !(r.pin || '').toLowerCase().includes(q) &&
+            !(r.nik || '').toLowerCase().includes(q) &&
+            !(r.jabatan || '').toLowerCase().includes(q)
+        ) return false;
         return true;
     });
 });
@@ -403,6 +409,8 @@ async function load() {
 
     const savedRows = (res.records || []).map((r) => ({
         crew_id: r.crew_id,
+        pin: r.crew?.pin || '',
+        nik: r.crew?.nik || '',
         crew_nama: r.crew?.nama,
         jabatan: r.crew?.jabatan?.nama || '',
         armada_id: r.armada_id,
@@ -420,6 +428,8 @@ async function load() {
         const pry = proyekMap[d.proyek_status_id];
         return {
             crew_id: d.crew_id,
+            pin: d.pin || '',
+            nik: d.nik || '',
             crew_nama: d.crew_nama,
             jabatan: d.jabatan || '',
             armada_id: d.armada_id,

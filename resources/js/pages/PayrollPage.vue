@@ -181,11 +181,11 @@
                         />
                     </div>
                     <div class="w-full sm:w-auto sm:min-w-[220px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari NIK / Nama / Jabatan Crew</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / NIK / Nama / Jabatan Crew</label>
                         <input
                             v-model="rekapSearch"
                             type="text"
-                            placeholder="Ketik NIK atau nama crew..."
+                            placeholder="Ketik PIN, NIK, atau nama crew..."
                             class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
@@ -434,11 +434,11 @@
                         />
                     </div>
                     <div class="w-full sm:w-auto sm:min-w-[220px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari NIK / Nama / Jabatan Crew</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / NIK / Nama / Jabatan Crew</label>
                         <input
                             v-model="rekapSearch"
                             type="text"
-                            placeholder="Ketik NIK atau nama crew..."
+                            placeholder="Ketik PIN, NIK, atau nama crew..."
                             class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
@@ -613,7 +613,7 @@
                     <input
                         v-model="crewSettingSearch"
                         type="text"
-                        placeholder="Cari NIK atau nama crew..."
+                        placeholder="Cari PIN / NIK / nama crew..."
                         class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
                     />
                 </div>
@@ -947,7 +947,7 @@
                             <input
                                 v-model="uangMakanCrewSearch"
                                 type="text"
-                                placeholder="Cari NIK / nama / jabatan..."
+                                placeholder="Cari PIN / NIK / nama / jabatan..."
                                 class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-48"
                             />
                             <button
@@ -1500,7 +1500,7 @@
                             <input
                                 v-model="bpjsPickerSearch"
                                 type="text"
-                                placeholder="Cari NIK / nama / jabatan..."
+                                placeholder="Cari PIN / NIK / nama / jabatan..."
                                 class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-48"
                             />
                             <button
@@ -1596,7 +1596,7 @@
                     <input
                         v-model="crewSettingSearch"
                         type="text"
-                        placeholder="Cari NIK / nama crew..."
+                        placeholder="Cari PIN / NIK / nama crew..."
                         class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-56"
                     />
                 </div>
@@ -2458,6 +2458,7 @@ const filteredSlips = computed(() => {
     return slipsByPeriode.value.filter((s) => {
         return (
             (s.crew?.nama || '').toLowerCase().includes(q) ||
+            (s.crew?.pin || '').toLowerCase().includes(q) ||
             (s.crew?.nik || '').toLowerCase().includes(q) ||
             (s.crew?.jabatan?.nama || '').toLowerCase().includes(q) ||
             (s.periode?.nama || '').toLowerCase().includes(q)
@@ -2474,6 +2475,7 @@ const filteredRekapSlips = computed(() => {
         if (!q) return true;
         return (
             (s.crew?.nama || '').toLowerCase().includes(q) ||
+            (s.crew?.pin || '').toLowerCase().includes(q) ||
             (s.crew?.nik || '').toLowerCase().includes(q) ||
             (s.crew?.jabatan?.nama || '').toLowerCase().includes(q)
         );
@@ -2796,13 +2798,18 @@ async function submitTunjanganImport() {
     }
 }
 
-const crewOptions = computed(() => crewList.value.map((c) => ({ value: c.id, label: c.nama })));
+const crewOptions = computed(() =>
+    crewList.value.map((c) => ({ value: c.id, label: c.nama, badge: c.pin || '' }))
+);
 
 const filteredCrewSettings = computed(() => {
     const q = crewSettingSearch.value.trim().toLowerCase();
     if (!q) return crewSettings.value;
     return crewSettings.value.filter(
-        (c) => (c.nama || '').toLowerCase().includes(q) || (c.nik || '').toLowerCase().includes(q)
+        (c) =>
+            (c.nama || '').toLowerCase().includes(q) ||
+            (c.pin || '').toLowerCase().includes(q) ||
+            (c.nik || '').toLowerCase().includes(q)
     );
 });
 
@@ -2870,6 +2877,7 @@ const filteredUangMakanPickerCrews = computed(() => {
         if (
             q &&
             !(c.nama || '').toLowerCase().includes(q) &&
+            !(c.pin || '').toLowerCase().includes(q) &&
             !(c.nik || '').toLowerCase().includes(q) &&
             !(c.jabatan || '').toLowerCase().includes(q)
         ) {
@@ -2992,6 +3000,7 @@ const filteredBpjsPickerCrews = computed(() => {
         if (
             q &&
             !(c.nama || '').toLowerCase().includes(q) &&
+            !(c.pin || '').toLowerCase().includes(q) &&
             !(c.nik || '').toLowerCase().includes(q) &&
             !(c.jabatan || '').toLowerCase().includes(q)
         ) {
