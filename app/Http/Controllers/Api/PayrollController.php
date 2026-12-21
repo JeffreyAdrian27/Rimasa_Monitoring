@@ -581,17 +581,49 @@ class PayrollController extends Controller
         return response()->json(['message' => 'Data uang makan dihapus.']);
     }
 
+    private function formatPeriodeCutoffName(string $mulai, string $selesai): string
+    {
+        $months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+        $start = Carbon::parse($mulai);
+        $end = Carbon::parse($selesai);
+        $startMon = $months[$start->month - 1] ?? strtoupper($start->format('M'));
+        $endMon = $months[$end->month - 1] ?? strtoupper($end->format('M'));
+
+        if ($start->year === $end->year) {
+            return "GAJI {$start->day} {$startMon} - {$end->day} {$endMon} {$end->year}";
+        }
+
+        return "GAJI {$start->day} {$startMon} {$start->year} - {$end->day} {$endMon} {$end->year}";
+    }
+
     public function storePeriode(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:100'],
+            'nama' => ['nullable', 'string', 'max:100'],
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
         ]);
 
-        $periode = PeriodeCutoff::create($data + ['status' => 'open']);
+        $duplicate = PeriodeCutoff::whereDate('tanggal_mulai', $data['tanggal_mulai'])
+            ->whereDate('tanggal_selesai', $data['tanggal_selesai'])
+            ->first();
 
-        return response()->json(['message' => 'Periode cut off dibuat.', 'periode' => $periode], 201);
+        if ($duplicate) {
+            return response()->json([
+                'message' => "Periode cut off untuk rentang tanggal tersebut sudah ada ({$duplicate->nama}). Tidak dapat membuat periode yang sama.",
+            ], 422);
+        }
+
+        $nama = $this->formatPeriodeCutoffName($data['tanggal_mulai'], $data['tanggal_selesai']);
+
+        $periode = PeriodeCutoff::create([
+            'nama' => $nama,
+            'tanggal_mulai' => $data['tanggal_mulai'],
+            'tanggal_selesai' => $data['tanggal_selesai'],
+            'status' => 'open',
+        ]);
+
+        return response()->json(['message' => "Periode cut off {$nama} berhasil dibuat.", 'periode' => $periode], 201);
     }
 
     public function updatePeriode(Request $request, PeriodeCutoff $periode): JsonResponse
@@ -601,15 +633,32 @@ class PayrollController extends Controller
         }
 
         $data = $request->validate([
-            'nama' => ['required', 'string', 'max:100'],
+            'nama' => ['nullable', 'string', 'max:100'],
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
         ]);
 
-        $old = $periode->only(['nama', 'tanggal_mulai', 'tanggal_selesai']);
-        $periode->update($data);
+        $duplicate = PeriodeCutoff::whereDate('tanggal_mulai', $data['tanggal_mulai'])
+            ->whereDate('tanggal_selesai', $data['tanggal_selesai'])
+            ->where('id', '!=', $periode->id)
+            ->first();
 
-        AuditLog::record('update_periode', 'penggajian', 'PeriodeCutoff', (string) $periode->id, $old, $data);
+        if ($duplicate) {
+            return response()->json([
+                'message' => "Periode cut off untuk rentang tanggal tersebut sudah ada ({$duplicate->nama}). Tidak dapat menggunakan periode yang sama.",
+            ], 422);
+        }
+
+        $nama = $this->formatPeriodeCutoffName($data['tanggal_mulai'], $data['tanggal_selesai']);
+        $old = $periode->only(['nama', 'tanggal_mulai', 'tanggal_selesai']);
+        $payload = [
+            'nama' => $nama,
+            'tanggal_mulai' => $data['tanggal_mulai'],
+            'tanggal_selesai' => $data['tanggal_selesai'],
+        ];
+        $periode->update($payload);
+
+        AuditLog::record('update_periode', 'penggajian', 'PeriodeCutoff', (string) $periode->id, $old, $payload);
         if ($periode->slipGaji()->exists()) {
             self::recalculatePeriode($periode->fresh());
         }

@@ -234,6 +234,7 @@
                                 <th v-if="canViewSensitive" class="px-4 py-2.5 text-right">Gaji Pokok &amp; PPh</th>
                                 <th class="px-4 py-2.5">Tgl Join</th>
                                 <th class="px-4 py-2.5 text-center">Detail Cuti</th>
+                                <th class="px-4 py-2.5 text-center">History Tagihan</th>
                                 <th class="px-4 py-2.5 text-center">Status</th>
                                 <th v-if="canEditOrDelete" class="px-4 py-2.5 text-right">Aksi</th>
                             </tr>
@@ -263,6 +264,17 @@
                                     >
                                         <CalendarDays class="w-3.5 h-3.5" />
                                         Detail Cuti
+                                    </button>
+                                </td>
+                                <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                    <button
+                                        type="button"
+                                        @click="openTagihanHistory(c)"
+                                        title="Lihat History Tagihan Kasbon & Klaim"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-colors cursor-pointer"
+                                    >
+                                        <ReceiptText class="w-3.5 h-3.5" />
+                                        History Tagihan
                                     </button>
                                 </td>
                                 <td class="px-4 py-2.5 text-center whitespace-nowrap">
@@ -329,7 +341,7 @@
                                 </td>
                             </tr>
                             <tr v-if="!filteredCrews.length">
-                                <td :colspan="canViewSensitive ? 12 : 11" class="px-4 py-6 text-center text-xs text-slate-400">
+                                <td :colspan="canViewSensitive ? 13 : 12" class="px-4 py-6 text-center text-xs text-slate-400">
                                     Tidak ada data crew yang cocok dengan filter.
                                 </td>
                             </tr>
@@ -954,6 +966,174 @@
                 </div>
             </div>
         </div>
+        <!-- Modal History Tagihan (Kasbon & Klaim) Crew -->
+        <div
+            v-if="tagihanModalOpen"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @mousedown.self="closeTagihanHistory"
+        >
+            <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <h3 class="text-base font-bold text-slate-900">History Tagihan (Kasbon &amp; Klaim)</h3>
+                        <p v-if="tagihanData" class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                            <span class="font-semibold text-slate-800">{{ tagihanData.crew.nama }}</span>
+                            <span>· PIN <span class="font-mono font-semibold text-sky-700">{{ tagihanData.crew.pin || '-' }}</span></span>
+                            <span>· NIK <span class="font-mono">{{ tagihanData.crew.nik || '-' }}</span></span>
+                            <span>· {{ tagihanData.crew.jabatan || '-' }}</span>
+                        </p>
+                    </div>
+                    <span
+                        v-if="tagihanData"
+                        class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+                        :class="tagihanData.crew.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'"
+                    >
+                        {{ tagihanData.crew.is_active ? 'Aktif' : (tagihanData.crew.tgl_resign ? `Resign (${formatTanggalId(tagihanData.crew.tgl_resign)})` : 'Nonaktif') }}
+                    </span>
+                </div>
+
+                <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+                    <div v-if="tagihanLoading" class="py-10 text-center text-xs text-slate-400">
+                        Memuat riwayat tagihan crew...
+                    </div>
+                    <div v-else-if="tagihanError" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                        {{ tagihanError }}
+                    </div>
+                    <template v-else-if="tagihanData">
+                        <!-- Summary Cards -->
+                        <div class="grid sm:grid-cols-3 gap-3">
+                            <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5">
+                                <div class="text-[11px] font-semibold uppercase text-amber-800">Total Kasbon ({{ tagihanData.summary.jumlah_kasbon }})</div>
+                                <div class="text-lg font-bold text-slate-900 tabular-nums mt-0.5">{{ formatRupiah(tagihanData.summary.total_kasbon) }}</div>
+                                <div class="text-[11px] text-amber-800 mt-1 tabular-nums">
+                                    Sisa: <strong>{{ formatRupiah(tagihanData.summary.sisa_kasbon) }}</strong>
+                                </div>
+                            </div>
+                            <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+                                <div class="text-[11px] font-semibold uppercase text-rose-800">Total Klaim ({{ tagihanData.summary.jumlah_klaim }})</div>
+                                <div class="text-lg font-bold text-slate-900 tabular-nums mt-0.5">{{ formatRupiah(tagihanData.summary.total_klaim) }}</div>
+                                <div class="text-[11px] text-rose-800 mt-1 tabular-nums">
+                                    Sisa: <strong>{{ formatRupiah(tagihanData.summary.sisa_klaim) }}</strong>
+                                </div>
+                            </div>
+                            <div class="rounded-xl border border-slate-800 bg-slate-900 text-white p-3.5">
+                                <div class="text-[11px] font-semibold uppercase text-slate-300">Total Sisa Tagihan</div>
+                                <div class="text-lg font-bold tabular-nums mt-0.5">{{ formatRupiah(tagihanData.summary.total_sisa) }}</div>
+                                <div class="text-[11px] text-slate-300 mt-1 tabular-nums">
+                                    Dari total {{ formatRupiah(tagihanData.summary.total_tagihan) }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Filter Tabs -->
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                @click="tagihanTab = 'all'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                :class="tagihanTab === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            >
+                                Semua ({{ tagihanData.summary.jumlah_kasbon + tagihanData.summary.jumlah_klaim }})
+                            </button>
+                            <button
+                                type="button"
+                                @click="tagihanTab = 'kasbon'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                :class="tagihanTab === 'kasbon' ? 'bg-amber-600 text-white' : 'bg-amber-50 text-amber-800 hover:bg-amber-100'"
+                            >
+                                Kasbon ({{ tagihanData.summary.jumlah_kasbon }})
+                            </button>
+                            <button
+                                type="button"
+                                @click="tagihanTab = 'klaim'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                :class="tagihanTab === 'klaim' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800 hover:bg-rose-100'"
+                            >
+                                Klaim ({{ tagihanData.summary.jumlah_klaim }})
+                            </button>
+                        </div>
+
+                        <!-- Table -->
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                        <tr>
+                                            <th class="px-3.5 py-2.5 whitespace-nowrap">Tanggal</th>
+                                            <th class="px-3.5 py-2.5 whitespace-nowrap">Jenis</th>
+                                            <th class="px-3.5 py-2.5">Keterangan</th>
+                                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Total Tagihan</th>
+                                            <th class="px-3.5 py-2.5 text-center whitespace-nowrap">Cicilan</th>
+                                            <th class="px-3.5 py-2.5 text-right whitespace-nowrap">Sisa Tagihan</th>
+                                            <th class="px-3.5 py-2.5 text-center whitespace-nowrap">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr v-for="item in filteredTagihanRows" :key="`${item.jenis}-${item.id}`" class="hover:bg-slate-50/70">
+                                            <td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap text-slate-700">{{ formatTanggalId(item.tanggal) }}</td>
+                                            <td class="px-3.5 py-2.5 whitespace-nowrap">
+                                                <span
+                                                    class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                                                    :class="item.jenis === 'kasbon' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700'"
+                                                >
+                                                    {{ item.jenis === 'kasbon' ? 'Kasbon' : 'Klaim' }}
+                                                </span>
+                                            </td>
+                                            <td class="px-3.5 py-2.5 text-slate-600 max-w-[200px]">{{ item.keterangan || '-' }}</td>
+                                            <td class="px-3.5 py-2.5 text-right tabular-nums font-semibold text-slate-800 whitespace-nowrap">
+                                                {{ formatRupiah(item.nominal) }}
+                                            </td>
+                                            <td class="px-3.5 py-2.5 text-center tabular-nums">
+                                                <div class="whitespace-nowrap">
+                                                    <span class="font-semibold text-slate-800">{{ item.jumlah_cicilan }}x</span>
+                                                    <span class="text-slate-400 ml-1">({{ item.cicilan_terbayar }}/{{ item.jumlah_cicilan }})</span>
+                                                </div>
+                                                <div
+                                                    v-if="Array.isArray(item.jadwal_cicilan) && item.jadwal_cicilan.length > 1"
+                                                    class="text-[10px] text-slate-400 mt-0.5 max-w-[220px] mx-auto leading-relaxed"
+                                                >
+                                                    {{ item.jadwal_cicilan.map((v, i) => `C${i + 1}: ${Number(v || 0).toLocaleString('id-ID')}`).join(' · ') }}
+                                                </div>
+                                            </td>
+                                            <td
+                                                class="px-3.5 py-2.5 text-right tabular-nums font-bold whitespace-nowrap"
+                                                :class="item.sisa_nominal > 0 ? 'text-rose-700' : 'text-emerald-700'"
+                                            >
+                                                {{ formatRupiah(item.sisa_nominal) }}
+                                            </td>
+                                            <td class="px-3.5 py-2.5 text-center whitespace-nowrap">
+                                                <span
+                                                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                                    :class="item.status === 'lunas' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                                >
+                                                    {{ item.status === 'lunas' ? 'Lunas' : 'Berjalan' }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr v-if="!filteredTagihanRows.length">
+                                            <td colspan="7" class="px-4 py-8 text-center text-xs text-slate-400">
+                                                Belum ada riwayat tagihan untuk kategori ini.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+                    <button
+                        type="button"
+                        @click="closeTagihanHistory"
+                        class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+
         <!-- Modal Proses Resign Crew -->
         <div
             v-if="resignModalCrew"
@@ -1160,7 +1340,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
-import { CalendarDays, Download, FileSpreadsheet, Pencil, SlidersHorizontal, Trash2, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
+import { CalendarDays, Download, FileSpreadsheet, Pencil, ReceiptText, SlidersHorizontal, Trash2, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
@@ -1666,6 +1846,50 @@ async function saveJabatanRules() {
     } finally {
         jabatanRulesSaving.value = false;
     }
+}
+
+// State History Tagihan (Kasbon & Klaim) Modal
+const tagihanModalOpen = ref(false);
+const tagihanLoading = ref(false);
+const tagihanError = ref('');
+const tagihanData = ref(null);
+const tagihanTab = ref('all');
+
+function formatTanggalId(dateStr) {
+    if (!dateStr) return '-';
+    const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(dateStr);
+    return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+const filteredTagihanRows = computed(() => {
+    if (!tagihanData.value) return [];
+    const kasbon = tagihanData.value.kasbon || [];
+    const claim = tagihanData.value.claim || [];
+    if (tagihanTab.value === 'kasbon') return kasbon;
+    if (tagihanTab.value === 'klaim') return claim;
+    return [...kasbon, ...claim].sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+});
+
+async function openTagihanHistory(crew) {
+    tagihanModalOpen.value = true;
+    tagihanLoading.value = true;
+    tagihanError.value = '';
+    tagihanData.value = null;
+    tagihanTab.value = 'all';
+    try {
+        tagihanData.value = await apiRequest(`/api/crews/${crew.id}/tagihan-history`);
+    } catch (e) {
+        tagihanError.value = e?.message || 'Gagal memuat history tagihan crew.';
+    } finally {
+        tagihanLoading.value = false;
+    }
+}
+
+function closeTagihanHistory() {
+    tagihanModalOpen.value = false;
+    tagihanData.value = null;
+    tagihanError.value = '';
 }
 
 // Crew state

@@ -18,17 +18,28 @@
             >
                 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Periode Cut Off</label>
-                        <input v-model="periodeForm.nama" required placeholder="mis. Cut Off Jan 2027" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
-                    </div>
-                    <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Mulai</label>
                         <input v-model="periodeForm.tanggal_mulai" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
                     </div>
-                    <div class="sm:col-span-2 lg:col-span-1">
+                    <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Selesai</label>
                         <input v-model="periodeForm.tanggal_selesai" type="date" required class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm" />
                     </div>
+                    <div class="sm:col-span-2 lg:col-span-1">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Periode Cut Off (Otomatis)</label>
+                        <input
+                            v-model="periodeForm.nama"
+                            readonly
+                            required
+                            class="w-full px-3 h-[38px] rounded-lg border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 cursor-default"
+                        />
+                    </div>
+                </div>
+                <div
+                    v-if="duplicatePeriode"
+                    class="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-lg"
+                >
+                    Periode cut off untuk tanggal tersebut sudah pernah dibuat (<strong>{{ duplicatePeriode.nama }}</strong>). Pilih rentang tanggal lain.
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                     <button
@@ -39,7 +50,11 @@
                     >
                         Batal
                     </button>
-                    <button type="submit" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
+                    <button
+                        type="submit"
+                        :disabled="Boolean(duplicatePeriode) || !periodeForm.tanggal_mulai || !periodeForm.tanggal_selesai"
+                        class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+                    >
                         {{ editingPeriodeId ? 'Simpan Perubahan' : '+ Buat Periode' }}
                     </button>
                 </div>
@@ -72,7 +87,7 @@
                     <div v-for="p in filteredPeriodes" :key="p.id" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <div class="font-semibold text-sm text-slate-900">{{ p.nama }}</div>
-                            <div class="text-xs text-slate-500 tabular-nums">{{ p.tanggal_mulai }} s/d {{ p.tanggal_selesai }}</div>
+                            <div class="text-xs text-slate-500 tabular-nums">{{ formatTanggalId(p.tanggal_mulai) }} s/d {{ formatTanggalId(p.tanggal_selesai) }}</div>
                         </div>
                         <div class="flex items-center gap-2">
                             <span
@@ -2839,6 +2854,41 @@ function addCustomTunjangan() {
 const periodeFormRef = ref(null);
 const editingPeriodeId = ref(null);
 const periodeForm = reactive({ nama: '', tanggal_mulai: todayStr(), tanggal_selesai: todayStr() });
+
+function buildPeriodeCutoffName(startStr, endStr) {
+    if (!startStr || !endStr) return '';
+    const s = String(startStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const e = String(endStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!s || !e) return '';
+    const sDay = Number(s[3]);
+    const eDay = Number(e[3]);
+    const sMon = (shortMonthsId[Number(s[2]) - 1] || s[2]).toUpperCase();
+    const eMon = (shortMonthsId[Number(e[2]) - 1] || e[2]).toUpperCase();
+    if (s[1] === e[1]) {
+        return `GAJI ${sDay} ${sMon} - ${eDay} ${eMon} ${e[1]}`;
+    }
+    return `GAJI ${sDay} ${sMon} ${s[1]} - ${eDay} ${eMon} ${e[1]}`;
+}
+
+watch(
+    () => [periodeForm.tanggal_mulai, periodeForm.tanggal_selesai],
+    ([start, end]) => {
+        periodeForm.nama = buildPeriodeCutoffName(start, end);
+    },
+    { immediate: true }
+);
+
+const duplicatePeriode = computed(() => {
+    if (!periodeForm.tanggal_mulai || !periodeForm.tanggal_selesai) return null;
+    return (
+        periodes.value.find(
+            (p) =>
+                p.id !== editingPeriodeId.value &&
+                String(p.tanggal_mulai || '').slice(0, 10) === periodeForm.tanggal_mulai &&
+                String(p.tanggal_selesai || '').slice(0, 10) === periodeForm.tanggal_selesai
+        ) || null
+    );
+});
 const kasbonFormRef = ref(null);
 const editingKasbonId = ref(null);
 const kasbonForm = reactive({ crew_id: null, tanggal: todayStr(), nominal: 0, jumlah_cicilan: 1, jadwal_cicilan: [], keterangan: '' });

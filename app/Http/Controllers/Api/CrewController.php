@@ -7,10 +7,12 @@ use App\Models\AbsensiHarian;
 use App\Models\Armada;
 use App\Models\ArmadaLokasiHistory;
 use App\Models\AuditLog;
+use App\Models\Claim;
 use App\Models\Crew;
 use App\Models\DokumenArmada;
 use App\Models\Jabatan;
 use App\Models\JenisAset;
+use App\Models\Kasbon;
 use App\Models\Lokasi;
 use App\Models\ProyekStatus;
 use App\Models\StandarDokumen;
@@ -316,6 +318,97 @@ class CrewController extends Controller
         PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json(['message' => 'Data crew berhasil diperbarui.']);
+    }
+
+    public function tagihanHistory(Crew $crew): JsonResponse
+    {
+        $crew->load(['jabatan', 'armada']);
+
+        $kasbonRows = Kasbon::where('crew_id', $crew->id)
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (Kasbon $k) {
+                $totalCicilan = max(1, (int) ($k->jumlah_cicilan ?? 1));
+                $terbayar = (int) ($k->cicilan_terbayar ?? 0);
+                $nominal = (float) $k->nominal;
+                $sisa = $k->remainingNominal();
+                $sudahBayar = max(0.0, round($nominal - $sisa));
+
+                return [
+                    'id' => $k->id,
+                    'jenis' => 'kasbon',
+                    'tanggal' => $k->tanggal?->toDateString(),
+                    'nominal' => $nominal,
+                    'jumlah_cicilan' => $totalCicilan,
+                    'cicilan_terbayar' => min($terbayar, $totalCicilan),
+                    'nominal_per_bulan' => (float) ($k->nominal_per_bulan ?? round($nominal / $totalCicilan)),
+                    'jadwal_cicilan' => is_array($k->jadwal_cicilan) ? array_values($k->jadwal_cicilan) : null,
+                    'terbayar_nominal' => $sudahBayar,
+                    'sisa_nominal' => $sisa,
+                    'status' => $terbayar >= $totalCicilan ? 'lunas' : 'berjalan',
+                    'keterangan' => $k->keterangan,
+                ];
+            })
+            ->values();
+
+        $claimRows = Claim::where('crew_id', $crew->id)
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (Claim $cl) {
+                $totalCicilan = max(1, (int) ($cl->jumlah_cicilan ?? 1));
+                $terbayar = (int) ($cl->cicilan_terbayar ?? 0);
+                $nominal = (float) $cl->nominal;
+                $sisa = $cl->remainingNominal();
+                $sudahBayar = max(0.0, round($nominal - $sisa));
+
+                return [
+                    'id' => $cl->id,
+                    'jenis' => 'klaim',
+                    'tanggal' => $cl->tanggal?->toDateString(),
+                    'nominal' => $nominal,
+                    'jumlah_cicilan' => $totalCicilan,
+                    'cicilan_terbayar' => min($terbayar, $totalCicilan),
+                    'nominal_per_bulan' => (float) ($cl->nominal_per_bulan ?? round($nominal / $totalCicilan)),
+                    'jadwal_cicilan' => is_array($cl->jadwal_cicilan) ? array_values($cl->jadwal_cicilan) : null,
+                    'terbayar_nominal' => $sudahBayar,
+                    'sisa_nominal' => $sisa,
+                    'status' => $terbayar >= $totalCicilan ? 'lunas' : 'berjalan',
+                    'keterangan' => $cl->keterangan,
+                ];
+            })
+            ->values();
+
+        $totalKasbon = (float) $kasbonRows->sum('nominal');
+        $sisaKasbon = (float) $kasbonRows->sum('sisa_nominal');
+        $totalKlaim = (float) $claimRows->sum('nominal');
+        $sisaKlaim = (float) $claimRows->sum('sisa_nominal');
+
+        return response()->json([
+            'crew' => [
+                'id' => $crew->id,
+                'pin' => $crew->pin,
+                'nik' => $crew->nik,
+                'nama' => $crew->nama,
+                'jabatan' => $crew->jabatan?->nama,
+                'armada' => $crew->armada ? "{$crew->armada->kode} - {$crew->armada->nama}" : 'Rumah / HO',
+                'is_active' => (bool) $crew->is_active,
+                'tgl_resign' => $crew->tgl_resign?->toDateString(),
+            ],
+            'summary' => [
+                'jumlah_kasbon' => $kasbonRows->count(),
+                'total_kasbon' => $totalKasbon,
+                'sisa_kasbon' => $sisaKasbon,
+                'jumlah_klaim' => $claimRows->count(),
+                'total_klaim' => $totalKlaim,
+                'sisa_klaim' => $sisaKlaim,
+                'total_tagihan' => $totalKasbon + $totalKlaim,
+                'total_sisa' => $sisaKasbon + $sisaKlaim,
+            ],
+            'kasbon' => $kasbonRows,
+            'claim' => $claimRows,
+        ]);
     }
 
     public function leaveDetail(Request $request, Crew $crew): JsonResponse
