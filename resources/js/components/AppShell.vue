@@ -452,32 +452,22 @@
                     </div>
                 </transition>
                 <div
-                    v-if="recommendChangePassword && !pwReminderDismissed"
+                    v-if="recommendChangePassword"
                     class="no-print mb-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900"
                 >
                     <div class="flex items-center gap-2.5 min-w-0">
                         <KeyRound class="w-4 h-4 text-amber-600 shrink-0" />
                         <span>
-                            <strong>Pengingat Keamanan:</strong> Akun Anda masih menggunakan password awal/reset dari Admin. Disarankan untuk segera mengganti password pribadi Anda (opsional).
+                            <strong>Pengingat Keamanan:</strong> Akun Anda masih menggunakan password awal/reset dari Admin. Disarankan untuk segera mengganti password pribadi Anda.
                         </span>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button
-                            type="button"
-                            @click="openChangePasswordModal"
-                            class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer whitespace-nowrap"
-                        >
-                            Ubah Password
-                        </button>
-                        <button
-                            type="button"
-                            @click="pwReminderDismissed = true"
-                            title="Tutup pengingat"
-                            class="p-1.5 rounded-lg text-amber-700 hover:bg-amber-100 cursor-pointer"
-                        >
-                            <X class="w-4 h-4" />
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        @click="openChangePasswordModal"
+                        class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                        Ubah Password
+                    </button>
                 </div>
                 <slot />
             </main>
@@ -684,7 +674,6 @@ function closeSidebar() {
 }
 const showPwModal = ref(false);
 const recommendChangePassword = computed(() => Boolean(authStore.user?.must_change_password));
-const pwReminderDismissed = ref(false);
 const pwSaving = ref(false);
 const pwNotice = ref('');
 const pwError = ref('');
