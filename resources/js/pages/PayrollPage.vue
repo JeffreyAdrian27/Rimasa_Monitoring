@@ -84,7 +84,7 @@
                     </div>
                 </div>
                 <div class="divide-y divide-slate-100">
-                    <div v-for="p in filteredPeriodes" :key="p.id" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div v-for="p in paginatedPeriodes" :key="p.id" class="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <div class="font-semibold text-sm text-slate-900">{{ p.nama }}</div>
                             <div class="text-xs text-slate-500 tabular-nums">{{ formatTanggalId(p.tanggal_mulai) }} s/d {{ formatTanggalId(p.tanggal_selesai) }}</div>
@@ -120,13 +120,6 @@
                                 Close & Kunci
                             </button>
                             <button
-                                v-if="p.status === 'closed' && authStore.can('slip_gaji', 'edit')"
-                                @click="reopenPeriode(p)"
-                                class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white text-xs font-semibold cursor-pointer"
-                            >
-                                Buka Kunci
-                            </button>
-                            <button
                                 v-if="p.status === 'open' && authStore.can('slip_gaji', 'edit')"
                                 @click="editPeriode(p)"
                                 title="Edit Periode Cut Off"
@@ -148,6 +141,12 @@
                         Tidak ada periode cut off yang cocok dengan pencarian.
                     </div>
                 </div>
+                <PaginationBar
+                    v-if="filteredPeriodes.length > periodePerPage"
+                    v-model:page="periodePage"
+                    :total="filteredPeriodes.length"
+                    :per-page="periodePerPage"
+                />
             </div>
         </div>
 
@@ -2220,6 +2219,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { Download, FileSpreadsheet, Pencil, Printer, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
+import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
@@ -2231,6 +2231,8 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 
 const periodes = ref([]);
 const periodeSearch = ref('');
+const periodePage = ref(1);
+const periodePerPage = 5;
 const selectedPeriodeId = ref(null);
 const slipPeriodeFilter = ref('');
 const rekapArmadaFilter = ref(0);
@@ -2245,6 +2247,23 @@ const filteredPeriodes = computed(() => {
         [p.nama, p.tanggal_mulai, p.tanggal_selesai, p.status].filter(Boolean).join(' ').toLowerCase().includes(q)
     );
 });
+
+const paginatedPeriodes = computed(() => {
+    const start = (periodePage.value - 1) * periodePerPage;
+    return filteredPeriodes.value.slice(start, start + periodePerPage);
+});
+
+watch(periodeSearch, () => {
+    periodePage.value = 1;
+});
+
+watch(
+    () => filteredPeriodes.value.length,
+    (len) => {
+        const maxPage = Math.max(1, Math.ceil(len / periodePerPage));
+        if (periodePage.value > maxPage) periodePage.value = maxPage;
+    }
+);
 
 const periodeOptions = computed(() =>
     periodes.value.map((p) => ({

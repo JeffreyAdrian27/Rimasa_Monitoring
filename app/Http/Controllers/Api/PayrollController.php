@@ -27,7 +27,7 @@ class PayrollController extends Controller
     public function index(Request $request): JsonResponse
     {
         $proyekMaster = ProyekStatus::where('kategori', 'proyek')->orderBy('nama')->get();
-        $periodes = PeriodeCutoff::orderByDesc('tanggal_mulai')->get();
+        $periodes = PeriodeCutoff::orderByDesc('id')->get();
 
         $periodeId = $request->integer('periode_id');
         $activePeriode = $periodeId > 0
