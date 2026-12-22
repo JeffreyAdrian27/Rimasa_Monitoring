@@ -50,10 +50,13 @@ class DatabaseSeeder extends Seeder
             ['key' => 'potongan_klaim', 'name' => 'Klaim', 'group_name' => 'Potongan', 'route_path' => '/potongan/klaim', 'sort_order' => 13],
             ['key' => 'slip_gaji', 'name' => 'Cut Off Penggajian', 'group_name' => 'Penggajian', 'route_path' => '/penggajian', 'sort_order' => 14],
             ['key' => 'rekap_gaji', 'name' => 'Rekap Detail Slip Gaji', 'group_name' => 'Penggajian', 'route_path' => '/penggajian/rekap', 'sort_order' => 15],
-            ['key' => 'master_dokumen', 'name' => 'Dokumen Armada', 'group_name' => 'Dokumen', 'route_path' => '/dokumen', 'sort_order' => 16],
-            ['key' => 'master_asuransi', 'name' => 'Monitoring Asuransi', 'group_name' => 'Asuransi', 'route_path' => '/asuransi', 'sort_order' => 17],
-            ['key' => 'hak_akses', 'name' => 'User & Hak Akses', 'group_name' => 'Pengaturan', 'route_path' => '/pengaturan/akses', 'sort_order' => 18],
-            ['key' => 'sesi_audit', 'name' => 'Sesi Aktif & Audit Log', 'group_name' => 'Pengaturan', 'route_path' => '/pengaturan/keamanan', 'sort_order' => 19],
+            ['key' => 'rekap_tunjangan', 'name' => 'Rekap Tunjangan', 'group_name' => 'Penggajian', 'route_path' => '/penggajian/tunjangan-rekap', 'sort_order' => 16],
+            ['key' => 'cuti_diuangkan', 'name' => 'Cuti Diuangkan', 'group_name' => 'Penggajian', 'route_path' => '/penggajian/cuti-diuangkan', 'sort_order' => 17],
+            ['key' => 'resign_settlement', 'name' => 'Final Settlement (Resign)', 'group_name' => 'Penggajian', 'route_path' => '/penggajian/resign', 'sort_order' => 18],
+            ['key' => 'master_dokumen', 'name' => 'Dokumen Armada', 'group_name' => 'Dokumen', 'route_path' => '/dokumen', 'sort_order' => 19],
+            ['key' => 'master_asuransi', 'name' => 'Monitoring Asuransi', 'group_name' => 'Asuransi', 'route_path' => '/asuransi', 'sort_order' => 20],
+            ['key' => 'hak_akses', 'name' => 'User & Hak Akses', 'group_name' => 'Pengaturan', 'route_path' => '/pengaturan/akses', 'sort_order' => 21],
+            ['key' => 'sesi_audit', 'name' => 'Sesi Aktif & Audit Log', 'group_name' => 'Pengaturan', 'route_path' => '/pengaturan/keamanan', 'sort_order' => 22],
         ];
 
         $pages = [];

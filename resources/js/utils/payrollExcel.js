@@ -1405,3 +1405,227 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 }
+
+
+export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'ALL SITE PROJECT', tanggalRef = '') {
+    if (!items || !items.length) return;
+
+    const formatTanggalId = (dateStr) => {
+        if (!dateStr) return '-';
+        const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return String(dateStr);
+        return `${m[3]}-${m[2]}-${m[1]}`;
+    };
+
+    const allCols = [
+        { header: 'NO', key: 'no', width: 6, align: 'center', type: 'int' },
+        { header: 'PIN', key: 'pin', width: 12, align: 'center', type: 'text' },
+        { header: 'Nama Lengkap', key: 'nama', width: 28, align: 'left', type: 'text' },
+        { header: 'Jabatan / Rank', key: 'jabatan', width: 22, align: 'left', type: 'text' },
+        { header: 'Nama Kapal', key: 'nama_kapal', width: 18, align: 'left', type: 'text' },
+        { header: 'Tgl Join', key: 'tgl_join', width: 15, align: 'center', type: 'text' },
+        { header: 'Jatuh Tempo Cuti', key: 'jatuh_tempo_cuti', width: 15, align: 'center', type: 'text' },
+        { header: 'Jatuh Tempo Cuti Terakhir', key: 'jatuh_tempo_cuti_terakhir', width: 16, align: 'center', type: 'text' },
+        { header: 'Lama Layar (Bulan)', key: 'lama_layar', width: 14, align: 'center', type: 'text' },
+        { header: 'Hak Cuti', key: 'hak_cuti', width: 11, align: 'center', type: 'int', inGroup: true },
+        { header: 'Extra Cuti', key: 'extra_cuti_hari', width: 11, align: 'center', type: 'int', inGroup: true },
+        { header: 'Total', key: 'total_cuti', width: 10, align: 'center', type: 'int' },
+        { header: 'Upah Basic', key: 'upah_basic', width: 18, align: 'right', type: 'currency', sumGrandTotal: true },
+        { header: 'Upah Harian', key: 'upah_harian', width: 16, align: 'right', type: 'currency', skipGrandTotal: true },
+        { header: 'Extra Cuti', key: 'extra_cuti_nominal', width: 17, align: 'right', type: 'currency', sumGrandTotal: true },
+        { header: 'Cuti yang Diuangkan', key: 'cuti_diuangkan', width: 20, align: 'right', type: 'currency', isTotal: true, sumGrandTotal: true },
+        { header: 'No Rekening', key: 'no_rekening', width: 22, align: 'left', type: 'text' },
+        { header: 'Bank', key: 'bank', width: 13, align: 'center', type: 'text' },
+        { header: 'Nama Rekening', key: 'nama_rekening', width: 28, align: 'left', type: 'text' },
+    ];
+
+    const totalColCount = allCols.length;
+    const hakCutiColNum = allCols.findIndex((c) => c.key === 'hak_cuti') + 1;
+    const extraHariColNum = allCols.findIndex((c) => c.key === 'extra_cuti_hari') + 1;
+    const totalCutiColNum = allCols.findIndex((c) => c.key === 'total_cuti') + 1;
+    const basicColNum = allCols.findIndex((c) => c.key === 'upah_basic') + 1;
+    const harianColNum = allCols.findIndex((c) => c.key === 'upah_harian') + 1;
+    const extraNomColNum = allCols.findIndex((c) => c.key === 'extra_cuti_nominal') + 1;
+
+    const hakL = colLetter(hakCutiColNum);
+    const extraHariL = colLetter(extraHariColNum);
+    const totalCutiL = colLetter(totalCutiColNum);
+    const basicL = colLetter(basicColNum);
+    const harianL = colLetter(harianColNum);
+    const extraNomL = colLetter(extraNomColNum);
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Rimasa Monitoring';
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet('Cuti Diuangkan', {
+        views: [{ state: 'frozen', xSplit: 3, ySplit: 6 }],
+        pageSetup: {
+            orientation: 'landscape',
+            paperSize: 9,
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 0,
+        },
+    });
+
+    ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
+
+    // Row 1: Title
+    ws.mergeCells(1, 1, 1, totalColCount);
+    const titleCell = ws.getCell(1, 1);
+    titleCell.value = 'PENGAJUAN CUTI PROJECT YANG DIUANGKAN';
+    titleCell.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
+
+    // Row 2: Lokasi
+    ws.mergeCells(2, 1, 2, totalColCount);
+    const locCell = ws.getCell(2, 1);
+    locCell.value = `LOKASI : ${lokasiLabel || 'ALL SITE PROJECT'}`;
+    locCell.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: BLACK } };
+    locCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 24;
+
+    // Row 3: Metadata
+    ws.mergeCells(3, 1, 3, totalColCount);
+    const metaCell = ws.getCell(3, 1);
+    const tglPart = tanggalRef ? `Tanggal Pengajuan: ${formatTanggalId(tanggalRef)}   |   ` : '';
+    metaCell.value = `${tglPart}Jumlah Crew: ${items.length}   |   Dicetak: ${formatNow()}`;
+    metaCell.font = { name: FONT_NAME, size: 11, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(3).height = 22;
+
+    // Row 4: Spacer
+    ws.getRow(4).height = 8;
+
+    // Row 5 & Row 6: Two-row header (Hak Cuti per 6 bulan merged horizontally; all others merged vertically)
+    ws.getRow(5).height = 30;
+    ws.getRow(6).height = 30;
+
+    ws.mergeCells(5, hakCutiColNum, 5, extraHariColNum);
+    const grpCell = ws.getCell(5, hakCutiColNum);
+    grpCell.value = 'Hak Cuti (per 6 bulan)';
+    grpCell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+    grpCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    ws.getCell(5, hakCutiColNum).border = HEADER_BORDER;
+    ws.getCell(5, extraHariColNum).border = HEADER_BORDER;
+
+    allCols.forEach((col, idx) => {
+        const cNum = idx + 1;
+        if (col.inGroup) {
+            const subCell = ws.getCell(6, cNum);
+            subCell.value = col.header;
+            subCell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+            subCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            subCell.border = HEADER_BORDER;
+        } else {
+            ws.mergeCells(5, cNum, 6, cNum);
+            const cell = ws.getCell(5, cNum);
+            cell.value = col.header;
+            cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+            ws.getCell(5, cNum).border = HEADER_BORDER;
+            ws.getCell(6, cNum).border = HEADER_BORDER;
+        }
+    });
+
+    const dataStartRow = 7;
+
+    items.forEach((item, idx) => {
+        const rowNum = dataStartRow + idx;
+        const hak = Number(item.hak_cuti ?? 6);
+        const extraHari = Number(item.extra_cuti_hari ?? 0);
+        const totalHari = hak + extraHari;
+        const basicVal = Number(item.upah_basic || 0);
+        const harianVal = basicVal / 30;
+        const extraNom = Number(item.extra_cuti_nominal || 0);
+        const diuangkanVal = Math.round(totalHari * harianVal + extraNom);
+
+        const excelRow = ws.addRow({
+            no: idx + 1,
+            pin: String(item.pin || '-'),
+            nama: item.nama || '-',
+            jabatan: String(item.jabatan || '-').toUpperCase(),
+            nama_kapal: item.nama_kapal || '-',
+            tgl_join: formatTanggalId(item.tgl_join),
+            jatuh_tempo_cuti: formatTanggalId(item.jatuh_tempo_cuti),
+            jatuh_tempo_cuti_terakhir: formatTanggalId(item.jatuh_tempo_cuti_terakhir),
+            lama_layar: `${Number(item.lama_layar_bulan || 0)} Bulan`,
+            hak_cuti: hak,
+            extra_cuti_hari: extraHari,
+            total_cuti: {
+                formula: `${hakL}${rowNum}+${extraHariL}${rowNum}`,
+                result: totalHari,
+            },
+            upah_basic: basicVal,
+            upah_harian: {
+                formula: `${basicL}${rowNum}/30`,
+                result: harianVal,
+            },
+            extra_cuti_nominal: extraNom,
+            cuti_diuangkan: {
+                formula: `ROUND(${totalCutiL}${rowNum}*${harianL}${rowNum}+${extraNomL}${rowNum},0)`,
+                result: diuangkanVal,
+            },
+            no_rekening: String(item.no_rekening || '-'),
+            bank: item.nama_bank || '-',
+            nama_rekening: item.nama_pemilik_rekening || item.nama || '-',
+        });
+        excelRow.height = 26;
+
+        allCols.forEach((col, cIdx) => {
+            const cell = excelRow.getCell(cIdx + 1);
+            cell.border = THIN_BORDER;
+            const bold = Boolean(col.key === 'nama' || col.key === 'total_cuti' || col.isTotal);
+            cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold, color: { argb: BLACK } };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
+            if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
+            else if (col.key === 'pin' || col.key === 'no_rekening') cell.numFmt = '@';
+        });
+    });
+
+    const dataEndRow = dataStartRow + items.length - 1;
+    const totalRowNum = dataEndRow + 1;
+    const totalRow = ws.getRow(totalRowNum);
+    totalRow.height = 30;
+
+    ws.mergeCells(totalRowNum, 1, totalRowNum, 5);
+    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${items.length} CREW)`;
+
+    allCols.forEach((col, cIdx) => {
+        const colNum = cIdx + 1;
+        const cell = totalRow.getCell(colNum);
+        const letter = colLetter(colNum);
+
+        if (col.sumGrandTotal) {
+            cell.value = { formula: `SUM(${letter}${dataStartRow}:${letter}${dataEndRow})` };
+            cell.numFmt = CURRENCY_FMT;
+        } else if (colNum > 5) {
+            cell.value = '';
+        }
+
+        cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+        cell.alignment = {
+            vertical: 'middle',
+            horizontal: colNum <= 5 ? 'center' : col.align || 'right',
+        };
+        cell.border = TOTAL_BORDER;
+    });
+
+    autoFitColumns(ws, allCols, 6, dataStartRow, totalRowNum);
+    appendSignatureBlock(ws, totalColCount, totalRowNum);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}

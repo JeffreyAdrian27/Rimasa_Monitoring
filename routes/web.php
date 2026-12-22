@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AbsensiController;
 use App\Http\Controllers\Api\AsuransiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CrewController;
+use App\Http\Controllers\Api\CutiDiuangkanController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DokumenController;
 use App\Http\Controllers\Api\PayrollController;
@@ -88,6 +89,10 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
     // Penggajian & Master Tunjangan / Potongan (Kasbon, BPJS, Klaim, Cuti, Uang Makan, Slip Gaji, Rekap Detail)
     Route::get('/payroll', [PayrollController::class, 'index'])
         ->middleware('permission:slip_gaji|rekap_gaji|rekap_tunjangan|master_tunjangan|uang_makan|potongan_kasbon|potongan_bpjs|potongan_klaim|potongan_cuti,view');
+    Route::get('/payroll/cuti-diuangkan', [CutiDiuangkanController::class, 'index'])
+        ->middleware('permission:cuti_diuangkan|slip_gaji,view');
+    Route::put('/payroll/cuti-diuangkan/rules', [CutiDiuangkanController::class, 'updateRules'])
+        ->middleware('permission:cuti_diuangkan|slip_gaji,edit');
     Route::put('/payroll/crew/{crew}/master', [PayrollController::class, 'saveCrewMaster'])
         ->middleware('permission:master_tunjangan|slip_gaji,edit');
     Route::post('/payroll/tunjangan/import', [PayrollController::class, 'importTunjangan'])
