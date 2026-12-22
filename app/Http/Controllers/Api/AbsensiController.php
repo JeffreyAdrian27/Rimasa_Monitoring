@@ -30,9 +30,9 @@ class AbsensiController extends Controller
         if ($end->lt($start)) {
             $end = $start->copy();
         }
-        // Cap range to 62 days to keep matrix fast
-        if ($start->diffInDays($end) > 61) {
-            $end = $start->copy()->addDays(61);
+        // Cap range to 366 days (1 full year) so multi-month ranges like Feb-Dec display completely
+        if ($start->diffInDays($end) > 365) {
+            $end = $start->copy()->addDays(365);
         }
 
         $dates = [];
