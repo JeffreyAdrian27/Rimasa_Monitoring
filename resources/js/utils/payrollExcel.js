@@ -1421,7 +1421,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
         { header: 'NO', key: 'no', width: 6, align: 'center', type: 'int' },
         { header: 'PIN', key: 'pin', width: 12, align: 'center', type: 'text' },
         { header: 'Nama Lengkap', key: 'nama', width: 28, align: 'left', type: 'text' },
-        { header: 'Jabatan / Rank', key: 'jabatan', width: 22, align: 'left', type: 'text' },
+        { header: 'Jabatan', key: 'jabatan', width: 22, align: 'left', type: 'text' },
         { header: 'Nama Kapal', key: 'nama_kapal', width: 18, align: 'left', type: 'text' },
         { header: 'Tgl Join', key: 'tgl_join', width: 15, align: 'center', type: 'text' },
         { header: 'Jatuh Tempo Cuti', key: 'jatuh_tempo_cuti', width: 15, align: 'center', type: 'text' },

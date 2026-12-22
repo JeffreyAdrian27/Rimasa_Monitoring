@@ -349,7 +349,7 @@
                             <th class="px-3 py-2.5 whitespace-nowrap">Tgl Pengajuan</th>
                             <th class="px-3 py-2.5 whitespace-nowrap">PIN</th>
                             <th class="px-3 py-2.5 whitespace-nowrap">Nama Lengkap</th>
-                            <th class="px-3 py-2.5 whitespace-nowrap">Jabatan / Rank</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">Jabatan</th>
                             <th class="px-3 py-2.5 whitespace-nowrap">Nama Kapal</th>
                             <th class="px-3 py-2.5 text-center whitespace-nowrap">Tgl Join</th>
                             <th class="px-3 py-2.5 text-center whitespace-nowrap">Jatuh Tempo Cuti</th>
@@ -360,7 +360,6 @@
                             <th class="px-3 py-2.5 text-right whitespace-nowrap">Upah Harian</th>
                             <th class="px-3 py-2.5 text-right whitespace-nowrap">Extra Cuti</th>
                             <th class="px-3 py-2.5 text-right whitespace-nowrap">Cuti Diuangkan</th>
-                            <th class="px-3 py-2.5 whitespace-nowrap">Rekening</th>
                             <th
                                 v-if="authStore.can('cuti_diuangkan', 'delete') || authStore.can('slip_gaji', 'delete')"
                                 class="px-3 py-2.5 text-right whitespace-nowrap"
@@ -409,10 +408,6 @@
                             <td class="px-3 py-2.5 text-right tabular-nums whitespace-nowrap font-bold text-emerald-700">
                                 {{ formatRupiah(s.cuti_diuangkan) }}
                             </td>
-                            <td class="px-3 py-2.5 whitespace-nowrap">
-                                <div class="font-mono text-[11px] text-slate-700">{{ s.no_rekening || '-' }}</div>
-                                <div class="text-[10px] text-slate-400">{{ s.nama_bank || '-' }} · {{ s.nama_pemilik_rekening || '-' }}</div>
-                            </td>
                             <td
                                 v-if="authStore.can('cuti_diuangkan', 'delete') || authStore.can('slip_gaji', 'delete')"
                                 class="px-3 py-2.5 text-right whitespace-nowrap"
@@ -428,7 +423,7 @@
                             </td>
                         </tr>
                         <tr v-if="!filteredSubmissions.length">
-                            <td colspan="17" class="px-4 py-8 text-center text-xs text-slate-400">
+                            <td colspan="16" class="px-4 py-8 text-center text-xs text-slate-400">
                                 Belum ada pengajuan cuti diuangkan. Pilih crew pada form di atas lalu klik <strong>Ajukan Cuti Diuangkan</strong>.
                             </td>
                         </tr>
