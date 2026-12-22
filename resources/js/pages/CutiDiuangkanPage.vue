@@ -199,12 +199,18 @@
                                 <td class="px-3 py-2 whitespace-nowrap">{{ r.nama_kapal }}</td>
                                 <td class="px-3 py-2 text-center tabular-nums whitespace-nowrap">{{ formatTanggalId(r.tgl_join) }}</td>
                                 <td class="px-3 py-2 text-center tabular-nums whitespace-nowrap">
-                                    {{ formatTanggalId(r.jatuh_tempo_cuti) }} s/d {{ formatTanggalId(r.jatuh_tempo_cuti_terakhir) }}
+                                    {{ formatTanggalId(r.jatuh_tempo_cuti) }}<span v-if="r.jatuh_tempo_cuti_terakhir"> s/d {{ formatTanggalId(r.jatuh_tempo_cuti_terakhir) }}</span>
                                 </td>
                                 <td class="px-3 py-2 text-center tabular-nums whitespace-nowrap font-semibold">{{ r.lama_layar_bulan }} Bln</td>
-                                <td class="px-3 py-2 text-center tabular-nums whitespace-nowrap">
+                                <td
+                                    class="px-3 py-2 text-center tabular-nums whitespace-nowrap"
+                                    :title="r.extra_cuti_aturan > 0 ? `Absensi hadir proyek ACC siklus sebelumnya: ${r.bulan_proyek}/3 bulan` : ''"
+                                >
                                     <span class="font-semibold text-slate-800">{{ r.total_cuti }} hr</span>
                                     <span class="text-[10px] text-slate-400 ml-1">({{ r.hak_cuti }}+{{ r.extra_cuti_hari }})</span>
+                                    <div v-if="r.extra_cuti_aturan > 0 && !r.extra_eligible" class="text-[10px] text-amber-700">
+                                        Proyek {{ r.bulan_proyek }}/3 bln ACC
+                                    </div>
                                 </td>
                                 <td class="px-3 py-2 text-right tabular-nums whitespace-nowrap font-bold text-emerald-700">
                                     {{ r.eligible ? formatRupiah(r.cuti_diuangkan) : '-' }}
@@ -392,7 +398,13 @@
                             <td class="px-3 py-2.5 whitespace-nowrap">{{ s.nama_kapal }}</td>
                             <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">{{ formatTanggalId(s.tgl_join) }}</td>
                             <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">{{ formatTanggalId(s.jatuh_tempo_cuti) }}</td>
-                            <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">{{ formatTanggalId(s.jatuh_tempo_cuti_terakhir) }}</td>
+                            <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">
+                                {{
+                                    s.jatuh_tempo_cuti_terakhir && (!s.tanggal_pengajuan || s.jatuh_tempo_cuti_terakhir <= s.tanggal_pengajuan)
+                                        ? formatTanggalId(s.jatuh_tempo_cuti_terakhir)
+                                        : '-'
+                                }}
+                            </td>
                             <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap font-semibold">{{ s.lama_layar_bulan }} Bln</td>
                             <td class="px-3 py-2.5 text-center tabular-nums whitespace-nowrap">
                                 <span class="font-semibold text-slate-800">{{ s.total_cuti }} hr</span>
@@ -415,10 +427,11 @@
                                 <button
                                     type="button"
                                     @click="deleteSubmission(s)"
-                                    title="Hapus pengajuan"
-                                    class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    title="Kembalikan ke daftar Siap Diajukan"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-semibold cursor-pointer"
                                 >
-                                    <Trash2 class="w-4 h-4" />
+                                    <RotateCcw class="w-3.5 h-3.5" />
+                                    Kembalikan
                                 </button>
                             </td>
                         </tr>
@@ -515,7 +528,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
-import { Download, SlidersHorizontal, Trash2 } from 'lucide-vue-next';
+import { Download, RotateCcw, SlidersHorizontal } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
@@ -726,16 +739,16 @@ const submissionTotals = computed(() =>
 );
 
 async function deleteSubmission(s) {
-    if (!window.confirm(`Hapus pengajuan cuti diuangkan untuk ${s.nama} (${formatTanggalId(s.tanggal_pengajuan)})?`)) return;
+    if (!window.confirm(`Kembalikan pengajuan cuti diuangkan untuk ${s.nama} (${formatTanggalId(s.tanggal_pengajuan)}) ke daftar Siap Diajukan?`)) return;
     notice.value = '';
     errorMsg.value = '';
     try {
         const res = await apiRequest(`/api/payroll/cuti-diuangkan/${s.id}`, { method: 'DELETE' });
-        notice.value = res.message || 'Data pengajuan dihapus.';
+        notice.value = res.message || 'Pengajuan dikembalikan ke daftar Siap Diajukan.';
         selectedSubmissionIds.value = selectedSubmissionIds.value.filter((id) => id !== s.id);
         await load();
     } catch (e) {
-        errorMsg.value = e?.message || 'Gagal menghapus data pengajuan.';
+        errorMsg.value = e?.message || 'Gagal mengembalikan data pengajuan.';
     }
 }
 

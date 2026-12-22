@@ -210,6 +210,8 @@ class CutiDiuangkanController extends Controller
         $jatuhTempoCuti = null;
         $jatuhTempoCutiTerakhir = null;
         $cutiTerpakai = 0;
+        $bulanProyek = 0;
+        $extraEligible = false;
         $statusKelayakan = 'belum_join';
         $alasanTidakBerlaku = 'Tanggal join belum diisi';
 
@@ -218,16 +220,32 @@ class CutiDiuangkanController extends Controller
 
             if ($lamaLayarBulan < 6) {
                 $jatuhTempoCuti = $tglJoin->copy()->addMonthsNoOverflow(6)->toDateString();
-                $jatuhTempoCutiTerakhir = $tglJoin->copy()->addMonthsNoOverflow(12)->subDay()->toDateString();
+                $jatuhTempoCutiTerakhir = null;
                 $statusKelayakan = 'belum_6_bulan';
                 $alasanTidakBerlaku = "Masa kerja baru {$lamaLayarBulan} bulan (minimal 6 bulan)";
             } else {
                 $cycleIndex = intdiv($lamaLayarBulan, 6);
                 $cycleStart = $tglJoin->copy()->addMonthsNoOverflow($cycleIndex * 6);
                 $cycleEnd = $tglJoin->copy()->addMonthsNoOverflow(($cycleIndex + 1) * 6)->subDay();
+                $cycleEndStr = $cycleEnd->toDateString();
 
                 $jatuhTempoCuti = $cycleStart->toDateString();
-                $jatuhTempoCutiTerakhir = $cycleEnd->toDateString();
+                // Jatuh tempo terakhir hanya ditampilkan jika sudah melewati/mencapai tanggal pengajuan
+                $jatuhTempoCutiTerakhir = $cycleEnd->lte($refDate) ? $cycleEndStr : null;
+
+                // Cek syarat Extra Cuti dari hasil absensi hadir proyek yang sudah di-ACC pada siklus 6 bulan sebelumnya (minimal 3 bulan)
+                $prevCycleStart = $tglJoin->copy()->addMonthsNoOverflow(($cycleIndex - 1) * 6)->toDateString();
+                $prevCycleEnd = $cycleStart->copy()->subDay()->toDateString();
+                $bulanProyek = AbsensiHarian::where('crew_id', $crew->id)
+                    ->where('status_kehadiran', 'hadir')
+                    ->where('is_approved', true)
+                    ->whereDate('tanggal', '>=', $prevCycleStart)
+                    ->whereDate('tanggal', '<=', $prevCycleEnd)
+                    ->pluck('tanggal')
+                    ->map(fn ($d) => Carbon::parse($d)->format('Y-m'))
+                    ->unique()
+                    ->count();
+                $extraEligible = $bulanProyek >= 3;
 
                 $cycleKey = $crew->id . '|' . $jatuhTempoCuti;
                 if (isset($existingKeys[$cycleKey])) {
@@ -238,7 +256,7 @@ class CutiDiuangkanController extends Controller
                         ->where('status_kehadiran', 'cuti')
                         ->where('is_approved', true)
                         ->whereDate('tanggal', '>=', $jatuhTempoCuti)
-                        ->whereDate('tanggal', '<=', $jatuhTempoCutiTerakhir)
+                        ->whereDate('tanggal', '<=', $cycleEndStr)
                         ->count();
 
                     if ($cutiTerpakai > 0) {
@@ -255,8 +273,9 @@ class CutiDiuangkanController extends Controller
         $upahBasic = (float) $crew->gaji_pokok;
         $upahHarian = $upahBasic / 30;
         $hakCuti = $rule['hak_cuti'];
-        $extraCutiHari = $rule['extra_cuti_hari'];
-        $totalHariCuti = $rule['total_cuti'];
+        $extraCutiAturan = $rule['extra_cuti_hari'];
+        $extraCutiHari = $extraEligible ? $extraCutiAturan : 0;
+        $totalHariCuti = $hakCuti + $extraCutiHari;
         $extraCutiNominal = $rule['extra_cuti_nominal'];
 
         $eligible = $statusKelayakan === 'memenuhi_syarat';
@@ -278,6 +297,9 @@ class CutiDiuangkanController extends Controller
             'lama_layar_bulan' => $lamaLayarBulan,
             'hak_cuti' => $hakCuti,
             'extra_cuti_hari' => $extraCutiHari,
+            'extra_cuti_aturan' => $extraCutiAturan,
+            'bulan_proyek' => $bulanProyek,
+            'extra_eligible' => $extraEligible,
             'total_cuti' => $totalHariCuti,
             'upah_basic' => $upahBasic,
             'upah_harian' => round($upahHarian, 2),

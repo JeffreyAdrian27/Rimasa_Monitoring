@@ -1550,7 +1550,11 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
             nama_kapal: item.nama_kapal || '-',
             tgl_join: formatTanggalId(item.tgl_join),
             jatuh_tempo_cuti: formatTanggalId(item.jatuh_tempo_cuti),
-            jatuh_tempo_cuti_terakhir: formatTanggalId(item.jatuh_tempo_cuti_terakhir),
+            jatuh_tempo_cuti_terakhir:
+                item.jatuh_tempo_cuti_terakhir &&
+                (!(item.tanggal_pengajuan || tanggalRef) || item.jatuh_tempo_cuti_terakhir <= (item.tanggal_pengajuan || tanggalRef))
+                    ? formatTanggalId(item.jatuh_tempo_cuti_terakhir)
+                    : '-',
             lama_layar: `${Number(item.lama_layar_bulan || 0)} Bulan`,
             hak_cuti: hak,
             extra_cuti_hari: extraHari,
