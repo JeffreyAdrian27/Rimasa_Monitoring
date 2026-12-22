@@ -362,7 +362,7 @@ class ResignSettlementController extends Controller
             ->whereDate('tanggal', '>=', $mulaiStr)
             ->whereDate('tanggal', '<=', $selesaiStr)
             ->where('is_approved', true)
-            ->where('status_kehadiran', 'standby')
+            ->whereIn('status_kehadiran', ['standby', 'ho'])
             ->count();
 
         $hariCuti = AbsensiHarian::where('crew_id', $crew->id)

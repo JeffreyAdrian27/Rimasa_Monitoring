@@ -1037,12 +1037,12 @@ class PayrollController extends Controller
                 ->whereIn('status_kehadiran', ['hadir', 'rumah'])
                 ->get();
 
-            // Crew status 'standby' (STB) mendapat upah harian (gaji pokok / 30), tetapi TIDAK mendapat tunjangan
+            // Crew status 'standby' (STB) dan 'ho' (HO) mendapat upah harian (gaji pokok / 30), tetapi TIDAK mendapat tunjangan
             $hariStandby = AbsensiHarian::where('crew_id', $crew->id)
                 ->whereDate('tanggal', '>=', $mulaiStr)
                 ->whereDate('tanggal', '<=', $selesaiStr)
                 ->where('is_approved', true)
-                ->where('status_kehadiran', 'standby')
+                ->whereIn('status_kehadiran', ['standby', 'ho'])
                 ->count();
 
             // Hitung absensi cuti & alfa approved pada periode ini & cek jatah cuti per siklus 6 bulan (dari tgl_hired)
