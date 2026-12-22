@@ -48,8 +48,7 @@ class AbsensiController extends Controller
 
         $crewQuery = Crew::with(['jabatan', 'armada', 'proyekStatus'])
             ->where('is_active', true)
-            ->orderBy('armada_id')
-            ->orderBy('nama');
+            ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC");
 
         if ($armadaId > 0) {
             $crewQuery->where('armada_id', $armadaId);

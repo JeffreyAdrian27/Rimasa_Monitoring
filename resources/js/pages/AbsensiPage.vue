@@ -443,9 +443,16 @@ async function load() {
         };
     });
 
-    rows.value = [...savedRows, ...defaultRows].sort((a, b) =>
-        (a.crew_nama || '').localeCompare(b.crew_nama || '')
-    );
+    rows.value = [...savedRows, ...defaultRows].sort((a, b) => {
+        const pa = String(a.pin || '').trim();
+        const pb = String(b.pin || '').trim();
+        if (pa && !pb) return -1;
+        if (!pa && pb) return 1;
+        if (pa !== pb) {
+            return pa.localeCompare(pb, undefined, { numeric: true, sensitivity: 'base' });
+        }
+        return (a.crew_nama || '').localeCompare(b.crew_nama || '');
+    });
 }
 
 async function submitAbsensi() {

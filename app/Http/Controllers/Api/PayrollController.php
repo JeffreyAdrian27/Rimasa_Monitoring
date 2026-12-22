@@ -80,7 +80,7 @@ class PayrollController extends Controller
 
         $crewSettings = Crew::with(['jabatan', 'armada', 'proyekStatus', 'tunjanganTambahan'])
             ->where('is_active', true)
-            ->orderBy('nama')
+            ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get()
             ->map(function (Crew $c) use ($absensiByCrew) {
                 $gajiPokok = $c->gaji_pokok;
@@ -152,7 +152,9 @@ class PayrollController extends Controller
                 ->orderByDesc('id')
                 ->limit(200)
                 ->get(),
-            'crews' => Crew::where('is_active', true)->orderBy('nama')->get(['id', 'pin', 'nama']),
+            'crews' => Crew::where('is_active', true)
+                ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
+                ->get(['id', 'pin', 'nama']),
             'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))
                 ->orderBy('kode')
                 ->get(['id', 'kode', 'nama', 'lokasi']),

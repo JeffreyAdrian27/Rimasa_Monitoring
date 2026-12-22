@@ -29,7 +29,7 @@ class CrewController extends Controller
         $canViewSensitive = $request->user()->hasPagePermission('slip_gaji', 'view');
 
         $crews = Crew::with(['jabatan', 'armada', 'proyekStatus'])
-            ->orderBy('nama')
+            ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get()
             ->map(function (Crew $c) use ($canViewSensitive) {
                 $row = [

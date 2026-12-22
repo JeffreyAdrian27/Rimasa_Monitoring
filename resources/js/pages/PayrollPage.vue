@@ -2502,18 +2502,30 @@ const filteredSlips = computed(() => {
 
 const filteredRekapSlips = computed(() => {
     const q = rekapSearch.value.trim().toLowerCase();
-    return slipsByPeriode.value.filter((s) => {
-        if (rekapArmadaFilter.value && Number(s.crew?.armada_id || 0) !== Number(rekapArmadaFilter.value)) {
-            return false;
-        }
-        if (!q) return true;
-        return (
-            (s.crew?.nama || '').toLowerCase().includes(q) ||
-            (s.crew?.pin || '').toLowerCase().includes(q) ||
-            (s.crew?.nik || '').toLowerCase().includes(q) ||
-            (s.crew?.jabatan?.nama || '').toLowerCase().includes(q)
-        );
-    });
+    return slipsByPeriode.value
+        .filter((s) => {
+            if (rekapArmadaFilter.value && Number(s.crew?.armada_id || 0) !== Number(rekapArmadaFilter.value)) {
+                return false;
+            }
+            if (!q) return true;
+            return (
+                (s.crew?.nama || '').toLowerCase().includes(q) ||
+                (s.crew?.pin || '').toLowerCase().includes(q) ||
+                (s.crew?.nik || '').toLowerCase().includes(q) ||
+                (s.crew?.jabatan?.nama || '').toLowerCase().includes(q)
+            );
+        })
+        .slice()
+        .sort((a, b) => {
+            const pa = String(a.crew?.pin || '').trim();
+            const pb = String(b.crew?.pin || '').trim();
+            if (pa && !pb) return -1;
+            if (!pa && pb) return 1;
+            if (pa !== pb) {
+                return pa.localeCompare(pb, undefined, { numeric: true, sensitivity: 'base' });
+            }
+            return (a.crew?.nama || '').localeCompare(b.crew?.nama || '');
+        });
 });
 
 const rekapSummary = computed(() => {
