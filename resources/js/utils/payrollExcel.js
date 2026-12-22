@@ -1479,10 +1479,10 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
     ws.getRow(1).height = 34;
 
-    // Row 2: Lokasi
+    // Row 2: Armada
     ws.mergeCells(2, 1, 2, totalColCount);
     const locCell = ws.getCell(2, 1);
-    locCell.value = `LOKASI : ${lokasiLabel || 'ALL SITE PROJECT'}`;
+    locCell.value = `ARMADA : ${lokasiLabel || 'SEMUA ARMADA'}`;
     locCell.font = { name: FONT_NAME, size: 13, bold: true, color: { argb: BLACK } };
     locCell.alignment = { vertical: 'middle', horizontal: 'center' };
     ws.getRow(2).height = 24;

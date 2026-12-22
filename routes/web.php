@@ -91,6 +91,10 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:slip_gaji|rekap_gaji|rekap_tunjangan|master_tunjangan|uang_makan|potongan_kasbon|potongan_bpjs|potongan_klaim|potongan_cuti,view');
     Route::get('/payroll/cuti-diuangkan', [CutiDiuangkanController::class, 'index'])
         ->middleware('permission:cuti_diuangkan|slip_gaji,view');
+    Route::post('/payroll/cuti-diuangkan', [CutiDiuangkanController::class, 'store'])
+        ->middleware('permission:cuti_diuangkan|slip_gaji,create');
+    Route::delete('/payroll/cuti-diuangkan/{cutiDiuangkan}', [CutiDiuangkanController::class, 'destroy'])
+        ->middleware('permission:cuti_diuangkan|slip_gaji,delete');
     Route::put('/payroll/cuti-diuangkan/rules', [CutiDiuangkanController::class, 'updateRules'])
         ->middleware('permission:cuti_diuangkan|slip_gaji,edit');
     Route::put('/payroll/crew/{crew}/master', [PayrollController::class, 'saveCrewMaster'])
