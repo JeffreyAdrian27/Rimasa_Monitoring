@@ -2364,6 +2364,10 @@ const selectedRekapSlips = computed(() =>
     filteredRekapSlips.value.filter((s) => selectedRekapSlipIds.value.includes(s.id))
 );
 
+watch([slipPeriodeFilter, rekapArmadaFilter], () => {
+    selectedRekapSlipIds.value = [];
+});
+
 async function exportRekapExcelSmart() {
     if (selectedRekapSlips.value.length > 0) {
         await exportSelectedRekapExcel();
