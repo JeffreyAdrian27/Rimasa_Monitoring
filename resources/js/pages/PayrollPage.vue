@@ -225,7 +225,11 @@
                     >
                         <Download class="w-3.5 h-3.5" />
                         <span>
-                            {{ selectedRekapSlips.length > 0 ? `Export Excel Terpilih (${selectedRekapSlips.length})` : 'Export Excel Semua' }}
+                            {{
+                                selectedRekapSlips.length > 0
+                                    ? `Export Excel Terpilih (${selectedRekapSlips.length})`
+                                    : `Export Semua Excel (${filteredRekapSlips.length})`
+                            }}
                         </span>
                     </button>
                     <button
@@ -481,7 +485,7 @@
                             {{
                                 selectedRekapSlips.length > 0
                                     ? `Export Excel Terpilih (${selectedRekapSlips.length})`
-                                    : 'Export Excel Tunjangan'
+                                    : `Export Semua Excel (${filteredRekapSlips.length})`
                             }}
                         </span>
                     </button>
