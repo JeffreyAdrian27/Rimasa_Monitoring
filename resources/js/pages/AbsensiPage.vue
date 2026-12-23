@@ -80,6 +80,7 @@
                         <option value="standby">Standby (STB)</option>
                         <option value="alfa">Alfa (A)</option>
                         <option value="sakit">Sakit (SKT)</option>
+                        <option value="izin">Izin (IZN)</option>
                         <option value="cuti">Cuti (C)</option>
                         <option value="ho">HO</option>
                     </select>
@@ -94,7 +95,18 @@
                         @change="syncFormLokasiFromArmada"
                     />
                 </div>
-                <div>
+                <div v-if="form.status_kehadiran === 'ho'">
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Menit Terlambat (HO)</label>
+                    <input
+                        v-model.number="form.menit_terlambat"
+                        type="number"
+                        min="0"
+                        max="1440"
+                        placeholder="0 menit"
+                        class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm text-right tabular-nums bg-white"
+                    />
+                </div>
+                <div v-else>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Proyek / Lokasi</label>
                     <SearchableSelect
                         v-model="form.proyek_status_id"
@@ -203,9 +215,17 @@
                             <td class="px-4 py-2.5 text-xs font-semibold text-slate-700">{{ row.armada_label }}</td>
                             <td class="px-4 py-2.5 text-xs text-slate-700 font-medium">{{ row.proyek_nama || row.lokasi || '-' }}</td>
                             <td class="px-4 py-2.5">
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-slate-100 text-slate-700">
-                                    {{ statusLabel(row.status_kehadiran) }}
-                                </span>
+                                <div class="inline-flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-slate-100 text-slate-700">
+                                        {{ statusLabel(row.status_kehadiran) }}
+                                    </span>
+                                    <span
+                                        v-if="row.status_kehadiran === 'ho' && Number(row.menit_terlambat || 0) > 0"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 tabular-nums"
+                                    >
+                                        Telat {{ row.menit_terlambat }} mnt
+                                    </span>
+                                </div>
                             </td>
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 <span
@@ -269,6 +289,7 @@ const form = reactive({
     proyek_status_id: null,
     lokasi: '',
     status_kehadiran: 'hadir',
+    menit_terlambat: 0,
 });
 
 const armadaOptions = computed(() =>
@@ -280,9 +301,10 @@ const lokasiOptions = computed(() => [
     ...lokasiMaster.value.map((l) => ({ value: l.nama, label: l.nama, badge: l.kode })),
 ]);
 
-const proyekOptions = computed(() =>
-    proyekList.value.map((p) => ({ value: p.id, label: p.nama, badge: p.kode || '' }))
-);
+const proyekOptions = computed(() => [
+    { value: '__HO__', label: 'HO', badge: 'HO' },
+    ...proyekList.value.map((p) => ({ value: p.id, label: p.nama, badge: p.kode || '' })),
+]);
 
 const filteredRows = computed(() => {
     const q = filterSearch.value.trim().toLowerCase();
@@ -318,6 +340,7 @@ function statusLabel(s) {
         standby: 'Standby (STB)',
         alfa: 'Alfa',
         sakit: 'Sakit (SKT)',
+        izin: 'Izin (IZN)',
         cuti: 'Cuti',
         rumah: 'Rumah',
         ho: 'HO',
@@ -330,6 +353,7 @@ function prefillFromRow(row) {
     form.lokasi = row.lokasi || '';
     form.proyek_status_id = row.proyek_status_id;
     form.status_kehadiran = row.status_kehadiran || 'hadir';
+    form.menit_terlambat = Number(row.menit_terlambat || 0);
 }
 
 function onCrewChecked(row) {
@@ -385,21 +409,37 @@ function setRangeFullMonth() {
 }
 
 function syncFormLokasiFromArmada() {
+    if (!form.armada_id) {
+        form.proyek_status_id = '__HO__';
+        form.lokasi = 'HO';
+        return;
+    }
     const found = armadaList.value.find((a) => a.id === form.armada_id);
     if (found?.lokasi) {
         const matchedProyek = proyekList.value.find((p) => p.nama.toLowerCase() === found.lokasi.toLowerCase());
         if (matchedProyek) {
             form.proyek_status_id = matchedProyek.id;
+            form.lokasi = matchedProyek.nama;
+            return;
         }
     }
+    form.proyek_status_id = null;
+    form.lokasi = '';
 }
 
 function syncFormArmadaFromLokasi() {
+    if (form.proyek_status_id === '__HO__') {
+        form.armada_id = null;
+        form.lokasi = 'HO';
+        return;
+    }
     const proyek = proyekList.value.find((p) => p.id === form.proyek_status_id);
     if (!proyek?.nama) {
         form.armada_id = null;
+        form.lokasi = '';
         return;
     }
+    form.lokasi = proyek.nama;
     const targetLokasi = proyek.nama.toLowerCase();
     const currentArmada = armadaList.value.find((a) => a.id === form.armada_id);
     if (currentArmada?.lokasi && currentArmada.lokasi.toLowerCase() === targetLokasi) {
@@ -430,6 +470,7 @@ async function load() {
         proyek_nama: r.proyek_status?.nama || '',
         lokasi: r.lokasi || r.armada?.lokasi || '',
         status_kehadiran: r.status_kehadiran,
+        menit_terlambat: Number(r.menit_terlambat || 0),
         is_approved: r.is_approved,
         is_saved: true,
     }));
@@ -449,6 +490,7 @@ async function load() {
             proyek_nama: pry?.nama || '',
             lokasi: d.lokasi === 'Rumah/HO' ? '' : d.lokasi,
             status_kehadiran: d.status_kehadiran,
+            menit_terlambat: 0,
             is_approved: false,
             is_saved: false,
         };
@@ -473,13 +515,15 @@ async function submitAbsensi() {
     saving.value = true;
     try {
         const allowLokasi = ['hadir', 'standby'].includes(form.status_kehadiran);
+        const isHoLokasi = form.proyek_status_id === '__HO__';
         const res = await apiRequest('/api/absensi/range', {
             method: 'POST',
             body: JSON.stringify({
                 crew_ids: selectedCrewIds.value,
                 ...form,
-                proyek_status_id: allowLokasi ? form.proyek_status_id : null,
-                lokasi: allowLokasi ? form.lokasi : '',
+                proyek_status_id: allowLokasi && !isHoLokasi ? form.proyek_status_id : null,
+                lokasi: form.status_kehadiran === 'ho' ? 'HO' : (allowLokasi ? (isHoLokasi ? 'HO' : form.lokasi) : ''),
+                menit_terlambat: form.status_kehadiran === 'ho' ? Math.max(0, Math.round(Number(form.menit_terlambat || 0))) : 0,
             }),
         });
         notice.value = res.message;

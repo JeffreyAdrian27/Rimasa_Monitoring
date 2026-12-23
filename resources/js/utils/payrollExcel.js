@@ -12,8 +12,11 @@ function parseSlipRow(slip) {
     const pengurang = details.filter((d) => d.jenis === 'pengurang');
 
     let hariKerja = '-';
+    let hariKerjaProyek = '';
+    let hariKerjaHo = '';
     let hariKerjaTunjangan = '';
     let upahHarian = 0;
+    let upahHarianHo = 0;
     let tunjanganProyek = 0;
     const extraPendapatan = {};
     const notes = [];
@@ -22,10 +25,14 @@ function parseSlipRow(slip) {
         const label = String(d.komponen || '').trim();
         const nom = Number(d.nominal || 0);
 
-        if (/^Upah Harian/i.test(label)) {
+        if (/^Upah Harian HO/i.test(label)) {
+            upahHarianHo += nom;
+            const match = label.match(/\(([^)]+)\)/);
+            if (match) hariKerjaHo = match[1];
+        } else if (/^Upah Harian/i.test(label)) {
             upahHarian += nom;
             const match = label.match(/\(([^)]+)\)/);
-            if (match) hariKerja = match[1];
+            if (match) hariKerjaProyek = match[1];
         } else if (/^Tunjangan Proyek/i.test(label)) {
             tunjanganProyek += nom;
             const match = label.match(/\(([^)]+)\)/);
@@ -41,6 +48,14 @@ function parseSlipRow(slip) {
         }
     }
 
+    if (hariKerjaHo && hariKerjaProyek) {
+        hariKerja = `${hariKerjaProyek} + ${hariKerjaHo}`;
+    } else if (hariKerjaHo) {
+        hariKerja = hariKerjaHo;
+    } else if (hariKerjaProyek) {
+        hariKerja = hariKerjaProyek;
+    }
+
     const totalExtraTunj = Object.values(extraPendapatan).reduce((s, v) => s + Number(v || 0), 0);
     if (!hariKerjaTunjangan) {
         hariKerjaTunjangan = tunjanganProyek + totalExtraTunj > 0 ? '30/30 hr' : '0/30 hr';
@@ -51,6 +66,7 @@ function parseSlipRow(slip) {
     let kasbon = 0;
     let klaim = 0;
     let potonganCuti = 0;
+    let potonganTerlambat = 0;
     let pph = 0;
     let pengurangLain = 0;
 
@@ -72,6 +88,9 @@ function parseSlipRow(slip) {
             if (nom > 0 && /Cicilan/i.test(label)) {
                 notes.push(label);
             }
+        } else if (/Terlambat/i.test(label)) {
+            potonganTerlambat += nom;
+            if (nom > 0) notes.push(label);
         } else if (/Potongan Cuti/i.test(label)) {
             // Potongan cuti dihapus dari slip; abaikan jika ada data lama bernilai 0
             if (nom > 0) {
@@ -91,8 +110,11 @@ function parseSlipRow(slip) {
     return {
         slip,
         hariKerja,
+        hariKerjaProyek,
+        hariKerjaHo,
         hariKerjaTunjangan,
         upahHarian,
+        upahHarianHo,
         tunjanganProyek,
         extraPendapatan,
         bpjsTk,
@@ -100,6 +122,7 @@ function parseSlipRow(slip) {
         kasbon,
         klaim,
         potonganCuti,
+        potonganTerlambat,
         pph,
         pengurangLain,
         notes: notes.join(' · '),
@@ -281,8 +304,10 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     const parsed = slipList.map(parseSlipRow);
 
     let hasPengurangLain = false;
+    let hasTerlambat = false;
     for (const row of parsed) {
         if (row.pengurangLain > 0) hasPengurangLain = true;
+        if (row.potonganTerlambat > 0) hasTerlambat = true;
     }
 
     // Build column definitions grouped by section (tanpa Armada & tanpa Tunjangan; Tunjangan di export Rekap Tunjangan)
@@ -305,6 +330,9 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         { header: 'BPJS Kes (Rp)', key: 'bpjs_kes', width: 15, align: 'right', type: 'currency', sumInRow: 'pengurang' },
         { header: 'Kasbon (Rp)', key: 'kasbon', width: 15, align: 'right', type: 'currency', sumInRow: 'pengurang' },
         { header: 'Klaim (Rp)', key: 'klaim', width: 15, align: 'right', type: 'currency', sumInRow: 'pengurang' },
+        ...(hasTerlambat
+            ? [{ header: 'Terlambat (Rp)', key: 'pot_terlambat', width: 16, align: 'right', type: 'currency', sumInRow: 'pengurang' }]
+            : []),
         { header: 'PPh (Rp)', key: 'pph', width: 14, align: 'right', type: 'currency', sumInRow: 'pengurang' },
         ...(hasPengurangLain
             ? [{ header: 'Pot. Lain (Rp)', key: 'pot_lain', width: 15, align: 'right', type: 'currency', sumInRow: 'pengurang' }]
@@ -456,8 +484,8 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     const totalPengColNum = allCols.findIndex((c) => c.key === 'total_pengurang') + 1;
 
     const parseDaysNumGaji = (str) => {
-        const m = String(str || '').match(/(\d+)\s*\/\s*30/);
-        return m ? Number(m[1]) : 0;
+        const m = String(str || '').match(/(\d+)\s*\/\s*(25|30)/);
+        return m ? { days: Number(m[1]), divisor: Number(m[2]) } : { days: 0, divisor: 30 };
     };
 
     const dataStartRow = 8;
@@ -467,8 +495,12 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         const rowNum = dataStartRow + idx;
         const s = item.slip;
         const basicVal = Number(s.crew?.gaji_pokok || 0);
-        const daysNum = parseDaysNumGaji(item.hariKerja);
-        const rateHarianVal = basicVal / 30;
+        const isPureHo = Boolean(item.hariKerjaHo && !item.hariKerjaProyek);
+        const isMixed = Boolean(item.hariKerjaHo && item.hariKerjaProyek);
+        const parsedDays = parseDaysNumGaji(isPureHo ? item.hariKerjaHo : item.hariKerja);
+        const divisor = isPureHo ? 25 : 30;
+        const daysNum = parsedDays.days;
+        const rateHarianVal = basicVal / divisor;
 
         const basicL = colLetter(basicColNum);
         const rateUpahL = colLetter(rateUpahColNum);
@@ -477,7 +509,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
         const totPendL = colLetter(totalPendColNum);
         const totPengL = colLetter(totalPengColNum);
 
-        const totalPendBasicOnly = item.upahHarian || Math.round(rateHarianVal * daysNum);
+        const totalPendBasicOnly = (item.upahHarian || 0) + (item.upahHarianHo || 0) || Math.round(rateHarianVal * daysNum);
         const totalPengVal = Number(s.total_pengurang || 0);
 
         const rowValues = {
@@ -491,23 +523,26 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
             hari_kerja: item.hariKerja,
             basic: basicVal,
             rate_upah_harian: {
-                formula: `${basicL}${rowNum}/30`,
+                formula: `${basicL}${rowNum}/${divisor}`,
                 result: rateHarianVal,
             },
             bpjs_tk: item.bpjsTk,
             bpjs_kes: item.bpjsKes,
             kasbon: item.kasbon,
             klaim: item.klaim,
+            pot_terlambat: item.potonganTerlambat,
             pot_cuti: item.potonganCuti,
             pph: item.pph,
             pot_lain: item.pengurangLain,
             keterangan: item.notes || '-',
         };
 
-        rowValues.total_pendapatan = {
-            formula: `ROUND(${rateUpahL}${rowNum}*${daysNum},0)`,
-            result: totalPendBasicOnly,
-        };
+        rowValues.total_pendapatan = isMixed
+            ? totalPendBasicOnly
+            : {
+                  formula: `ROUND(${rateUpahL}${rowNum}*${daysNum},0)`,
+                  result: totalPendBasicOnly,
+              };
         rowValues.total_pengurang = {
             formula: `SUM(${firstPengL}${rowNum}:${lastPengL}${rowNum})`,
             result: totalPengVal,

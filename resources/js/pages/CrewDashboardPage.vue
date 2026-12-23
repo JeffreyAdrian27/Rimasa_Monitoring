@@ -80,6 +80,7 @@
             <span class="px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">STB = Standby</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-rose-100 text-rose-800">A = Alfa</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-orange-100 text-orange-800">SKT = Sakit</span>
+            <span class="px-2 py-0.5 rounded font-semibold bg-cyan-100 text-cyan-800">IZN = Izin</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-purple-100 text-purple-800">C = Cuti</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-indigo-100 text-indigo-800">HO = Head Office</span>
             <span class="ml-auto text-slate-400">Titik hijau = Approved</span>
@@ -226,6 +227,7 @@ function cellStyle(cell) {
     if (cell.status === 'standby') return 'bg-amber-100 text-amber-800';
     if (cell.status === 'alfa') return 'bg-rose-100 text-rose-800';
     if (cell.status === 'sakit') return 'bg-orange-100 text-orange-800';
+    if (cell.status === 'izin') return 'bg-cyan-100 text-cyan-800';
     if (cell.status === 'cuti') return 'bg-purple-100 text-purple-800';
     if (cell.status === 'rumah') return 'bg-slate-200 text-slate-700';
     if (cell.status === 'ho') return 'bg-indigo-100 text-indigo-800';
@@ -235,8 +237,9 @@ function cellStyle(cell) {
 function cellTooltip(nama, date, cell) {
     const lok = cell.lokasi || '-';
     const arm = cell.armada_kode ? ` · ${cell.armada_kode}` : '';
+    const telat = cell.status === 'ho' && Number(cell.menit_terlambat || 0) > 0 ? ` · Telat ${cell.menit_terlambat} mnt` : '';
     const app = cell.is_approved ? ' (Approved)' : ' (Belum Acc)';
-    return `${nama} | ${date} | ${cell.status.toUpperCase()} — ${lok}${arm}${app}`;
+    return `${nama} | ${date} | ${cell.status.toUpperCase()} — ${lok}${arm}${telat}${app}`;
 }
 
 async function load() {

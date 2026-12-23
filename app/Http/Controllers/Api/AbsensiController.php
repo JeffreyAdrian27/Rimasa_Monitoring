@@ -102,6 +102,7 @@ class AbsensiController extends Controller
                 $cells[$d['date']] = [
                     'code' => $code,
                     'status' => $rec->status_kehadiran,
+                    'menit_terlambat' => (int) ($rec->menit_terlambat ?? 0),
                     'lokasi' => $lok,
                     'armada_kode' => $rec->armada?->kode,
                     'proyek' => $rec->proyekStatus?->nama,
@@ -150,7 +151,8 @@ class AbsensiController extends Controller
             'armada_id' => ['nullable', 'exists:armada,id'],
             'proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'lokasi' => ['nullable', 'string', 'max:120'],
-            'status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,cuti,rumah,ho'],
+            'status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,izin,cuti,rumah,ho'],
+            'menit_terlambat' => ['nullable', 'integer', 'min:0', 'max:1440'],
         ]);
 
         $start = Carbon::parse($data['start_date'])->startOfDay();
@@ -164,7 +166,7 @@ class AbsensiController extends Controller
         $allowLokasi = in_array($data['status_kehadiran'], ['hadir', 'standby'], true);
         $proyek = $allowLokasi && ! empty($data['proyek_status_id']) ? ProyekStatus::find($data['proyek_status_id']) : null;
 
-        $lokasi = $allowLokasi ? trim((string) ($data['lokasi'] ?? '')) : '';
+        $lokasi = $allowLokasi ? trim((string) ($data['lokasi'] ?? '')) : ($data['status_kehadiran'] === 'ho' ? 'HO' : '');
         if ($allowLokasi) {
             if ($proyek) {
                 $lokasi = $proyek->nama;
@@ -193,6 +195,10 @@ class AbsensiController extends Controller
                     continue;
                 }
 
+                $menitTerlambat = $data['status_kehadiran'] === 'ho'
+                    ? max(0, (int) ($data['menit_terlambat'] ?? 0))
+                    : 0;
+
                 AbsensiHarian::updateOrCreate(
                     ['tanggal' => $tgl, 'crew_id' => $crewId],
                     [
@@ -200,6 +206,7 @@ class AbsensiController extends Controller
                         'proyek_status_id' => $proyek?->id ?? ($data['proyek_status_id'] ?? null),
                         'lokasi' => $lokasi !== '' ? $lokasi : null,
                         'status_kehadiran' => $data['status_kehadiran'],
+                        'menit_terlambat' => $menitTerlambat,
                         'input_by' => $user->id,
                     ]
                 );
@@ -270,6 +277,7 @@ class AbsensiController extends Controller
                 'standby' => 'STB',
                 'alfa' => 'A',
                 'sakit' => 'SKT',
+                'izin' => 'IZN',
                 'cuti' => 'C',
                 'mutasi_out' => 'MO',
                 'mutasi_in' => 'MI',
@@ -377,7 +385,8 @@ class AbsensiController extends Controller
             'items.*.armada_id' => ['nullable', 'exists:armada,id'],
             'items.*.proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'items.*.lokasi' => ['nullable', 'string', 'max:120'],
-            'items.*.status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,cuti,rumah,ho'],
+            'items.*.status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,izin,cuti,rumah,ho'],
+            'items.*.menit_terlambat' => ['nullable', 'integer', 'min:0', 'max:1440'],
         ]);
 
         $user = $request->user();
@@ -400,6 +409,7 @@ class AbsensiController extends Controller
                     'proyek_status_id' => $item['proyek_status_id'] ?? null,
                     'lokasi' => $item['lokasi'] ?? null,
                     'status_kehadiran' => $item['status_kehadiran'],
+                    'menit_terlambat' => $item['status_kehadiran'] === 'ho' ? max(0, (int) ($item['menit_terlambat'] ?? 0)) : 0,
                     'input_by' => $user->id,
                 ]
             );

@@ -16,6 +16,7 @@ class AbsensiHarian extends Model
         'proyek_status_id',
         'lokasi',
         'status_kehadiran',
+        'menit_terlambat',
         'is_approved',
         'input_by',
         'approved_by',
@@ -26,6 +27,7 @@ class AbsensiHarian extends Model
     {
         return [
             'tanggal' => 'date:Y-m-d',
+            'menit_terlambat' => 'integer',
             'is_approved' => 'boolean',
             'approved_at' => 'datetime',
         ];

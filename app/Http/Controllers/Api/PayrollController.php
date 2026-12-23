@@ -1039,13 +1039,24 @@ class PayrollController extends Controller
                 ->whereIn('status_kehadiran', ['hadir', 'rumah'])
                 ->get();
 
-            // Crew status 'standby' (STB) dan 'ho' (HO) mendapat upah harian (gaji pokok / 30), tetapi TIDAK mendapat tunjangan
+            // Crew status 'standby' (STB) mendapat upah harian proyek (gaji pokok / 30), tanpa tunjangan
             $hariStandby = AbsensiHarian::where('crew_id', $crew->id)
                 ->whereDate('tanggal', '>=', $mulaiStr)
                 ->whereDate('tanggal', '<=', $selesaiStr)
                 ->where('is_approved', true)
-                ->whereIn('status_kehadiran', ['standby', 'ho'])
+                ->where('status_kehadiran', 'standby')
                 ->count();
+
+            // Crew status 'ho' (HO) mendapat upah harian HO (gaji pokok / 25 × hari kerja HO), tanpa tunjangan
+            // dan dapat memiliki potongan keterlambatan: total_menit_terlambat × (gaji pokok / 25 / 480)
+            $absensiHoApproved = AbsensiHarian::where('crew_id', $crew->id)
+                ->whereDate('tanggal', '>=', $mulaiStr)
+                ->whereDate('tanggal', '<=', $selesaiStr)
+                ->where('is_approved', true)
+                ->where('status_kehadiran', 'ho')
+                ->get(['id', 'menit_terlambat']);
+            $hariHoRaw = $absensiHoApproved->count();
+            $totalMenitTerlambatHo = (int) $absensiHoApproved->sum('menit_terlambat');
 
             // Hitung absensi cuti & alfa approved pada periode ini & cek jatah cuti per siklus 6 bulan (dari tgl_hired)
             $hariCuti = AbsensiHarian::where('crew_id', $crew->id)
@@ -1059,7 +1070,7 @@ class PayrollController extends Controller
                 ->whereDate('tanggal', '>=', $mulaiStr)
                 ->whereDate('tanggal', '<=', $selesaiStr)
                 ->where('is_approved', true)
-                ->whereIn('status_kehadiran', ['alfa', 'sakit'])
+                ->whereIn('status_kehadiran', ['alfa', 'sakit', 'izin'])
                 ->count();
 
             $quota = $crew->leaveQuotaForDate($periode->tanggal_selesai);
@@ -1080,19 +1091,44 @@ class PayrollController extends Controller
             $maxHariUpah = max(0, 30 - $totalHariAlfa);
             $maxHariTunjangan = max(0, 30 - ($hariCuti + $hariAlfaEksplisit));
 
-            // Hari kerja untuk Tunjangan (Proyek & Tambahan): hanya hadir di proyek (standby, cuti, alpha tidak dapat tunjangan)
+            // Hari kerja untuk Tunjangan (Proyek & Tambahan): hanya hadir di proyek (standby, ho, cuti, alpha tidak dapat tunjangan)
             $hariKerja = min($maxHariTunjangan, $absensiApproved->count());
-            // Hari upah pokok: hari hadir + standby + cuti dalam jatah, dikurangi setiap hari Alpha
-            $hariKerjaUpah = min($maxHariUpah, $absensiApproved->count() + $hariStandby + $hariCutiDalamJatah);
-            $upahDibayar = round($upahHarian * $hariKerjaUpah);
+            // Jika crew bekerja di HO (tidak ada hari hadir/standby proyek), hari Cuti dalam jatah ikut ke hitungan HO (Basic / 25)
+            $maxHariHo = max(0, 25 - $totalHariAlfa);
+            $isHoPeriod = ($absensiApproved->count() === 0 && $hariStandby === 0) && ($hariHoRaw > 0 || $crew->armada_id === null);
+            if ($isHoPeriod) {
+                $hariKerjaProyek = 0;
+                $hariKerjaHo = min($maxHariHo, $hariHoRaw + $hariCutiDalamJatah);
+            } else {
+                $hariKerjaProyek = min($maxHariUpah, $absensiApproved->count() + $hariStandby + $hariCutiDalamJatah);
+                $hariKerjaHo = min($maxHariHo, $hariHoRaw);
+            }
 
-            $pendapatanDetails = [
-                [
+            $upahHarianHo = $gajiPokok / 25;
+            $upahDibayarProyek = round($upahHarian * $hariKerjaProyek);
+            $upahDibayarHo = round($upahHarianHo * $hariKerjaHo);
+
+            $pendapatanDetails = [];
+            if ($hariKerjaHo > 0 && $hariKerjaProyek === 0) {
+                $pendapatanDetails[] = [
                     'jenis' => 'pendapatan',
-                    'komponen' => "Upah Harian ({$hariKerjaUpah}/30 hr)",
-                    'nominal' => $upahDibayar,
-                ],
-            ];
+                    'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
+                    'nominal' => $upahDibayarHo,
+                ];
+            } else {
+                $pendapatanDetails[] = [
+                    'jenis' => 'pendapatan',
+                    'komponen' => "Upah Harian ({$hariKerjaProyek}/30 hr)",
+                    'nominal' => $upahDibayarProyek,
+                ];
+                if ($hariKerjaHo > 0) {
+                    $pendapatanDetails[] = [
+                        'jenis' => 'pendapatan',
+                        'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
+                        'nominal' => $upahDibayarHo,
+                    ];
+                }
+            }
 
             // Tunjangan proyek per crew: nominal 1 bulan ÷ 30 × hari kerja (cuti & alpha otomatis memotong tunjangan)
             $tunjProyekBulanan = (float) ($crew->tunjangan_proyek ?? 0);
@@ -1224,6 +1260,18 @@ class PayrollController extends Controller
             }
             foreach ($claimCicilanItems as $item) {
                 $pengurangDetails[] = $item;
+            }
+
+            // Potongan keterlambatan HO: total menit terlambat × (Basic / 25 / 480)
+            if ($totalMenitTerlambatHo > 0 && $gajiPokok > 0) {
+                $potonganTerlambatHo = round($totalMenitTerlambatHo * ($gajiPokok / 25 / 480));
+                if ($potonganTerlambatHo > 0) {
+                    $pengurangDetails[] = [
+                        'jenis' => 'pengurang',
+                        'komponen' => "Potongan Terlambat HO ({$totalMenitTerlambatHo} mnt)",
+                        'nominal' => $potonganTerlambatHo,
+                    ];
+                }
             }
 
             $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'PPh', 'nominal' => $pph];

@@ -362,8 +362,17 @@ class ResignSettlementController extends Controller
             ->whereDate('tanggal', '>=', $mulaiStr)
             ->whereDate('tanggal', '<=', $selesaiStr)
             ->where('is_approved', true)
-            ->whereIn('status_kehadiran', ['standby', 'ho'])
+            ->where('status_kehadiran', 'standby')
             ->count();
+
+        $absensiHoApproved = AbsensiHarian::where('crew_id', $crew->id)
+            ->whereDate('tanggal', '>=', $mulaiStr)
+            ->whereDate('tanggal', '<=', $selesaiStr)
+            ->where('is_approved', true)
+            ->where('status_kehadiran', 'ho')
+            ->get(['id', 'menit_terlambat']);
+        $hariHoRaw = $absensiHoApproved->count();
+        $totalMenitTerlambatHo = (int) $absensiHoApproved->sum('menit_terlambat');
 
         $hariCuti = AbsensiHarian::where('crew_id', $crew->id)
             ->whereDate('tanggal', '>=', $mulaiStr)
@@ -376,7 +385,7 @@ class ResignSettlementController extends Controller
             ->whereDate('tanggal', '>=', $mulaiStr)
             ->whereDate('tanggal', '<=', $selesaiStr)
             ->where('is_approved', true)
-            ->whereIn('status_kehadiran', ['alfa', 'sakit'])
+            ->whereIn('status_kehadiran', ['alfa', 'sakit', 'izin'])
             ->count();
 
         $quota = $crew->leaveQuotaForDate(Carbon::parse($selesaiStr));
@@ -395,16 +404,41 @@ class ResignSettlementController extends Controller
         $maxHariTunjangan = max(0, 30 - ($hariCuti + $hariAlfaEksplisit));
 
         $hariKerja = min($maxHariTunjangan, $absensiApproved->count());
-        $hariKerjaUpah = min($maxHariUpah, $absensiApproved->count() + $hariStandby + $hariCutiDalamJatah);
-        $upahDibayar = round($upahHarian * $hariKerjaUpah);
+        $maxHariHo = max(0, 25 - $totalHariAlfa);
+        $isHoPeriod = ($absensiApproved->count() === 0 && $hariStandby === 0) && ($hariHoRaw > 0 || $crew->armada_id === null);
+        if ($isHoPeriod) {
+            $hariKerjaProyek = 0;
+            $hariKerjaHo = min($maxHariHo, $hariHoRaw + $hariCutiDalamJatah);
+        } else {
+            $hariKerjaProyek = min($maxHariUpah, $absensiApproved->count() + $hariStandby + $hariCutiDalamJatah);
+            $hariKerjaHo = min($maxHariHo, $hariHoRaw);
+        }
+        $hariKerjaUpah = $hariKerjaProyek + $hariKerjaHo;
 
-        $pendapatanItems = [
-            [
+        $upahDibayarProyek = round($upahHarian * $hariKerjaProyek);
+        $upahDibayarHo = round(($gajiPokok / 25) * $hariKerjaHo);
+
+        $pendapatanItems = [];
+        if ($hariKerjaHo > 0 && $hariKerjaProyek === 0) {
+            $pendapatanItems[] = [
                 'jenis' => 'pendapatan',
-                'komponen' => "Upah Harian ({$hariKerjaUpah}/30 hr)",
-                'nominal' => $upahDibayar,
-            ],
-        ];
+                'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
+                'nominal' => $upahDibayarHo,
+            ];
+        } else {
+            $pendapatanItems[] = [
+                'jenis' => 'pendapatan',
+                'komponen' => "Upah Harian ({$hariKerjaProyek}/30 hr)",
+                'nominal' => $upahDibayarProyek,
+            ];
+            if ($hariKerjaHo > 0) {
+                $pendapatanItems[] = [
+                    'jenis' => 'pendapatan',
+                    'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
+                    'nominal' => $upahDibayarHo,
+                ];
+            }
+        }
 
         // Tunjangan Proyek per crew (nominal 1 bulan ÷ 30 × hari kerja sebelum resign)
         $tunjProyekBulanan = (float) ($crew->tunjangan_proyek ?? 0);
@@ -449,6 +483,17 @@ class ResignSettlementController extends Controller
             ['jenis' => 'pengurang', 'komponen' => 'BPJS Kesehatan', 'nominal' => $bpjsKes],
             ['jenis' => 'pengurang', 'komponen' => 'PPh', 'nominal' => $pph],
         ];
+
+        if ($totalMenitTerlambatHo > 0 && $gajiPokok > 0) {
+            $potonganTerlambatHo = round($totalMenitTerlambatHo * ($gajiPokok / 25 / 480));
+            if ($potonganTerlambatHo > 0) {
+                $pengurangItems[] = [
+                    'jenis' => 'pengurang',
+                    'komponen' => "Potongan Terlambat HO ({$totalMenitTerlambatHo} mnt)",
+                    'nominal' => $potonganTerlambatHo,
+                ];
+            }
+        }
 
         $settledKasbonIds = [];
         $unpaidKasbons = Kasbon::where('crew_id', $crew->id)->get();
