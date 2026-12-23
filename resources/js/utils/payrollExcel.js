@@ -1653,6 +1653,27 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
         { header: 'Jabatan', key: 'jabatan', width: 22, align: 'left', type: 'text' },
         { header: 'Armada', key: 'armada', width: 20, align: 'left', type: 'text' },
         { header: 'Tgl Join', key: 'tgl_join', width: 15, align: 'center', type: 'text' },
+        { header: 'Tempat Lahir', key: 'tempat_lahir', width: 16, align: 'left', type: 'text' },
+        { header: 'Tgl Lahir', key: 'tgl_lahir', width: 15, align: 'center', type: 'text' },
+        { header: 'Jenis Kelamin', key: 'jenis_kelamin', width: 14, align: 'center', type: 'text' },
+        { header: 'Agama', key: 'agama', width: 13, align: 'center', type: 'text' },
+        { header: 'Pendidikan Terakhir', key: 'pendidikan_terakhir', width: 18, align: 'left', type: 'text' },
+        { header: 'No HP', key: 'no_hp', width: 17, align: 'left', type: 'text' },
+        { header: 'Alamat', key: 'alamat', width: 32, align: 'left', type: 'text' },
+        { header: 'Status Pernikahan', key: 'status_pernikahan', width: 16, align: 'center', type: 'text' },
+        { header: 'Istri/Suami', key: 'nama_pasangan', width: 22, align: 'left', type: 'text' },
+        { header: 'Anak 1', key: 'anak_1', width: 20, align: 'left', type: 'text' },
+        { header: 'Anak 2', key: 'anak_2', width: 20, align: 'left', type: 'text' },
+        { header: 'Anak 3', key: 'anak_3', width: 20, align: 'left', type: 'text' },
+        { header: 'Anak 4', key: 'anak_4', width: 20, align: 'left', type: 'text' },
+        { header: 'Anak 5', key: 'anak_5', width: 20, align: 'left', type: 'text' },
+        { header: 'Status Pajak', key: 'status_pajak', width: 13, align: 'center', type: 'text' },
+        { header: 'Kontak Emergency', key: 'kontak_emergency', width: 17, align: 'left', type: 'text' },
+        { header: 'Nama Kontak Emergency', key: 'nama_kontak_emergency', width: 22, align: 'left', type: 'text' },
+        { header: 'Hubungan dgn Karyawan', key: 'hubungan_emergency', width: 18, align: 'left', type: 'text' },
+        { header: 'No BPJS TK', key: 'no_bpjs_tk', width: 18, align: 'left', type: 'text' },
+        { header: 'No BPJS Kes', key: 'no_bpjs_kes', width: 18, align: 'left', type: 'text' },
+        { header: 'Kode BPJS TK', key: 'kode_bpjs_tk', width: 16, align: 'left', type: 'text' },
         { header: 'Nama Bank', key: 'nama_bank', width: 14, align: 'center', type: 'text' },
         { header: 'Nomor Rekening', key: 'no_rekening', width: 22, align: 'left', type: 'text' },
         { header: 'Nama Pemilik Rekening', key: 'nama_pemilik_rekening', width: 28, align: 'left', type: 'text' },
@@ -1662,7 +1683,7 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
                   { header: 'PPh (Rp)', key: 'pph', width: 15, align: 'right', type: 'currency' },
               ]
             : []),
-        { header: 'Status', key: 'status', width: 18, align: 'center', type: 'text' },
+        { header: 'Status Kerja', key: 'status', width: 18, align: 'center', type: 'text' },
     ];
 
     const totalColCount = allCols.length;
@@ -1730,6 +1751,27 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
             jabatan: String(c.jabatan || '-').toUpperCase(),
             armada: c.armada_nama || c.armada_kode || 'Rumah / HO',
             tgl_join: formatTanggalId(c.tgl_hired),
+            tempat_lahir: c.tempat_lahir || '-',
+            tgl_lahir: formatTanggalId(c.tgl_lahir),
+            jenis_kelamin: c.jenis_kelamin || '-',
+            agama: c.agama || '-',
+            pendidikan_terakhir: c.pendidikan_terakhir || '-',
+            no_hp: String(c.no_hp || '-'),
+            alamat: c.alamat || '-',
+            status_pernikahan: c.status_pernikahan || '-',
+            nama_pasangan: c.nama_pasangan || '-',
+            anak_1: c.anak_1 || '-',
+            anak_2: c.anak_2 || '-',
+            anak_3: c.anak_3 || '-',
+            anak_4: c.anak_4 || '-',
+            anak_5: c.anak_5 || '-',
+            status_pajak: c.status_pajak || '-',
+            kontak_emergency: String(c.kontak_emergency || '-'),
+            nama_kontak_emergency: c.nama_kontak_emergency || '-',
+            hubungan_emergency: c.hubungan_emergency || '-',
+            no_bpjs_tk: String(c.no_bpjs_tk || '-'),
+            no_bpjs_kes: String(c.no_bpjs_kes || '-'),
+            kode_bpjs_tk: String(c.kode_bpjs_tk || '-'),
             nama_bank: c.nama_bank || '-',
             no_rekening: String(c.no_rekening || '-'),
             nama_pemilik_rekening: c.nama_pemilik_rekening || '-',
@@ -1749,7 +1791,9 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
             cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: col.key === 'nama', color: { argb: BLACK } };
             cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
             if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
-            else if (col.key === 'pin' || col.key === 'nik' || col.key === 'no_rekening') cell.numFmt = '@';
+            else if (['pin', 'nik', 'no_rekening', 'no_hp', 'kontak_emergency', 'no_bpjs_tk', 'no_bpjs_kes', 'kode_bpjs_tk'].includes(col.key)) {
+                cell.numFmt = '@';
+            }
         });
     });
 

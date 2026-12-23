@@ -49,6 +49,27 @@ class CrewController extends Controller
                     'tgl_hired' => $c->tgl_hired?->toDateString(),
                     'tgl_resign' => $c->tgl_resign?->toDateString(),
                     'catatan_resign' => $c->catatan_resign,
+                    'tempat_lahir' => $c->tempat_lahir,
+                    'tgl_lahir' => $c->tgl_lahir?->toDateString(),
+                    'alamat' => $c->alamat,
+                    'no_hp' => $c->no_hp,
+                    'agama' => $c->agama,
+                    'pendidikan_terakhir' => $c->pendidikan_terakhir,
+                    'status_pernikahan' => $c->status_pernikahan,
+                    'nama_pasangan' => $c->nama_pasangan,
+                    'anak_1' => $c->anak_1,
+                    'anak_2' => $c->anak_2,
+                    'anak_3' => $c->anak_3,
+                    'anak_4' => $c->anak_4,
+                    'anak_5' => $c->anak_5,
+                    'jenis_kelamin' => $c->jenis_kelamin,
+                    'status_pajak' => $c->status_pajak,
+                    'kontak_emergency' => $c->kontak_emergency,
+                    'nama_kontak_emergency' => $c->nama_kontak_emergency,
+                    'hubungan_emergency' => $c->hubungan_emergency,
+                    'no_bpjs_tk' => $c->no_bpjs_tk,
+                    'no_bpjs_kes' => $c->no_bpjs_kes,
+                    'kode_bpjs_tk' => $c->kode_bpjs_tk,
                     'cuti_quota' => $c->leaveQuotaForDate(),
                     'is_active' => $c->is_active,
                 ];
@@ -89,6 +110,27 @@ class CrewController extends Controller
             'tgl_hired' => ['nullable', 'date'],
             'gaji_pokok' => ['nullable', 'numeric', 'min:0'],
             'pph' => ['nullable', 'numeric', 'min:0'],
+            'tempat_lahir' => ['nullable', 'string', 'max:100'],
+            'tgl_lahir' => ['nullable', 'date'],
+            'alamat' => ['nullable', 'string', 'max:500'],
+            'no_hp' => ['nullable', 'string', 'max:30'],
+            'agama' => ['nullable', 'string', 'max:30'],
+            'pendidikan_terakhir' => ['nullable', 'string', 'max:50'],
+            'status_pernikahan' => ['nullable', 'string', 'max:30'],
+            'nama_pasangan' => ['nullable', 'string', 'max:120'],
+            'anak_1' => ['nullable', 'string', 'max:120'],
+            'anak_2' => ['nullable', 'string', 'max:120'],
+            'anak_3' => ['nullable', 'string', 'max:120'],
+            'anak_4' => ['nullable', 'string', 'max:120'],
+            'anak_5' => ['nullable', 'string', 'max:120'],
+            'jenis_kelamin' => ['nullable', 'string', 'max:20'],
+            'status_pajak' => ['nullable', 'string', 'max:20'],
+            'kontak_emergency' => ['nullable', 'string', 'max:30'],
+            'nama_kontak_emergency' => ['nullable', 'string', 'max:120'],
+            'hubungan_emergency' => ['nullable', 'string', 'max:60'],
+            'no_bpjs_tk' => ['nullable', 'string', 'max:50'],
+            'no_bpjs_kes' => ['nullable', 'string', 'max:50'],
+            'kode_bpjs_tk' => ['nullable', 'string', 'max:50'],
         ]);
 
         $tglHired = $data['tgl_hired'] ?? now()->toDateString();
@@ -103,6 +145,27 @@ class CrewController extends Controller
             'no_rekening' => trim($data['no_rekening']),
             'nama_pemilik_rekening' => trim($data['nama_pemilik_rekening']),
             'tgl_hired' => $tglHired,
+            'tempat_lahir' => isset($data['tempat_lahir']) ? trim((string) $data['tempat_lahir']) ?: null : null,
+            'tgl_lahir' => $data['tgl_lahir'] ?? null,
+            'alamat' => isset($data['alamat']) ? trim((string) $data['alamat']) ?: null : null,
+            'no_hp' => isset($data['no_hp']) ? trim((string) $data['no_hp']) ?: null : null,
+            'agama' => isset($data['agama']) ? trim((string) $data['agama']) ?: null : null,
+            'pendidikan_terakhir' => isset($data['pendidikan_terakhir']) ? trim((string) $data['pendidikan_terakhir']) ?: null : null,
+            'status_pernikahan' => isset($data['status_pernikahan']) ? trim((string) $data['status_pernikahan']) ?: null : null,
+            'nama_pasangan' => isset($data['nama_pasangan']) ? trim((string) $data['nama_pasangan']) ?: null : null,
+            'anak_1' => isset($data['anak_1']) ? trim((string) $data['anak_1']) ?: null : null,
+            'anak_2' => isset($data['anak_2']) ? trim((string) $data['anak_2']) ?: null : null,
+            'anak_3' => isset($data['anak_3']) ? trim((string) $data['anak_3']) ?: null : null,
+            'anak_4' => isset($data['anak_4']) ? trim((string) $data['anak_4']) ?: null : null,
+            'anak_5' => isset($data['anak_5']) ? trim((string) $data['anak_5']) ?: null : null,
+            'jenis_kelamin' => isset($data['jenis_kelamin']) ? trim((string) $data['jenis_kelamin']) ?: null : null,
+            'status_pajak' => isset($data['status_pajak']) ? trim((string) $data['status_pajak']) ?: null : null,
+            'kontak_emergency' => isset($data['kontak_emergency']) ? trim((string) $data['kontak_emergency']) ?: null : null,
+            'nama_kontak_emergency' => isset($data['nama_kontak_emergency']) ? trim((string) $data['nama_kontak_emergency']) ?: null : null,
+            'hubungan_emergency' => isset($data['hubungan_emergency']) ? trim((string) $data['hubungan_emergency']) ?: null : null,
+            'no_bpjs_tk' => isset($data['no_bpjs_tk']) ? trim((string) $data['no_bpjs_tk']) ?: null : null,
+            'no_bpjs_kes' => isset($data['no_bpjs_kes']) ? trim((string) $data['no_bpjs_kes']) ?: null : null,
+            'kode_bpjs_tk' => isset($data['kode_bpjs_tk']) ? trim((string) $data['kode_bpjs_tk']) ?: null : null,
             'pph' => ($request->user()->hasPagePermission('slip_gaji', 'view') && isset($data['pph'])) ? (float) $data['pph'] : 0,
             'is_active' => true,
         ]);
@@ -132,6 +195,27 @@ class CrewController extends Controller
             'rows.*.nama_pemilik_rekening' => ['nullable', 'string', 'max:120'],
             'rows.*.gaji_pokok' => ['nullable', 'numeric', 'min:0'],
             'rows.*.pph' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.tempat_lahir' => ['nullable', 'string', 'max:100'],
+            'rows.*.tgl_lahir' => ['nullable', 'string', 'max:30'],
+            'rows.*.alamat' => ['nullable', 'string', 'max:500'],
+            'rows.*.no_hp' => ['nullable', 'string', 'max:30'],
+            'rows.*.agama' => ['nullable', 'string', 'max:30'],
+            'rows.*.pendidikan_terakhir' => ['nullable', 'string', 'max:50'],
+            'rows.*.status_pernikahan' => ['nullable', 'string', 'max:30'],
+            'rows.*.nama_pasangan' => ['nullable', 'string', 'max:120'],
+            'rows.*.anak_1' => ['nullable', 'string', 'max:120'],
+            'rows.*.anak_2' => ['nullable', 'string', 'max:120'],
+            'rows.*.anak_3' => ['nullable', 'string', 'max:120'],
+            'rows.*.anak_4' => ['nullable', 'string', 'max:120'],
+            'rows.*.anak_5' => ['nullable', 'string', 'max:120'],
+            'rows.*.jenis_kelamin' => ['nullable', 'string', 'max:20'],
+            'rows.*.status_pajak' => ['nullable', 'string', 'max:20'],
+            'rows.*.kontak_emergency' => ['nullable', 'string', 'max:30'],
+            'rows.*.nama_kontak_emergency' => ['nullable', 'string', 'max:120'],
+            'rows.*.hubungan_emergency' => ['nullable', 'string', 'max:60'],
+            'rows.*.no_bpjs_tk' => ['nullable', 'string', 'max:50'],
+            'rows.*.no_bpjs_kes' => ['nullable', 'string', 'max:50'],
+            'rows.*.kode_bpjs_tk' => ['nullable', 'string', 'max:50'],
             'rows.*.row_number' => ['nullable', 'integer'],
         ]);
 
@@ -205,6 +289,40 @@ class CrewController extends Controller
 
             $existing = $existingByNik ?? $existingByPin;
 
+            $tglLahir = null;
+            $rawTglLahir = trim((string) ($r['tgl_lahir'] ?? ''));
+            if ($rawTglLahir !== '') {
+                try {
+                    $tglLahir = Carbon::parse($rawTglLahir)->toDateString();
+                } catch (\Throwable) {
+                    $tglLahir = null;
+                }
+            }
+
+            $biodataFields = [
+                'tempat_lahir' => trim((string) ($r['tempat_lahir'] ?? '')) ?: null,
+                'tgl_lahir' => $tglLahir,
+                'alamat' => trim((string) ($r['alamat'] ?? '')) ?: null,
+                'no_hp' => trim((string) ($r['no_hp'] ?? '')) ?: null,
+                'agama' => trim((string) ($r['agama'] ?? '')) ?: null,
+                'pendidikan_terakhir' => trim((string) ($r['pendidikan_terakhir'] ?? '')) ?: null,
+                'status_pernikahan' => trim((string) ($r['status_pernikahan'] ?? '')) ?: null,
+                'nama_pasangan' => trim((string) ($r['nama_pasangan'] ?? '')) ?: null,
+                'anak_1' => trim((string) ($r['anak_1'] ?? '')) ?: null,
+                'anak_2' => trim((string) ($r['anak_2'] ?? '')) ?: null,
+                'anak_3' => trim((string) ($r['anak_3'] ?? '')) ?: null,
+                'anak_4' => trim((string) ($r['anak_4'] ?? '')) ?: null,
+                'anak_5' => trim((string) ($r['anak_5'] ?? '')) ?: null,
+                'jenis_kelamin' => trim((string) ($r['jenis_kelamin'] ?? '')) ?: null,
+                'status_pajak' => trim((string) ($r['status_pajak'] ?? '')) ?: null,
+                'kontak_emergency' => trim((string) ($r['kontak_emergency'] ?? '')) ?: null,
+                'nama_kontak_emergency' => trim((string) ($r['nama_kontak_emergency'] ?? '')) ?: null,
+                'hubungan_emergency' => trim((string) ($r['hubungan_emergency'] ?? '')) ?: null,
+                'no_bpjs_tk' => trim((string) ($r['no_bpjs_tk'] ?? '')) ?: null,
+                'no_bpjs_kes' => trim((string) ($r['no_bpjs_kes'] ?? '')) ?: null,
+                'kode_bpjs_tk' => trim((string) ($r['kode_bpjs_tk'] ?? '')) ?: null,
+            ];
+
             if ($existing) {
                 if (! $updateExisting || ! $canEdit) {
                     $skipped++;
@@ -212,7 +330,7 @@ class CrewController extends Controller
                     continue;
                 }
 
-                $existing->fill([
+                $updatePayload = [
                     'nik' => $nik,
                     'pin' => $pin,
                     'nama' => $nama,
@@ -221,7 +339,13 @@ class CrewController extends Controller
                     'no_rekening' => $noRek !== '' ? $noRek : ($existing->no_rekening ?: '-'),
                     'nama_pemilik_rekening' => $pemilikRek !== '' ? $pemilikRek : ($existing->nama_pemilik_rekening ?: $nama),
                     'tgl_hired' => $tglHired,
-                ]);
+                ];
+                foreach ($biodataFields as $bk => $bv) {
+                    if ($bv !== null) {
+                        $updatePayload[$bk] = $bv;
+                    }
+                }
+                $existing->fill($updatePayload);
                 if ($canViewSensitive) {
                     if (array_key_exists('gaji_pokok', $r) && $r['gaji_pokok'] !== null && $r['gaji_pokok'] !== '') {
                         $existing->setGajiPokokValue((float) $r['gaji_pokok']);
@@ -235,7 +359,7 @@ class CrewController extends Controller
                 continue;
             }
 
-            $crew = new Crew([
+            $crew = new Crew(array_merge([
                 'nik' => $nik,
                 'pin' => $pin,
                 'nama' => $nama,
@@ -246,7 +370,7 @@ class CrewController extends Controller
                 'tgl_hired' => $tglHired,
                 'pph' => ($canViewSensitive && isset($r['pph']) && $r['pph'] !== '') ? (float) $r['pph'] : 0,
                 'is_active' => true,
-            ]);
+            ], $biodataFields));
             if ($canViewSensitive && isset($r['gaji_pokok']) && $r['gaji_pokok'] !== '') {
                 $crew->setGajiPokokValue((float) $r['gaji_pokok']);
             }
@@ -285,6 +409,27 @@ class CrewController extends Controller
             'tgl_hired' => ['nullable', 'date'],
             'gaji_pokok' => ['nullable', 'numeric', 'min:0'],
             'pph' => ['nullable', 'numeric', 'min:0'],
+            'tempat_lahir' => ['nullable', 'string', 'max:100'],
+            'tgl_lahir' => ['nullable', 'date'],
+            'alamat' => ['nullable', 'string', 'max:500'],
+            'no_hp' => ['nullable', 'string', 'max:30'],
+            'agama' => ['nullable', 'string', 'max:30'],
+            'pendidikan_terakhir' => ['nullable', 'string', 'max:50'],
+            'status_pernikahan' => ['nullable', 'string', 'max:30'],
+            'nama_pasangan' => ['nullable', 'string', 'max:120'],
+            'anak_1' => ['nullable', 'string', 'max:120'],
+            'anak_2' => ['nullable', 'string', 'max:120'],
+            'anak_3' => ['nullable', 'string', 'max:120'],
+            'anak_4' => ['nullable', 'string', 'max:120'],
+            'anak_5' => ['nullable', 'string', 'max:120'],
+            'jenis_kelamin' => ['nullable', 'string', 'max:20'],
+            'status_pajak' => ['nullable', 'string', 'max:20'],
+            'kontak_emergency' => ['nullable', 'string', 'max:30'],
+            'nama_kontak_emergency' => ['nullable', 'string', 'max:120'],
+            'hubungan_emergency' => ['nullable', 'string', 'max:60'],
+            'no_bpjs_tk' => ['nullable', 'string', 'max:50'],
+            'no_bpjs_kes' => ['nullable', 'string', 'max:50'],
+            'kode_bpjs_tk' => ['nullable', 'string', 'max:50'],
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
@@ -301,6 +446,27 @@ class CrewController extends Controller
             'no_rekening' => trim($data['no_rekening']),
             'nama_pemilik_rekening' => trim($data['nama_pemilik_rekening']),
             'tgl_hired' => $data['tgl_hired'] ?? $crew->tgl_hired,
+            'tempat_lahir' => array_key_exists('tempat_lahir', $data) ? (trim((string) $data['tempat_lahir']) ?: null) : $crew->tempat_lahir,
+            'tgl_lahir' => array_key_exists('tgl_lahir', $data) ? ($data['tgl_lahir'] ?: null) : $crew->tgl_lahir,
+            'alamat' => array_key_exists('alamat', $data) ? (trim((string) $data['alamat']) ?: null) : $crew->alamat,
+            'no_hp' => array_key_exists('no_hp', $data) ? (trim((string) $data['no_hp']) ?: null) : $crew->no_hp,
+            'agama' => array_key_exists('agama', $data) ? (trim((string) $data['agama']) ?: null) : $crew->agama,
+            'pendidikan_terakhir' => array_key_exists('pendidikan_terakhir', $data) ? (trim((string) $data['pendidikan_terakhir']) ?: null) : $crew->pendidikan_terakhir,
+            'status_pernikahan' => array_key_exists('status_pernikahan', $data) ? (trim((string) $data['status_pernikahan']) ?: null) : $crew->status_pernikahan,
+            'nama_pasangan' => array_key_exists('nama_pasangan', $data) ? (trim((string) $data['nama_pasangan']) ?: null) : $crew->nama_pasangan,
+            'anak_1' => array_key_exists('anak_1', $data) ? (trim((string) $data['anak_1']) ?: null) : $crew->anak_1,
+            'anak_2' => array_key_exists('anak_2', $data) ? (trim((string) $data['anak_2']) ?: null) : $crew->anak_2,
+            'anak_3' => array_key_exists('anak_3', $data) ? (trim((string) $data['anak_3']) ?: null) : $crew->anak_3,
+            'anak_4' => array_key_exists('anak_4', $data) ? (trim((string) $data['anak_4']) ?: null) : $crew->anak_4,
+            'anak_5' => array_key_exists('anak_5', $data) ? (trim((string) $data['anak_5']) ?: null) : $crew->anak_5,
+            'jenis_kelamin' => array_key_exists('jenis_kelamin', $data) ? (trim((string) $data['jenis_kelamin']) ?: null) : $crew->jenis_kelamin,
+            'status_pajak' => array_key_exists('status_pajak', $data) ? (trim((string) $data['status_pajak']) ?: null) : $crew->status_pajak,
+            'kontak_emergency' => array_key_exists('kontak_emergency', $data) ? (trim((string) $data['kontak_emergency']) ?: null) : $crew->kontak_emergency,
+            'nama_kontak_emergency' => array_key_exists('nama_kontak_emergency', $data) ? (trim((string) $data['nama_kontak_emergency']) ?: null) : $crew->nama_kontak_emergency,
+            'hubungan_emergency' => array_key_exists('hubungan_emergency', $data) ? (trim((string) $data['hubungan_emergency']) ?: null) : $crew->hubungan_emergency,
+            'no_bpjs_tk' => array_key_exists('no_bpjs_tk', $data) ? (trim((string) $data['no_bpjs_tk']) ?: null) : $crew->no_bpjs_tk,
+            'no_bpjs_kes' => array_key_exists('no_bpjs_kes', $data) ? (trim((string) $data['no_bpjs_kes']) ?: null) : $crew->no_bpjs_kes,
+            'kode_bpjs_tk' => array_key_exists('kode_bpjs_tk', $data) ? (trim((string) $data['kode_bpjs_tk']) ?: null) : $crew->kode_bpjs_tk,
         ]);
         if (array_key_exists('gaji_pokok', $data) && $data['gaji_pokok'] !== null && $request->user()->hasPagePermission('slip_gaji', 'view')) {
             $crew->setGajiPokokValue($data['gaji_pokok']);

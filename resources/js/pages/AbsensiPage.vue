@@ -275,9 +275,10 @@ const armadaOptions = computed(() =>
     armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' }))
 );
 
-const lokasiOptions = computed(() =>
-    lokasiMaster.value.map((l) => ({ value: l.nama, label: l.nama, badge: l.kode }))
-);
+const lokasiOptions = computed(() => [
+    { value: '__HO__', label: 'HO (Head Office)', badge: 'HO' },
+    ...lokasiMaster.value.map((l) => ({ value: l.nama, label: l.nama, badge: l.kode })),
+]);
 
 const proyekOptions = computed(() =>
     proyekList.value.map((p) => ({ value: p.id, label: p.nama, badge: p.kode || '' }))
@@ -287,7 +288,15 @@ const filteredRows = computed(() => {
     const q = filterSearch.value.trim().toLowerCase();
     return rows.value.filter((r) => {
         if (filterArmadaId.value && r.armada_id !== filterArmadaId.value) return false;
-        if (filterLokasi.value && (r.lokasi || '').toLowerCase() !== filterLokasi.value.toLowerCase()) return false;
+        if (filterLokasi.value === '__HO__') {
+            const isHo =
+                r.status_kehadiran === 'ho' ||
+                !r.armada_id ||
+                ['ho', 'head office', 'rumah/ho', 'rumah / ho'].includes((r.lokasi || '').toLowerCase());
+            if (!isHo) return false;
+        } else if (filterLokasi.value && (r.lokasi || '').toLowerCase() !== filterLokasi.value.toLowerCase()) {
+            return false;
+        }
         if (
             q &&
             !(r.crew_nama || '').toLowerCase().includes(q) &&

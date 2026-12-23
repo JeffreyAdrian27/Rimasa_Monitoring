@@ -127,34 +127,178 @@
                             class="w-full h-[38px] px-3 rounded-lg border border-slate-300 text-sm text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                         />
                     </div>
-                    <div
-                        class="flex flex-wrap items-center justify-end gap-2"
-                        :class="canViewSensitive ? 'sm:col-span-2 lg:col-span-2' : 'sm:col-span-2 lg:col-span-4 pt-1 border-t border-slate-100'"
+                </div>
+
+                <!-- Toggle Data Pribadi, Keluarga, Kontak Emergency & BPJS -->
+                <div class="pt-1 border-t border-slate-100">
+                    <button
+                        type="button"
+                        @click="showBiodataFields = !showBiodataFields"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-700 hover:text-sky-800 cursor-pointer"
                     >
-                        <button
-                            v-if="!editingCrewId && authStore.can(pageKey, 'create')"
-                            type="button"
-                            @click="openImportCrewModal"
-                            class="inline-flex items-center gap-1.5 px-3.5 h-[38px] rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                            <FileSpreadsheet class="w-4 h-4" />
-                            Import Excel
-                        </button>
-                        <button
-                            v-if="editingCrewId"
-                            type="button"
-                            @click="resetCrewForm"
-                            class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition-colors cursor-pointer"
-                        >
-                            {{ editingCrewId ? 'Simpan Perubahan' : '+ Tambah Crew' }}
-                        </button>
+                        <span>{{ showBiodataFields ? '▾ Sembunyikan' : '▸ Tampilkan' }} Data Pribadi, Keluarga, Kontak Emergency &amp; BPJS (Opsional)</span>
+                    </button>
+
+                    <div v-if="showBiodataFields" class="mt-3 space-y-3.5 bg-slate-50/70 border border-slate-200 rounded-xl p-3.5">
+                        <!-- Biodata Pribadi -->
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">Data Pribadi</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tempat Lahir</label>
+                                    <input v-model="crewForm.tempat_lahir" placeholder="Kota lahir" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tgl Lahir</label>
+                                    <input v-model="crewForm.tgl_lahir" type="date" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Jenis Kelamin</label>
+                                    <select v-model="crewForm.jenis_kelamin" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs">
+                                        <option value="">-- Pilih --</option>
+                                        <option value="Laki-laki">Laki-laki</option>
+                                        <option value="Perempuan">Perempuan</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Agama</label>
+                                    <select v-model="crewForm.agama" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs">
+                                        <option value="">-- Pilih --</option>
+                                        <option value="Islam">Islam</option>
+                                        <option value="Kristen">Kristen</option>
+                                        <option value="Katolik">Katolik</option>
+                                        <option value="Hindu">Hindu</option>
+                                        <option value="Buddha">Buddha</option>
+                                        <option value="Konghucu">Konghucu</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">No HP</label>
+                                    <input v-model="crewForm.no_hp" placeholder="08xxxxxxxxxx" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Pendidikan Terakhir</label>
+                                    <input v-model="crewForm.pendidikan_terakhir" placeholder="SMA / SMK / D3 / S1 / ANT" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Status Pajak</label>
+                                    <select v-model="crewForm.status_pajak" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs">
+                                        <option value="">-- Pilih --</option>
+                                        <option value="TK/0">TK/0</option>
+                                        <option value="TK/1">TK/1</option>
+                                        <option value="TK/2">TK/2</option>
+                                        <option value="TK/3">TK/3</option>
+                                        <option value="K/0">K/0</option>
+                                        <option value="K/1">K/1</option>
+                                        <option value="K/2">K/2</option>
+                                        <option value="K/3">K/3</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2 lg:col-span-4">
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Alamat</label>
+                                    <input v-model="crewForm.alamat" placeholder="Alamat lengkap sesuai KTP / domisili" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Data Keluarga -->
+                        <div class="pt-2 border-t border-slate-200/80">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">Status &amp; Keluarga</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Status</label>
+                                    <select v-model="crewForm.status_pernikahan" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs">
+                                        <option value="">-- Pilih --</option>
+                                        <option value="Belum Menikah">Belum Menikah</option>
+                                        <option value="Menikah">Menikah</option>
+                                        <option value="Cerai Hidup">Cerai Hidup</option>
+                                        <option value="Cerai Mati">Cerai Mati</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Istri / Suami</label>
+                                    <input v-model="crewForm.nama_pasangan" placeholder="Nama istri / suami" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Anak 1</label>
+                                    <input v-model="crewForm.anak_1" placeholder="Nama anak 1" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Anak 2</label>
+                                    <input v-model="crewForm.anak_2" placeholder="Nama anak 2" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Anak 3</label>
+                                    <input v-model="crewForm.anak_3" placeholder="Nama anak 3" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Anak 4</label>
+                                    <input v-model="crewForm.anak_4" placeholder="Nama anak 4" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Anak 5</label>
+                                    <input v-model="crewForm.anak_5" placeholder="Nama anak 5" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kontak Emergency & BPJS -->
+                        <div class="pt-2 border-t border-slate-200/80">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">Kontak Emergency &amp; BPJS</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Kontak Emergency</label>
+                                    <input v-model="crewForm.kontak_emergency" placeholder="Nomor HP darurat" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nama Kontak Emergency</label>
+                                    <input v-model="crewForm.nama_kontak_emergency" placeholder="Nama keluarga / kontak darurat" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Hubungan dgn Karyawan</label>
+                                    <input v-model="crewForm.hubungan_emergency" placeholder="mis. Istri, Orang Tua, Saudara" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">No BPJS TK</label>
+                                    <input v-model="crewForm.no_bpjs_tk" placeholder="Nomor kartu BPJS TK" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">No BPJS Kes</label>
+                                    <input v-model="crewForm.no_bpjs_kes" placeholder="Nomor kartu BPJS Kesehatan" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Kode BPJS TK</label>
+                                    <input v-model="crewForm.kode_bpjs_tk" placeholder="Kode kepesertaan BPJS TK" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
+                                </div>
+                            </div>
+                        </div>
                     </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                        v-if="!editingCrewId && authStore.can(pageKey, 'create')"
+                        type="button"
+                        @click="openImportCrewModal"
+                        class="inline-flex items-center gap-1.5 px-3.5 h-[38px] rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                        <FileSpreadsheet class="w-4 h-4" />
+                        Import Excel
+                    </button>
+                    <button
+                        v-if="editingCrewId"
+                        type="button"
+                        @click="resetCrewForm"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                        {{ editingCrewId ? 'Simpan Perubahan' : '+ Tambah Crew' }}
+                    </button>
                 </div>
             </form>
 
@@ -1475,6 +1619,27 @@ function mapHeaderKey(h) {
     if (['nama pemilik rekening', 'pemilik rekening', 'atas nama', 'a n', 'an', 'nama rekening', 'account name'].includes(n)) return 'nama_pemilik_rekening';
     if (['gaji pokok', 'gaji', 'gaji pokok bulan', 'gaji pokok rp', 'basic salary'].includes(n) || n.startsWith('gaji pokok')) return 'gaji_pokok';
     if (['pph', 'pph 21', 'pph21', 'pajak', 'pph bulan', 'pph rp'].includes(n) || n.startsWith('pph')) return 'pph';
+    if (['tempat lahir', 'tmp lahir', 'kota lahir'].includes(n)) return 'tempat_lahir';
+    if (['tgl lahir', 'tanggal lahir', 'birth date', 'dob'].includes(n)) return 'tgl_lahir';
+    if (['alamat', 'alamat ktp', 'alamat lengkap', 'address'].includes(n)) return 'alamat';
+    if (['no hp', 'nomor hp', 'hp', 'no telp', 'telepon', 'no wa', 'whatsapp'].includes(n)) return 'no_hp';
+    if (['agama', 'religion'].includes(n)) return 'agama';
+    if (['pendidikan terakhir', 'pendidikan'].includes(n)) return 'pendidikan_terakhir';
+    if (['status', 'status pernikahan', 'status nikah', 'status perkawinan'].includes(n)) return 'status_pernikahan';
+    if (['istri suami', 'suami istri', 'nama pasangan', 'pasangan', 'istri', 'suami'].includes(n)) return 'nama_pasangan';
+    if (['anak 1', 'anak1'].includes(n)) return 'anak_1';
+    if (['anak 2', 'anak2'].includes(n)) return 'anak_2';
+    if (['anak 3', 'anak3'].includes(n)) return 'anak_3';
+    if (['anak 4', 'anak4'].includes(n)) return 'anak_4';
+    if (['anak 5', 'anak5'].includes(n)) return 'anak_5';
+    if (['jenis kelamin', 'kelamin', 'gender', 'jk'].includes(n)) return 'jenis_kelamin';
+    if (['status pajak', 'ptkp'].includes(n)) return 'status_pajak';
+    if (['kontak emergency', 'no emergency', 'no kontak emergency', 'kontak darurat'].includes(n)) return 'kontak_emergency';
+    if (['nama kontak emergency', 'nama emergency', 'nama kontak darurat'].includes(n)) return 'nama_kontak_emergency';
+    if (['hubungan dgn karyawan', 'hubungan dengan karyawan', 'hubungan emergency', 'hubungan'].includes(n)) return 'hubungan_emergency';
+    if (['no bpjs tk', 'nomor bpjs tk', 'bpjs tk'].includes(n)) return 'no_bpjs_tk';
+    if (['no bpjs kes', 'nomor bpjs kes', 'no bpjs kesehatan', 'bpjs kes', 'bpjs kesehatan'].includes(n)) return 'no_bpjs_kes';
+    if (['kode bpjs tk', 'kode bpjs'].includes(n)) return 'kode_bpjs_tk';
     return null;
 }
 
@@ -1563,12 +1728,33 @@ async function onImportFileChange(e) {
                 nama_pemilik_rekening: '',
                 gaji_pokok: null,
                 pph: null,
+                tempat_lahir: '',
+                tgl_lahir: '',
+                alamat: '',
+                no_hp: '',
+                agama: '',
+                pendidikan_terakhir: '',
+                status_pernikahan: '',
+                nama_pasangan: '',
+                anak_1: '',
+                anak_2: '',
+                anak_3: '',
+                anak_4: '',
+                anak_5: '',
+                jenis_kelamin: '',
+                status_pajak: '',
+                kontak_emergency: '',
+                nama_kontak_emergency: '',
+                hubungan_emergency: '',
+                no_bpjs_tk: '',
+                no_bpjs_kes: '',
+                kode_bpjs_tk: '',
                 _issue: '',
             };
             headers.forEach((key, colIdx) => {
                 if (!key) return;
                 const val = rawRow[colIdx];
-                if (key === 'tgl_hired') obj[key] = cellToDateString(val);
+                if (key === 'tgl_hired' || key === 'tgl_lahir') obj[key] = cellToDateString(val);
                 else if (key === 'gaji_pokok' || key === 'pph') obj[key] = cellToNumber(val);
                 else obj[key] = cellToText(val);
             });
@@ -1622,6 +1808,29 @@ async function downloadCrewTemplate() {
             { header: 'PPh', key: 'pph', width: 14 }
         );
     }
+    columns.push(
+        { header: 'Tempat Lahir', key: 'tempat_lahir', width: 16 },
+        { header: 'Tgl Lahir', key: 'tgl_lahir', width: 14 },
+        { header: 'Alamat', key: 'alamat', width: 32 },
+        { header: 'No HP', key: 'no_hp', width: 16 },
+        { header: 'Agama', key: 'agama', width: 12 },
+        { header: 'Pendidikan Terakhir', key: 'pendidikan_terakhir', width: 18 },
+        { header: 'Status', key: 'status_pernikahan', width: 15 },
+        { header: 'Istri/Suami', key: 'nama_pasangan', width: 22 },
+        { header: 'Anak 1', key: 'anak_1', width: 20 },
+        { header: 'Anak 2', key: 'anak_2', width: 20 },
+        { header: 'Anak 3', key: 'anak_3', width: 20 },
+        { header: 'Anak 4', key: 'anak_4', width: 20 },
+        { header: 'Anak 5', key: 'anak_5', width: 20 },
+        { header: 'Jenis Kelamin', key: 'jenis_kelamin', width: 14 },
+        { header: 'Status Pajak', key: 'status_pajak', width: 14 },
+        { header: 'Kontak Emergency', key: 'kontak_emergency', width: 18 },
+        { header: 'Nama Kontak Emergency', key: 'nama_kontak_emergency', width: 22 },
+        { header: 'Hubungan dgn Karyawan', key: 'hubungan_emergency', width: 20 },
+        { header: 'No BPJS TK', key: 'no_bpjs_tk', width: 18 },
+        { header: 'No BPJS Kes', key: 'no_bpjs_kes', width: 18 },
+        { header: 'Kode BPJS TK', key: 'kode_bpjs_tk', width: 16 }
+    );
     ws.columns = columns;
 
     const headerRow = ws.getRow(1);
@@ -1654,7 +1863,7 @@ async function downloadCrewTemplate() {
     });
 
     // Format text columns so Excel doesn't turn long account numbers / PIN into scientific notation
-    ['pin', 'nik', 'no_rekening', 'tgl_hired'].forEach((k) => {
+    ['pin', 'nik', 'no_rekening', 'tgl_hired', 'tgl_lahir', 'no_hp', 'kontak_emergency', 'no_bpjs_tk', 'no_bpjs_kes', 'kode_bpjs_tk'].forEach((k) => {
         ws.getColumn(k).numFmt = '@';
     });
 
@@ -1913,7 +2122,41 @@ async function exportMasterCrewExcel() {
 
 // Crew state
 const editingCrewId = ref(null);
-const crewForm = reactive({ pin: '', nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr(), gaji_pokok: 0, pph: 0 });
+const showBiodataFields = ref(false);
+const defaultCrewForm = () => ({
+    pin: '',
+    nik: '',
+    nama: '',
+    jabatan_id: '',
+    nama_bank: '',
+    no_rekening: '',
+    nama_pemilik_rekening: '',
+    tgl_hired: todayStr(),
+    gaji_pokok: 0,
+    pph: 0,
+    tempat_lahir: '',
+    tgl_lahir: '',
+    alamat: '',
+    no_hp: '',
+    agama: '',
+    pendidikan_terakhir: '',
+    status_pernikahan: '',
+    nama_pasangan: '',
+    anak_1: '',
+    anak_2: '',
+    anak_3: '',
+    anak_4: '',
+    anak_5: '',
+    jenis_kelamin: '',
+    status_pajak: '',
+    kontak_emergency: '',
+    nama_kontak_emergency: '',
+    hubungan_emergency: '',
+    no_bpjs_tk: '',
+    no_bpjs_kes: '',
+    kode_bpjs_tk: '',
+});
+const crewForm = reactive(defaultCrewForm());
 
 // Armada state
 const editingArmadaId = ref(null);
@@ -2010,12 +2253,35 @@ function editCrew(c) {
         tgl_hired: c.tgl_hired || '',
         gaji_pokok: Number(c.gaji_pokok || 0),
         pph: Number(c.pph || 0),
+        tempat_lahir: c.tempat_lahir || '',
+        tgl_lahir: c.tgl_lahir || '',
+        alamat: c.alamat || '',
+        no_hp: c.no_hp || '',
+        agama: c.agama || '',
+        pendidikan_terakhir: c.pendidikan_terakhir || '',
+        status_pernikahan: c.status_pernikahan || '',
+        nama_pasangan: c.nama_pasangan || '',
+        anak_1: c.anak_1 || '',
+        anak_2: c.anak_2 || '',
+        anak_3: c.anak_3 || '',
+        anak_4: c.anak_4 || '',
+        anak_5: c.anak_5 || '',
+        jenis_kelamin: c.jenis_kelamin || '',
+        status_pajak: c.status_pajak || '',
+        kontak_emergency: c.kontak_emergency || '',
+        nama_kontak_emergency: c.nama_kontak_emergency || '',
+        hubungan_emergency: c.hubungan_emergency || '',
+        no_bpjs_tk: c.no_bpjs_tk || '',
+        no_bpjs_kes: c.no_bpjs_kes || '',
+        kode_bpjs_tk: c.kode_bpjs_tk || '',
     });
+    showBiodataFields.value = true;
     scrollToForm(crewFormRef);
 }
 function resetCrewForm() {
     editingCrewId.value = null;
-    Object.assign(crewForm, { pin: '', nik: '', nama: '', jabatan_id: '', nama_bank: '', no_rekening: '', nama_pemilik_rekening: '', tgl_hired: todayStr(), gaji_pokok: 0, pph: 0 });
+    Object.assign(crewForm, defaultCrewForm());
+    showBiodataFields.value = false;
 }
 async function createJabatanInline(nama) {
     notice.value = '';
