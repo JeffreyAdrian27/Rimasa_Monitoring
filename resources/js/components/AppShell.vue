@@ -377,13 +377,13 @@
         >
             <div
                 v-if="mobileOpen"
-                class="fixed inset-0 z-30 bg-slate-950/60 lg:hidden"
+                class="fixed inset-0 z-[35] bg-slate-950/60 lg:hidden"
                 @click="mobileOpen = false"
             />
         </transition>
 
         <!-- Main content -->
-        <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden transition-all duration-300">
+        <div class="flex-1 flex flex-col min-w-0 overflow-x-clip transition-all duration-300">
             <header class="no-print h-14 sm:h-16 bg-white border-b border-slate-200 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sticky top-0 z-30">
                 <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                     <!-- Animated Hamburger (appears smoothly only when sidebar is closed) -->
@@ -434,7 +434,7 @@
                 >
                     <div
                         v-if="loadingState.isLoading"
-                        class="no-print fixed inset-0 top-14 sm:top-16 z-30 bg-white/75 backdrop-blur-[2px] flex items-center justify-center transition-all duration-300"
+                        class="no-print fixed inset-0 top-14 sm:top-16 z-20 bg-white/75 backdrop-blur-[2px] flex items-center justify-center transition-all duration-300"
                         :class="desktopOpen ? 'lg:left-64' : 'lg:left-0'"
                         role="status"
                         aria-label="Loading"
