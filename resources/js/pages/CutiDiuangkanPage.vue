@@ -65,11 +65,11 @@
                     />
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Filter Armada / Kapal</label>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
                     <SearchableSelect
                         v-model="pickerArmadaFilter"
                         :options="armadaOptions"
-                        placeholder="Semua Armada"
+                        placeholder="Semua Armada / HO"
                         :empty-value="0"
                     />
                 </div>
@@ -317,11 +317,11 @@
                         </select>
                     </div>
                     <div class="w-full sm:w-auto sm:min-w-[190px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / Kapal</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
                         <SearchableSelect
                             v-model="subArmadaFilter"
                             :options="armadaOptions"
-                            placeholder="Semua Armada"
+                            placeholder="Semua Armada / HO"
                             :empty-value="0"
                             compact
                         />
@@ -570,15 +570,18 @@ function formatTanggalId(dateStr) {
     return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
-const armadaOptions = computed(() =>
-    armadaList.value.map((a) => ({ value: a.id, label: a.nama || a.kode }))
-);
+const armadaOptions = computed(() => [
+    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
+    ...armadaList.value.map((a) => ({ value: a.id, label: a.nama || a.kode })),
+]);
 
 // --- Bagian 1: Picker Crew Calon Pengajuan ---
 const basePickerRows = computed(() => {
     const q = pickerSearch.value.trim().toLowerCase();
     return rows.value.filter((r) => {
-        if (pickerArmadaFilter.value && Number(r.armada_id || 0) !== Number(pickerArmadaFilter.value)) {
+        if (Number(pickerArmadaFilter.value) === -1) {
+            if (r.armada_id) return false;
+        } else if (pickerArmadaFilter.value && Number(r.armada_id || 0) !== Number(pickerArmadaFilter.value)) {
             return false;
         }
         if (!q) return true;
@@ -669,7 +672,9 @@ const filteredSubmissions = computed(() => {
             if (subTanggalFilter.value && s.tanggal_pengajuan !== subTanggalFilter.value) {
                 return false;
             }
-            if (subArmadaFilter.value && Number(s.armada_id || 0) !== Number(subArmadaFilter.value)) {
+            if (Number(subArmadaFilter.value) === -1) {
+                if (s.armada_id) return false;
+            } else if (subArmadaFilter.value && Number(s.armada_id || 0) !== Number(subArmadaFilter.value)) {
                 return false;
             }
             if (!q) return true;
@@ -756,7 +761,7 @@ async function exportExcelSmart() {
     const target = selectedSubmissionRows.value.length > 0 ? selectedSubmissionRows.value : filteredSubmissions.value;
     if (!target.length) return;
     const arm = armadaList.value.find((a) => Number(a.id) === Number(subArmadaFilter.value));
-    const armadaLabel = arm ? (arm.nama || arm.kode).toUpperCase() : 'SEMUA ARMADA';
+    const armadaLabel = Number(subArmadaFilter.value) === -1 ? 'HO' : arm ? (arm.nama || arm.kode).toUpperCase() : 'SEMUA ARMADA';
     const tglLabel = subTanggalFilter.value || (target.length === 1 ? target[0].tanggal_pengajuan : '');
     const suffix = selectedSubmissionRows.value.length > 0 ? '-terpilih' : '';
     const { exportCutiDiuangkanXlsx } = await import('@/utils/payrollExcel');

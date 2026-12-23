@@ -68,11 +68,15 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
     Route::delete('/proyek-status/{proyekStatus}', [CrewController::class, 'destroyProyekStatus'])
         ->middleware('permission:master_proyek,delete');
 
-    // Absensi Harian, Dashboard Matriks Crew, Acc Absensi & Mutasi
+    // Absensi Harian, Dashboard Matriks Crew, Acc Absensi, Delete Absensi & Mutasi
     Route::get('/absensi/matrix', [AbsensiController::class, 'matrix'])
         ->middleware('permission:dashboard_crew,view');
     Route::get('/absensi/acc-list', [AbsensiController::class, 'accList'])
         ->middleware('permission:acc_absensi,view');
+    Route::get('/absensi/delete-list', [AbsensiController::class, 'deleteList'])
+        ->middleware('permission:delete_absensi,view');
+    Route::post('/absensi/bulk-delete', [AbsensiController::class, 'bulkDelete'])
+        ->middleware('permission:delete_absensi,delete');
     Route::get('/absensi', [AbsensiController::class, 'index'])
         ->middleware('permission:absensi_harian,view');
     Route::post('/absensi/batch', [AbsensiController::class, 'storeBatch'])

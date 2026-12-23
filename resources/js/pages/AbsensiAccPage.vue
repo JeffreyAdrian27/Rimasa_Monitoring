@@ -44,11 +44,11 @@
                     <input v-model="filters.end_date" @change="load" type="date" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
                 </div>
                 <div class="min-w-[180px]">
-                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Filter Armada</label>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Armada / HO</label>
                     <SearchableSelect
                         v-model="filters.armada_id"
                         :options="armadaOptions"
-                        placeholder="Semua Armada"
+                        placeholder="Semua Armada / HO"
                         :empty-value="0"
                         compact
                         @change="load"
@@ -210,9 +210,10 @@ const selectedIds = ref([]);
 const notice = ref('');
 const errorMsg = ref('');
 
-const armadaOptions = computed(() =>
-    armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' }))
-);
+const armadaOptions = computed(() => [
+    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
+    ...armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' })),
+]);
 
 const pendingRows = computed(() => records.value.filter((r) => !r.is_approved));
 const allPendingSelected = computed(

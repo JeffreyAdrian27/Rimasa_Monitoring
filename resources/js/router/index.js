@@ -8,6 +8,7 @@ import CrewPage from '@/pages/CrewPage.vue';
 import ArmadaPosisiPage from '@/pages/ArmadaPosisiPage.vue';
 import AbsensiPage from '@/pages/AbsensiPage.vue';
 import AbsensiAccPage from '@/pages/AbsensiAccPage.vue';
+import AbsensiDeletePage from '@/pages/AbsensiDeletePage.vue';
 import PayrollPage from '@/pages/PayrollPage.vue';
 import CutiDiuangkanPage from '@/pages/CutiDiuangkanPage.vue';
 import ResignSettlementPage from '@/pages/ResignSettlementPage.vue';
@@ -24,6 +25,7 @@ const routes = [
     { path: '/crew', name: 'crew', component: CrewPage, props: { section: 'crew' }, meta: { pageKey: 'master_crew' } },
     { path: '/absensi', name: 'absensi', component: AbsensiPage, meta: { pageKey: 'absensi_harian' } },
     { path: '/absensi/acc', name: 'absensi-acc', component: AbsensiAccPage, meta: { pageKey: 'acc_absensi' } },
+    { path: '/absensi/delete', name: 'absensi-delete', component: AbsensiDeletePage, meta: { pageKey: 'delete_absensi', title: 'Delete Absensi' } },
     { path: '/armada', name: 'armada', component: CrewPage, props: { section: 'armada' }, meta: { pageKey: 'master_armada' } },
     { path: '/armada/posisi', name: 'armada-posisi', component: ArmadaPosisiPage, meta: { pageKey: 'posisi_armada' } },
     { path: '/proyek', name: 'proyek', component: CrewPage, props: { section: 'proyek' }, meta: { pageKey: 'master_proyek' } },

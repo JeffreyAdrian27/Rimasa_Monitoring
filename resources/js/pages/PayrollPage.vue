@@ -185,11 +185,11 @@
                         />
                     </div>
                     <div class="w-full sm:w-auto sm:min-w-[200px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
                         <SearchableSelect
                             v-model="rekapArmadaFilter"
                             :options="armadaFilterOptions"
-                            placeholder="Semua Armada"
+                            placeholder="Semua Armada / HO"
                             :empty-value="0"
                             compact
                         />
@@ -442,11 +442,11 @@
                         />
                     </div>
                     <div class="w-full sm:w-auto sm:min-w-[200px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
                         <SearchableSelect
                             v-model="rekapArmadaFilter"
                             :options="armadaFilterOptions"
-                            placeholder="Semua Armada"
+                            placeholder="Semua Armada / HO"
                             :empty-value="0"
                             compact
                         />
@@ -2314,6 +2314,7 @@ function formatPeriodeRangeId(periode) {
 }
 function selectedRekapArmadaTitle() {
     if (!rekapArmadaFilter.value) return '';
+    if (Number(rekapArmadaFilter.value) === -1) return 'HO';
     const arm = armadaList.value.find((a) => Number(a.id) === Number(rekapArmadaFilter.value));
     return arm ? (arm.nama || arm.kode || '') : '';
 }
@@ -2512,7 +2513,12 @@ const filteredRekapSlips = computed(() => {
     const q = rekapSearch.value.trim().toLowerCase();
     return slipsByPeriode.value
         .filter((s) => {
-            if (rekapArmadaFilter.value && Number(s.crew?.armada_id || 0) !== Number(rekapArmadaFilter.value)) {
+            if (Number(rekapArmadaFilter.value) === -1) {
+                const isHoSlip =
+                    !s.crew?.armada_id ||
+                    (s.details || []).some((d) => /^Upah Harian HO/i.test(String(d.komponen || '')));
+                if (!isHoSlip) return false;
+            } else if (rekapArmadaFilter.value && Number(s.crew?.armada_id || 0) !== Number(rekapArmadaFilter.value)) {
                 return false;
             }
             if (!q) return true;
@@ -2954,15 +2960,18 @@ const uangMakanForm = reactive({
     keterangan: '',
 });
 
-const armadaFilterOptions = computed(() =>
-    armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' }))
-);
+const armadaFilterOptions = computed(() => [
+    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
+    ...armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' })),
+]);
 
 const filteredUangMakanPickerCrews = computed(() => {
     const q = uangMakanCrewSearch.value.trim().toLowerCase();
     return crewSettings.value.filter((c) => {
         if (uangMakanOnlySelected.value && !uangMakanForm.crew_ids.includes(c.id)) return false;
-        if (uangMakanArmadaFilter.value && c.armada_id !== uangMakanArmadaFilter.value) return false;
+        if (Number(uangMakanArmadaFilter.value) === -1) {
+            if (c.armada_id) return false;
+        } else if (uangMakanArmadaFilter.value && c.armada_id !== uangMakanArmadaFilter.value) return false;
         if (
             q &&
             !(c.nama || '').toLowerCase().includes(q) &&
@@ -3085,7 +3094,9 @@ const filteredBpjsPickerCrews = computed(() => {
     const q = bpjsPickerSearch.value.trim().toLowerCase();
     return crewSettings.value.filter((c) => {
         if (bpjsOnlySelected.value && !bpjsForm.crew_ids.includes(c.id)) return false;
-        if (bpjsArmadaFilter.value && c.armada_id !== bpjsArmadaFilter.value) return false;
+        if (Number(bpjsArmadaFilter.value) === -1) {
+            if (c.armada_id) return false;
+        } else if (bpjsArmadaFilter.value && c.armada_id !== bpjsArmadaFilter.value) return false;
         if (
             q &&
             !(c.nama || '').toLowerCase().includes(q) &&

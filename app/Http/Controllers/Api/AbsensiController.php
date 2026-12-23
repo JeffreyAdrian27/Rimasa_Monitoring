@@ -432,7 +432,11 @@ class AbsensiController extends Controller
         $baseQuery = AbsensiHarian::with(['crew.jabatan', 'armada', 'proyekStatus', 'inputUser:id,name', 'approvedUser:id,name'])
             ->whereBetween('tanggal', [$startDate, $endDate]);
 
-        if ($armadaId > 0) {
+        if ($armadaId === -1) {
+            $baseQuery->where(function ($q) {
+                $q->whereNull('armada_id')->orWhere('status_kehadiran', 'ho');
+            });
+        } elseif ($armadaId > 0) {
             $baseQuery->where('armada_id', $armadaId);
         }
 
@@ -467,7 +471,7 @@ class AbsensiController extends Controller
             'tanggal' => ['nullable', 'date'],
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date'],
-            'armada_id' => ['nullable', 'exists:armada,id'],
+            'armada_id' => ['nullable', 'integer'],
         ]);
 
         $query = AbsensiHarian::where('is_approved', false);
@@ -482,8 +486,12 @@ class AbsensiController extends Controller
             return response()->json(['message' => 'Pilih data atau rentang tanggal yang akan di-approve.'], 422);
         }
 
-        if (! empty($data['armada_id'])) {
-            $query->where('armada_id', $data['armada_id']);
+        if (isset($data['armada_id']) && (int) $data['armada_id'] === -1) {
+            $query->where(function ($q) {
+                $q->whereNull('armada_id')->orWhere('status_kehadiran', 'ho');
+            });
+        } elseif (! empty($data['armada_id']) && (int) $data['armada_id'] > 0) {
+            $query->where('armada_id', (int) $data['armada_id']);
         }
 
         $affectedCrewIds = (clone $query)->pluck('crew_id')->unique()->values()->all();
@@ -531,6 +539,136 @@ class AbsensiController extends Controller
         AuditLog::record('reject_absensi', 'absensi', 'AbsensiHarian', $id);
 
         return response()->json(['message' => 'Data absensi ditolak dan dikembalikan untuk diinput ulang.']);
+    }
+
+    public function deleteList(Request $request): JsonResponse
+    {
+        $startDate = $request->string('start_date', now()->subDays(7)->toDateString())->toString();
+        $endDate = $request->string('end_date', now()->addDays(7)->toDateString())->toString();
+        $armadaId = $request->integer('armada_id');
+        $status = $request->string('status', 'all')->toString(); // all, pending, approved
+        $search = trim($request->string('search', '')->toString());
+
+        $baseQuery = AbsensiHarian::with(['crew.jabatan', 'armada', 'proyekStatus', 'inputUser:id,name', 'approvedUser:id,name'])
+            ->whereBetween('tanggal', [$startDate, $endDate]);
+
+        if ($armadaId === -1) {
+            $baseQuery->where(function ($q) {
+                $q->whereNull('armada_id')->orWhere('status_kehadiran', 'ho');
+            });
+        } elseif ($armadaId > 0) {
+            $baseQuery->where('armada_id', $armadaId);
+        }
+
+        if ($search !== '') {
+            $baseQuery->whereHas('crew', function ($q) use ($search) {
+                $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('pin', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            });
+        }
+
+        $pendingCount = (clone $baseQuery)->where('is_approved', false)->count();
+        $approvedCount = (clone $baseQuery)->where('is_approved', true)->count();
+
+        $listQuery = clone $baseQuery;
+        if ($status === 'pending') {
+            $listQuery->where('is_approved', false);
+        } elseif ($status === 'approved') {
+            $listQuery->where('is_approved', true);
+        }
+
+        $records = $listQuery->orderByDesc('tanggal')->orderBy('armada_id')->orderBy('crew_id')->get();
+
+        return response()->json([
+            'records' => $records,
+            'counts' => [
+                'pending' => $pendingCount,
+                'approved' => $approvedCount,
+                'all' => $pendingCount + $approvedCount,
+            ],
+            'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(),
+        ]);
+    }
+
+    public function bulkDelete(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['nullable', 'array'],
+            'ids.*' => ['integer', 'exists:absensi_harian,id'],
+            'delete_all_filtered' => ['nullable', 'boolean'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'armada_id' => ['nullable', 'integer'],
+            'status' => ['nullable', 'in:all,pending,approved'],
+            'search' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $query = AbsensiHarian::query();
+
+        if (! empty($data['ids'])) {
+            $query->whereIn('id', $data['ids']);
+        } elseif (! empty($data['delete_all_filtered']) && ! empty($data['start_date']) && ! empty($data['end_date'])) {
+            $query->whereBetween('tanggal', [$data['start_date'], $data['end_date']]);
+
+            $armadaId = (int) ($data['armada_id'] ?? 0);
+            if ($armadaId === -1) {
+                $query->where(function ($q) {
+                    $q->whereNull('armada_id')->orWhere('status_kehadiran', 'ho');
+                });
+            } elseif ($armadaId > 0) {
+                $query->where('armada_id', $armadaId);
+            }
+
+            $status = $data['status'] ?? 'all';
+            if ($status === 'pending') {
+                $query->where('is_approved', false);
+            } elseif ($status === 'approved') {
+                $query->where('is_approved', true);
+            }
+
+            $search = trim((string) ($data['search'] ?? ''));
+            if ($search !== '') {
+                $query->whereHas('crew', function ($q) use ($search) {
+                    $q->where('nama', 'like', "%{$search}%")
+                        ->orWhere('pin', 'like', "%{$search}%")
+                        ->orWhere('nik', 'like', "%{$search}%");
+                });
+            }
+        } else {
+            return response()->json(['message' => 'Pilih data absensi yang akan dihapus.'], 422);
+        }
+
+        $affectedCrewIds = (clone $query)->pluck('crew_id')->unique()->values()->all();
+        $deletedCount = (clone $query)->count();
+
+        if ($deletedCount === 0) {
+            return response()->json(['message' => 'Tidak ada data absensi yang cocok untuk dihapus.'], 422);
+        }
+
+        $query->delete();
+
+        foreach ($affectedCrewIds as $crewId) {
+            $this->syncCrewPositionFromLatestAbsensi((int) $crewId);
+        }
+
+        if (! empty($affectedCrewIds)) {
+            PayrollController::recalculateOpenGeneratedPeriodes($affectedCrewIds);
+        }
+
+        AuditLog::record('delete_absensi', 'absensi', 'AbsensiHarian', 'bulk', null, [
+            'deleted_rows' => $deletedCount,
+            'affected_crews' => count($affectedCrewIds),
+            'start_date' => $data['start_date'] ?? null,
+            'end_date' => $data['end_date'] ?? null,
+            'armada_id' => $data['armada_id'] ?? null,
+            'status' => $data['status'] ?? null,
+        ]);
+
+        return response()->json([
+            'message' => "{$deletedCount} data absensi berhasil dihapus. Periode cut off yang masih terbuka otomatis dihitung ulang.",
+            'deleted' => $deletedCount,
+        ]);
     }
 
     public function storeMutasi(Request $request): JsonResponse
