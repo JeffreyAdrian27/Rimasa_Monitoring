@@ -1633,3 +1633,139 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 }
+
+
+export async function exportMasterCrewXlsx(crewList, filename = 'master-data-crew.xlsx', includeSensitive = false) {
+    if (!crewList || !crewList.length) return;
+
+    const formatTanggalId = (dateStr) => {
+        if (!dateStr) return '-';
+        const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return String(dateStr);
+        return `${m[3]}-${m[2]}-${m[1]}`;
+    };
+
+    const allCols = [
+        { header: 'No', key: 'no', width: 6, align: 'center', type: 'int' },
+        { header: 'PIN', key: 'pin', width: 12, align: 'center', type: 'text' },
+        { header: 'NIK', key: 'nik', width: 22, align: 'left', type: 'text' },
+        { header: 'Nama Karyawan', key: 'nama', width: 28, align: 'left', type: 'text' },
+        { header: 'Jabatan', key: 'jabatan', width: 22, align: 'left', type: 'text' },
+        { header: 'Armada', key: 'armada', width: 20, align: 'left', type: 'text' },
+        { header: 'Tgl Join', key: 'tgl_join', width: 15, align: 'center', type: 'text' },
+        { header: 'Nama Bank', key: 'nama_bank', width: 14, align: 'center', type: 'text' },
+        { header: 'Nomor Rekening', key: 'no_rekening', width: 22, align: 'left', type: 'text' },
+        { header: 'Nama Pemilik Rekening', key: 'nama_pemilik_rekening', width: 28, align: 'left', type: 'text' },
+        ...(includeSensitive
+            ? [
+                  { header: 'Gaji Pokok (Rp)', key: 'gaji_pokok', width: 18, align: 'right', type: 'currency' },
+                  { header: 'PPh (Rp)', key: 'pph', width: 15, align: 'right', type: 'currency' },
+              ]
+            : []),
+        { header: 'Status', key: 'status', width: 18, align: 'center', type: 'text' },
+    ];
+
+    const totalColCount = allCols.length;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Rimasa Monitoring';
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet('Master Crew', {
+        views: [{ state: 'frozen', xSplit: 4, ySplit: 4 }],
+        pageSetup: {
+            orientation: 'landscape',
+            paperSize: 9,
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 0,
+        },
+    });
+
+    ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
+
+    // Row 1: Title
+    ws.mergeCells(1, 1, 1, totalColCount);
+    const titleCell = ws.getCell(1, 1);
+    titleCell.value = 'MASTER DATA CREW';
+    titleCell.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
+
+    // Row 2: Metadata
+    ws.mergeCells(2, 1, 2, totalColCount);
+    const metaCell = ws.getCell(2, 1);
+    metaCell.value = `Jumlah Crew: ${crewList.length}   |   Dicetak: ${formatNow()}`;
+    metaCell.font = { name: FONT_NAME, size: 11, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 22;
+
+    // Row 3: Spacer
+    ws.getRow(3).height = 8;
+
+    // Row 4: Header
+    const headerRow = ws.getRow(4);
+    headerRow.height = 40;
+    allCols.forEach((col, idx) => {
+        const cell = headerRow.getCell(idx + 1);
+        cell.value = col.header;
+        cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = HEADER_BORDER;
+    });
+
+    const dataStartRow = 5;
+
+    crewList.forEach((c, idx) => {
+        const statusText = c.is_active
+            ? 'Aktif'
+            : c.tgl_resign
+                ? `Resign (${formatTanggalId(c.tgl_resign)})`
+                : 'Not Recruited';
+
+        const rowValues = {
+            no: idx + 1,
+            pin: String(c.pin || '-'),
+            nik: String(c.nik || '-'),
+            nama: c.nama || '-',
+            jabatan: String(c.jabatan || '-').toUpperCase(),
+            armada: c.armada_nama || c.armada_kode || 'Rumah / HO',
+            tgl_join: formatTanggalId(c.tgl_hired),
+            nama_bank: c.nama_bank || '-',
+            no_rekening: String(c.no_rekening || '-'),
+            nama_pemilik_rekening: c.nama_pemilik_rekening || '-',
+            status: statusText,
+        };
+        if (includeSensitive) {
+            rowValues.gaji_pokok = Number(c.gaji_pokok || 0);
+            rowValues.pph = Number(c.pph || 0);
+        }
+
+        const excelRow = ws.addRow(rowValues);
+        excelRow.height = 26;
+
+        allCols.forEach((col, cIdx) => {
+            const cell = excelRow.getCell(cIdx + 1);
+            cell.border = THIN_BORDER;
+            cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: col.key === 'nama', color: { argb: BLACK } };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
+            if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
+            else if (col.key === 'pin' || col.key === 'nik' || col.key === 'no_rekening') cell.numFmt = '@';
+        });
+    });
+
+    const dataEndRow = dataStartRow + crewList.length - 1;
+    autoFitColumns(ws, allCols, 4, dataStartRow, dataEndRow + 1);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}

@@ -208,6 +208,15 @@
                         Reset
                     </button>
                     <button
+                        type="button"
+                        @click="exportMasterCrewExcel"
+                        :disabled="filteredCrews.length === 0"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-50 text-emerald-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        <Download class="w-3.5 h-3.5" />
+                        Export Excel ({{ filteredCrews.length }})
+                    </button>
+                    <button
                         v-if="authStore.can('master_crew', 'edit')"
                         type="button"
                         @click="openJabatanRulesModal"
@@ -1890,6 +1899,16 @@ function closeTagihanHistory() {
     tagihanModalOpen.value = false;
     tagihanData.value = null;
     tagihanError.value = '';
+}
+
+async function exportMasterCrewExcel() {
+    if (!filteredCrews.value.length) return;
+    const { exportMasterCrewXlsx } = await import('@/utils/payrollExcel');
+    await exportMasterCrewXlsx(
+        filteredCrews.value,
+        `master-crew-${todayStr()}.xlsx`,
+        canViewSensitive.value
+    );
 }
 
 // Crew state
