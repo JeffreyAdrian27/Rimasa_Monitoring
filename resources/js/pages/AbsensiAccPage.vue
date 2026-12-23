@@ -54,6 +54,14 @@
                         @change="load"
                     />
                 </div>
+                <button
+                    v-if="filters.start_date || filters.end_date"
+                    type="button"
+                    @click="clearDates"
+                    class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                    Reset Tanggal
+                </button>
             </div>
 
             <div class="flex gap-1.5">
@@ -188,17 +196,9 @@ import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
-const today = new Date();
-const fmt = (d) => d.toISOString().slice(0, 10);
-const addDays = (d, n) => {
-    const c = new Date(d);
-    c.setDate(c.getDate() + n);
-    return c;
-};
-
 const filters = reactive({
-    start_date: fmt(addDays(today, -7)),
-    end_date: fmt(addDays(today, 7)),
+    start_date: '',
+    end_date: '',
     armada_id: 0,
     status: 'pending',
 });
@@ -229,14 +229,20 @@ function setStatus(s) {
     load();
 }
 
+function clearDates() {
+    filters.start_date = '';
+    filters.end_date = '';
+    load();
+}
+
 async function load() {
     selectedIds.value = [];
     const params = new URLSearchParams({
-        start_date: filters.start_date,
-        end_date: filters.end_date,
         armada_id: String(filters.armada_id || 0),
         status: filters.status,
     });
+    if (filters.start_date) params.set('start_date', filters.start_date);
+    if (filters.end_date) params.set('end_date', filters.end_date);
     const res = await apiRequest(`/api/absensi/acc-list?${params.toString()}`);
     records.value = res.records || [];
     armadaList.value = res.armada || [];
@@ -253,10 +259,11 @@ async function approveSelected() {
 }
 
 async function approveAllFiltered() {
-    if (!window.confirm(`Approve seluruh ${counts.pending} data absensi yang menunggu Acc pada rentang ini?`)) return;
+    if (!window.confirm(`Approve seluruh ${counts.pending} data absensi yang menunggu Acc pada filter ini?`)) return;
     await runApprove({
-        start_date: filters.start_date,
-        end_date: filters.end_date,
+        approve_all: true,
+        start_date: filters.start_date || null,
+        end_date: filters.end_date || null,
         armada_id: filters.armada_id || null,
     });
 }

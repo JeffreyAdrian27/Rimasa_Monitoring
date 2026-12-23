@@ -424,13 +424,20 @@ class AbsensiController extends Controller
 
     public function accList(Request $request): JsonResponse
     {
-        $startDate = $request->string('start_date', now()->subDays(7)->toDateString())->toString();
-        $endDate = $request->string('end_date', now()->addDays(7)->toDateString())->toString();
+        $startDate = trim($request->string('start_date', '')->toString());
+        $endDate = trim($request->string('end_date', '')->toString());
         $armadaId = $request->integer('armada_id');
         $status = $request->string('status', 'pending')->toString(); // pending, approved, all
 
-        $baseQuery = AbsensiHarian::with(['crew.jabatan', 'armada', 'proyekStatus', 'inputUser:id,name', 'approvedUser:id,name'])
-            ->whereBetween('tanggal', [$startDate, $endDate]);
+        $baseQuery = AbsensiHarian::with(['crew.jabatan', 'armada', 'proyekStatus', 'inputUser:id,name', 'approvedUser:id,name']);
+
+        if ($startDate !== '' && $endDate !== '') {
+            $baseQuery->whereBetween('tanggal', [$startDate, $endDate]);
+        } elseif ($startDate !== '') {
+            $baseQuery->whereDate('tanggal', '>=', $startDate);
+        } elseif ($endDate !== '') {
+            $baseQuery->whereDate('tanggal', '<=', $endDate);
+        }
 
         if ($armadaId === -1) {
             $baseQuery->where(function ($q) {
@@ -472,6 +479,7 @@ class AbsensiController extends Controller
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date'],
             'armada_id' => ['nullable', 'integer'],
+            'approve_all' => ['nullable', 'boolean'],
         ]);
 
         $query = AbsensiHarian::where('is_approved', false);
@@ -480,8 +488,14 @@ class AbsensiController extends Controller
             $query->whereIn('id', $data['ids']);
         } elseif (! empty($data['tanggal'])) {
             $query->whereDate('tanggal', $data['tanggal']);
-        } elseif (! empty($data['start_date']) && ! empty($data['end_date'])) {
-            $query->whereBetween('tanggal', [$data['start_date'], $data['end_date']]);
+        } elseif (! empty($data['start_date']) || ! empty($data['end_date']) || ! empty($data['approve_all'])) {
+            if (! empty($data['start_date']) && ! empty($data['end_date'])) {
+                $query->whereBetween('tanggal', [$data['start_date'], $data['end_date']]);
+            } elseif (! empty($data['start_date'])) {
+                $query->whereDate('tanggal', '>=', $data['start_date']);
+            } elseif (! empty($data['end_date'])) {
+                $query->whereDate('tanggal', '<=', $data['end_date']);
+            }
         } else {
             return response()->json(['message' => 'Pilih data atau rentang tanggal yang akan di-approve.'], 422);
         }
