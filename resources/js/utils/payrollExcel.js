@@ -369,7 +369,6 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Rekap Detail Gaji', {
-        views: [{ state: 'frozen', xSplit: 3, ySplit: 7 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9, // A4
@@ -721,7 +720,6 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Rekap Tunjangan', {
-        views: [{ state: 'frozen', xSplit: 3, ySplit: 7 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9,
@@ -968,7 +966,6 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Rekap Uang Makan', {
-        views: [{ state: 'frozen', xSplit: 4, ySplit: 5 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9,
@@ -1246,7 +1243,6 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Rekap Gaji Karyawan Resign', {
-        views: [{ state: 'frozen', xSplit: 3, ySplit: 6 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9,
@@ -1494,7 +1490,6 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Cuti Diuangkan', {
-        views: [{ state: 'frozen', xSplit: 3, ySplit: 6 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9,
@@ -1727,7 +1722,6 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
     wb.created = new Date();
 
     const ws = wb.addWorksheet('Master Crew', {
-        views: [{ state: 'frozen', xSplit: 4, ySplit: 4 }],
         pageSetup: {
             orientation: 'landscape',
             paperSize: 9,
