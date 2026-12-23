@@ -79,6 +79,7 @@
                         <option value="hadir">Hadir di Proyek</option>
                         <option value="standby">Standby (STB)</option>
                         <option value="alfa">Alfa (A)</option>
+                        <option value="sakit">Sakit (SKT)</option>
                         <option value="cuti">Cuti (C)</option>
                         <option value="ho">HO</option>
                     </select>
@@ -307,6 +308,7 @@ function statusLabel(s) {
         hadir: 'Hadir di Proyek',
         standby: 'Standby (STB)',
         alfa: 'Alfa',
+        sakit: 'Sakit (SKT)',
         cuti: 'Cuti',
         rumah: 'Rumah',
         ho: 'HO',

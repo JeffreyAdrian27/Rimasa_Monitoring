@@ -79,6 +79,7 @@
             </span>
             <span class="px-2 py-0.5 rounded font-semibold bg-amber-100 text-amber-800">STB = Standby</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-rose-100 text-rose-800">A = Alfa</span>
+            <span class="px-2 py-0.5 rounded font-semibold bg-orange-100 text-orange-800">SKT = Sakit</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-purple-100 text-purple-800">C = Cuti</span>
             <span class="px-2 py-0.5 rounded font-semibold bg-indigo-100 text-indigo-800">HO = Head Office</span>
             <span class="ml-auto text-slate-400">Titik hijau = Approved</span>
@@ -224,6 +225,7 @@ function applyPresetMonth() {
 function cellStyle(cell) {
     if (cell.status === 'standby') return 'bg-amber-100 text-amber-800';
     if (cell.status === 'alfa') return 'bg-rose-100 text-rose-800';
+    if (cell.status === 'sakit') return 'bg-orange-100 text-orange-800';
     if (cell.status === 'cuti') return 'bg-purple-100 text-purple-800';
     if (cell.status === 'rumah') return 'bg-slate-200 text-slate-700';
     if (cell.status === 'ho') return 'bg-indigo-100 text-indigo-800';

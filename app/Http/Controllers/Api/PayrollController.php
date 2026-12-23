@@ -1059,7 +1059,7 @@ class PayrollController extends Controller
                 ->whereDate('tanggal', '>=', $mulaiStr)
                 ->whereDate('tanggal', '<=', $selesaiStr)
                 ->where('is_approved', true)
-                ->where('status_kehadiran', 'alfa')
+                ->whereIn('status_kehadiran', ['alfa', 'sakit'])
                 ->count();
 
             $quota = $crew->leaveQuotaForDate($periode->tanggal_selesai);

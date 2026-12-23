@@ -150,7 +150,7 @@ class AbsensiController extends Controller
             'armada_id' => ['nullable', 'exists:armada,id'],
             'proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'lokasi' => ['nullable', 'string', 'max:120'],
-            'status_kehadiran' => ['required', 'in:hadir,standby,alfa,cuti,rumah,ho'],
+            'status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,cuti,rumah,ho'],
         ]);
 
         $start = Carbon::parse($data['start_date'])->startOfDay();
@@ -269,6 +269,7 @@ class AbsensiController extends Controller
             return match ($status) {
                 'standby' => 'STB',
                 'alfa' => 'A',
+                'sakit' => 'SKT',
                 'cuti' => 'C',
                 'mutasi_out' => 'MO',
                 'mutasi_in' => 'MI',
@@ -376,7 +377,7 @@ class AbsensiController extends Controller
             'items.*.armada_id' => ['nullable', 'exists:armada,id'],
             'items.*.proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'items.*.lokasi' => ['nullable', 'string', 'max:120'],
-            'items.*.status_kehadiran' => ['required', 'in:hadir,standby,alfa,cuti,rumah,ho'],
+            'items.*.status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,cuti,rumah,ho'],
         ]);
 
         $user = $request->user();
