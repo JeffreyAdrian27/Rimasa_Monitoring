@@ -544,7 +544,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr v-for="k in paginatedKlaim" :key="k.id" class="hover:bg-slate-50">
-                                <td class="px-4 py-2.5 tabular-nums whitespace-nowrap">{{ k.tanggal_kejadian }}</td>
+                                <td class="px-4 py-2.5 tabular-nums whitespace-nowrap">{{ formatTanggalId(k.tanggal_kejadian) }}</td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">
                                     <div class="font-semibold text-slate-900">{{ k.armada?.kode }} — {{ k.armada?.nama }}</div>
                                     <div v-if="k.polis" class="text-[10px] text-slate-500">{{ k.polis.jenis_asuransi?.kode }} · {{ k.polis.no_polis || '-' }}</div>
@@ -2309,6 +2309,13 @@ function klaimBadgeClass(st) {
     if (st === 'menunggu_kelengkapan') return 'bg-orange-100 text-orange-800';
     if (st === 'survei_adjuster') return 'bg-indigo-100 text-indigo-700';
     return 'bg-amber-100 text-amber-700';
+}
+
+function formatTanggalId(val) {
+    if (!val) return '-';
+    const s = String(val).slice(0, 10);
+    const p = s.split('-');
+    return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : s;
 }
 
 function formatRupiah(val) {

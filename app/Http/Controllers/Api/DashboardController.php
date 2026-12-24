@@ -76,7 +76,7 @@ class DashboardController extends Controller
         }
 
         $belumAsuransi = $armadaAll
-            ->filter(fn (Armada $a) => ! isset($coveredArmadaIds[$a->id]) && ! isset($coveredCodes[strtoupper($a->kode)]))
+            ->filter(fn (Armada $a) => ($a->perlu_asuransi ?? true) && ! isset($coveredArmadaIds[$a->id]) && ! isset($coveredCodes[strtoupper($a->kode)]))
             ->map(function (Armada $a) {
                 $isCrane = strtoupper((string) $a->jenisAset?->kode) === 'CRN'
                     || strtolower((string) $a->jenisAset?->kategori) === 'crane';

@@ -220,7 +220,7 @@
                                             <span v-else class="font-semibold text-slate-900">{{ d.effective_berlaku_off || '-' }}</span>
                                         </div>
                                         <div v-if="d.tgl_endorse" class="text-[10px] text-sky-700 font-medium">
-                                            Endorse: {{ d.tgl_endorse }}
+                                            Endorse: {{ formatTanggalId(d.tgl_endorse) }}
                                         </div>
                                     </td>
                                     <td class="px-3.5 py-2.5 whitespace-nowrap">
@@ -1077,7 +1077,7 @@
                                 <div class="font-semibold text-slate-800 tabular-nums mt-0.5">
                                     {{ item.berlaku_on || '-' }} s/d {{ item.is_permanen ? 'Permanen' : item.effective_berlaku_off || '-' }}
                                 </div>
-                                <div v-if="item.tgl_endorse" class="text-[11px] text-sky-700">Endorse: {{ item.tgl_endorse }}</div>
+                                <div v-if="item.tgl_endorse" class="text-[11px] text-sky-700">Endorse: {{ formatTanggalId(item.tgl_endorse) }}</div>
                             </div>
                             <div>
                                 <div class="text-[10px] uppercase text-slate-400 font-semibold">No. PO &amp; Proses</div>
@@ -1129,6 +1129,12 @@
 </template>
 
 <script setup>
+function formatTanggalId(val) {
+    if (!val) return '-';
+    const s = String(val).slice(0, 10);
+    const p = s.split('-');
+    return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : s;
+}
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { ChevronDown, Download, Eye, GitBranchPlus, History, Pencil, Plus, ScanText, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next';

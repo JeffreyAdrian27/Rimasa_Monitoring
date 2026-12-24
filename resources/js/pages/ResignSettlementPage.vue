@@ -99,7 +99,7 @@
                         <div class="text-sm font-bold text-slate-900">{{ previewData.crew.nama }}</div>
                         <div class="text-xs text-slate-500">
                             NIK {{ previewData.crew.nik || '-' }} · {{ previewData.crew.jabatan || '-' }} · {{ previewData.crew.armada }}
-                            · Kerja {{ form.periode_mulai }} s/d {{ form.periode_selesai }} ({{ previewData.calculation.hari_kerja }} hr kerja)
+                            · Kerja {{ formatTanggalId(form.periode_mulai) }} s/d {{ formatTanggalId(form.periode_selesai) }} ({{ previewData.calculation.hari_kerja }} hr kerja)
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -288,10 +288,10 @@
                                 <div class="text-[11px] text-slate-500">
                                     <span class="font-mono">{{ s.crew?.nik || '-' }}</span> · {{ s.crew?.jabatan?.nama || '-' }}
                                 </div>
-                                <div class="text-[10px] text-rose-600 font-semibold mt-0.5 tabular-nums">Resign: {{ s.tanggal_resign }}</div>
+                                <div class="text-[10px] text-rose-600 font-semibold mt-0.5 tabular-nums">Resign: {{ formatTanggalId(s.tanggal_resign) }}</div>
                             </td>
                             <td class="px-4 py-3 tabular-nums whitespace-nowrap">
-                                <div class="font-medium text-slate-800">{{ s.periode_mulai }} s/d {{ s.periode_selesai }}</div>
+                                <div class="font-medium text-slate-800">{{ formatTanggalId(s.periode_mulai) }} s/d {{ formatTanggalId(s.periode_selesai) }}</div>
                                 <div class="text-[11px] text-slate-400">{{ s.hari_kerja }} hari kerja</div>
                             </td>
                             <td class="px-4 py-3 text-right tabular-nums font-medium text-emerald-700 whitespace-nowrap">
@@ -463,7 +463,7 @@
                             class="flex items-center justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg"
                         >
                             <div>
-                                <span class="font-mono text-slate-600">{{ p.tanggal }}</span>
+                                <span class="font-mono text-slate-600">{{ formatTanggalId(p.tanggal) }}</span>
                                 <span class="ml-1.5 font-medium text-slate-800">{{ p.metode }}</span>
                                 <span v-if="p.keterangan" class="text-slate-400 ml-1">· {{ p.keterangan }}</span>
                             </div>
@@ -762,6 +762,13 @@ function escapeHtml(val) {
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+}
+
+function formatTanggalId(val) {
+    if (!val) return '-';
+    const s = String(val).slice(0, 10);
+    const p = s.split('-');
+    return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : s;
 }
 
 function formatAngka(val) {

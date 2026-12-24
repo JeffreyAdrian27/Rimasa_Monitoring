@@ -87,8 +87,8 @@
                             <td class="px-4 py-2.5 font-medium text-sky-700">{{ a.lokasi || '-' }}</td>
                             <td class="px-4 py-2.5 text-xs tabular-nums text-slate-600">
                                 <span v-if="a.lokasi_mulai">
-                                    {{ a.lokasi_mulai }} s/d
-                                    <span v-if="a.lokasi_selesai">{{ a.lokasi_selesai }}</span>
+                                    {{ formatTanggalId(a.lokasi_mulai) }} s/d
+                                    <span v-if="a.lokasi_selesai">{{ formatTanggalId(a.lokasi_selesai) }}</span>
                                     <span v-else class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">Sekarang</span>
                                 </span>
                                 <span v-else class="text-slate-400">-</span>
@@ -147,9 +147,9 @@
                     <tbody class="divide-y divide-slate-100">
                         <tr v-for="h in filteredHistories" :key="h.id" class="hover:bg-slate-50">
                             <td class="px-4 py-2.5 font-semibold text-slate-900">{{ h.armada_kode }} — {{ h.armada_nama }}</td>
-                            <td class="px-4 py-2.5 tabular-nums font-medium">{{ h.tanggal_mulai }}</td>
+                            <td class="px-4 py-2.5 tabular-nums font-medium">{{ formatTanggalId(h.tanggal_mulai) }}</td>
                             <td class="px-4 py-2.5 tabular-nums">
-                                <span v-if="h.tanggal_selesai">{{ h.tanggal_selesai }}</span>
+                                <span v-if="h.tanggal_selesai">{{ formatTanggalId(h.tanggal_selesai) }}</span>
                                 <span v-else class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">Sekarang</span>
                             </td>
                             <td class="px-4 py-2.5 font-semibold text-slate-800">{{ h.lokasi }}</td>
@@ -171,6 +171,12 @@
 </template>
 
 <script setup>
+function formatTanggalId(val) {
+    if (!val) return '-';
+    const s = String(val).slice(0, 10);
+    const p = s.split('-');
+    return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : s;
+}
 import { computed, onMounted, reactive, ref } from 'vue';
 import { History, Navigation, Trash2 } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';

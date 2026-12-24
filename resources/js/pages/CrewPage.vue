@@ -406,7 +406,7 @@
                                     <div class="text-[11px] text-rose-600">PPh: {{ formatRupiah(c.pph || 0) }}</div>
                                 </td>
                                 <td class="px-4 py-2.5 text-xs font-medium text-slate-700 tabular-nums whitespace-nowrap">
-                                    {{ c.tgl_hired || '-' }}
+                                    {{ formatTanggalId(c.tgl_hired) }}
                                 </td>
                                 <td class="px-4 py-2.5 text-center whitespace-nowrap">
                                     <button
@@ -441,7 +441,7 @@
                                         <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">
                                             Resign
                                         </span>
-                                        <span class="text-[10px] text-slate-400 tabular-nums mt-0.5">{{ c.tgl_resign }}</span>
+                                        <span class="text-[10px] text-slate-400 tabular-nums mt-0.5">{{ formatTanggalId(c.tgl_resign) }}</span>
                                     </div>
                                     <span
                                         v-else
@@ -653,7 +653,7 @@
                                 <td class="px-4 py-2.5 font-medium text-slate-700">{{ a.lokasi || '-' }}</td>
                                 <td class="px-4 py-2.5 text-xs tabular-nums text-slate-600">
                                     <span v-if="a.lokasi_mulai">
-                                        {{ a.lokasi_mulai }} s/d {{ a.lokasi_selesai || 'Sekarang' }}
+                                        {{ formatTanggalId(a.lokasi_mulai) }} s/d {{ a.lokasi_selesai ? formatTanggalId(a.lokasi_selesai) : 'Sekarang' }}
                                     </span>
                                     <span v-else class="text-slate-400">-</span>
                                 </td>
@@ -821,7 +821,7 @@
                             >
                                 Kategori {{ leaveDetail.crew.kategori_cuti || 'A' }}
                             </span>
-                            <span>· Tgl Join: <span class="font-medium text-slate-700 tabular-nums">{{ leaveDetail.crew.tgl_hired || 'Belum diisi' }}</span></span>
+                            <span>· Tgl Join: <span class="font-medium text-slate-700 tabular-nums">{{ leaveDetail.crew.tgl_hired ? formatTanggalId(leaveDetail.crew.tgl_hired) : 'Belum diisi' }}</span></span>
                         </p>
                     </div>
                     <div class="flex items-center gap-2">
@@ -907,7 +907,7 @@
                                             :class="d.is_approved ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800'"
                                             :title="d.is_approved ? 'Approved' : 'Menunggu Acc'"
                                         >
-                                            {{ d.tanggal }}
+                                            {{ formatTanggalId(d.tanggal) }}
                                         </span>
                                     </div>
                                     <div v-else class="text-[11px] text-slate-400">Tidak ada cuti di bulan ini.</div>
@@ -921,8 +921,8 @@
                                 <div>
                                     <div class="text-xs font-bold text-slate-800">Siklus Jatah Cuti 6 Bulan Aktif</div>
                                     <div class="text-[11px] text-slate-500 tabular-nums">
-                                        Periode: <strong>{{ leaveDetail.active_cycle.cycle_start }}</strong> s/d <strong>{{ leaveDetail.active_cycle.cycle_end }}</strong>
-                                        · Reset berikutnya: <strong class="text-sky-700">{{ leaveDetail.active_cycle.next_reset_date }}</strong>
+                                        Periode: <strong>{{ formatTanggalId(leaveDetail.active_cycle.cycle_start) }}</strong> s/d <strong>{{ formatTanggalId(leaveDetail.active_cycle.cycle_end) }}</strong>
+                                        · Reset berikutnya: <strong class="text-sky-700">{{ formatTanggalId(leaveDetail.active_cycle.next_reset_date) }}</strong>
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
@@ -960,7 +960,7 @@
                                     <div class="text-slate-600">
                                         <span class="font-semibold text-indigo-800">Skema Jatah Cuti Tahunan (12 Hari / 1 Januari):</span>
                                         <span v-if="leaveDetail.active_cycle.is_first_cycle" class="ml-1">
-                                            Tahun pertama bergabung belum mendapat jatah cuti. Jatah prorata mulai aktif pada <strong class="tabular-nums">{{ leaveDetail.active_cycle.next_reset_date }}</strong>.
+                                            Tahun pertama bergabung belum mendapat jatah cuti. Jatah prorata mulai aktif pada <strong class="tabular-nums">{{ formatTanggalId(leaveDetail.active_cycle.next_reset_date) }}</strong>.
                                         </span>
                                         <span v-else-if="leaveDetail.active_cycle.is_prorated" class="ml-1">
                                             Tahun pertama setelah join mendapat jatah prorata <strong>{{ leaveDetail.active_cycle.jatah }} hari</strong> (12 − bulan join). Jatah penuh <strong>12 hari</strong> aktif pada 1 Januari tahun berikutnya.
@@ -976,7 +976,7 @@
                                 <div v-else-if="leaveDetail.active_cycle.is_first_cycle" class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="text-slate-600">
                                         <span class="font-semibold text-amber-800">Masa 6 Bulan Pertama Sejak Join:</span>
-                                        <span class="ml-1">Belum dapat jatah cuti. Jatah 6 hr mulai aktif pada <strong class="tabular-nums">{{ leaveDetail.active_cycle.next_reset_date }}</strong>.</span>
+                                        <span class="ml-1">Belum dapat jatah cuti. Jatah 6 hr mulai aktif pada <strong class="tabular-nums">{{ formatTanggalId(leaveDetail.active_cycle.next_reset_date) }}</strong>.</span>
                                     </div>
                                     <span
                                         class="px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums"
@@ -990,7 +990,7 @@
                                     <div class="text-slate-600">
                                         <span class="font-semibold text-slate-800">Proyek Siklus Sebelumnya</span>
                                         <span v-if="leaveDetail.active_cycle.prev_cycle_start" class="text-[11px] text-slate-400 tabular-nums ml-1">
-                                            ({{ leaveDetail.active_cycle.prev_cycle_start }} s/d {{ leaveDetail.active_cycle.prev_cycle_end }}):
+                                            ({{ formatTanggalId(leaveDetail.active_cycle.prev_cycle_start) }} s/d {{ formatTanggalId(leaveDetail.active_cycle.prev_cycle_end) }}):
                                         </span>
                                         <span class="ml-1.5 font-bold tabular-nums text-slate-900">
                                             {{ leaveDetail.active_cycle.bulan_proyek }} / {{ leaveDetail.active_cycle.syarat_bulan_proyek }} bulan
@@ -1025,7 +1025,7 @@
                                         class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono tabular-nums"
                                         :class="h.is_approved ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-800'"
                                     >
-                                        {{ h.tanggal }}
+                                        {{ formatTanggalId(h.tanggal) }}
                                         <span class="text-[9px] font-sans font-semibold uppercase">{{ h.is_approved ? 'ACC' : 'Pending' }}</span>
                                     </span>
                                 </div>
@@ -1211,7 +1211,7 @@
                                             <div class="text-[11px] text-slate-400">{{ c.jabatan || '-' }}</div>
                                         </td>
                                         <td class="px-4 py-2.5 text-slate-600 font-medium whitespace-nowrap">{{ c.armada_kode || 'HO' }}</td>
-                                        <td class="px-4 py-2.5 tabular-nums text-slate-600 whitespace-nowrap">{{ c.tgl_hired || '-' }}</td>
+                                        <td class="px-4 py-2.5 tabular-nums text-slate-600 whitespace-nowrap">{{ formatTanggalId(c.tgl_hired) }}</td>
                                         <td class="px-4 py-2.5">
                                             <div class="relative grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 mx-auto w-full max-w-[224px] select-none">
                                                 <span
@@ -1589,7 +1589,7 @@
                                             <td class="px-3 py-1.5 font-mono text-slate-700 whitespace-nowrap">{{ r.nik || '-' }}</td>
                                             <td class="px-3 py-1.5 font-medium text-slate-900 whitespace-nowrap">{{ r.nama || '-' }}</td>
                                             <td class="px-3 py-1.5 text-slate-700 whitespace-nowrap">{{ r.jabatan || '-' }}</td>
-                                            <td class="px-3 py-1.5 text-slate-600 tabular-nums whitespace-nowrap">{{ r.tgl_hired || '(hari ini)' }}</td>
+                                            <td class="px-3 py-1.5 text-slate-600 tabular-nums whitespace-nowrap">{{ r.tgl_hired ? formatTanggalId(r.tgl_hired) : '(hari ini)' }}</td>
                                             <td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">
                                                 {{ r.nama_bank || '-' }} · {{ r.no_rekening || '-' }}
                                                 <div v-if="r.nama_pemilik_rekening" class="text-[10px] text-slate-400">a.n. {{ r.nama_pemilik_rekening }}</div>

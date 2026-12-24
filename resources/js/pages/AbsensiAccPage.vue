@@ -125,7 +125,7 @@
                                     class="rounded"
                                 />
                             </td>
-                            <td class="px-4 py-2.5 tabular-nums text-xs font-medium text-slate-700 whitespace-nowrap">{{ r.tanggal }}</td>
+                            <td class="px-4 py-2.5 tabular-nums text-xs font-medium text-slate-700 whitespace-nowrap">{{ formatTanggalId(r.tanggal) }}</td>
                             <td class="px-4 py-2.5">
                                 <div class="font-medium text-slate-900">{{ r.crew?.nama }}</div>
                                 <div class="text-[11px] text-slate-400">{{ r.crew?.jabatan?.nama }}</div>
@@ -195,6 +195,13 @@ import { CheckCircle2, Unlock, XCircle } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
+
+function formatTanggalId(val) {
+    if (!val) return '-';
+    const s = String(val).slice(0, 10);
+    const p = s.split('-');
+    return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : s;
+}
 
 const filters = reactive({
     start_date: '',
