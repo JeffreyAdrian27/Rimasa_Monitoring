@@ -203,23 +203,23 @@
 
         <!-- Daftar Riwayat Final Settlement (Resign) -->
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="px-5 py-3.5 border-b border-slate-200 space-y-3">
                 <div>
                     <h3 class="text-sm font-semibold text-slate-900">Daftar Final Settlement (Crew Resign)</h3>
                     <p class="text-xs text-slate-500">Daftar pembayaran akhir &amp; pelunasan Kasbon/Klaim crew yang resign — terpisah dari Slip Gaji crew aktif.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div class="flex flex-wrap items-center gap-2">
                     <input
                         v-model="search"
                         type="text"
-                        placeholder="Cari nama / NIK crew..."
-                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs w-full sm:w-52"
+                        placeholder="Cari PIN / nama / NIK crew..."
+                        class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs w-full sm:w-60"
                     />
                     <button
                         v-if="selectedSettlements.length > 0"
                         type="button"
                         @click="selectedIds = []"
-                        class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                        class="px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
                     >
                         Kosongkan ({{ selectedSettlements.length }})
                     </button>
@@ -227,14 +227,14 @@
                         type="button"
                         @click="exportSettlementExcel"
                         :disabled="filteredSettlements.length === 0"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                         :class="
                             selectedSettlements.length > 0
                                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                 : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                         "
                     >
-                        <Download class="w-3.5 h-3.5" />
+                        <Download class="w-3.5 h-3.5 shrink-0" />
                         <span>
                             {{
                                 selectedSettlements.length > 0

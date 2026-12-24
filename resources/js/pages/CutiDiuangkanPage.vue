@@ -95,7 +95,24 @@
             </div>
 
             <!-- Sub-filter picker -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                <div class="flex flex-wrap items-center gap-2">
+                    <input
+                        v-model="pickerSearch"
+                        type="text"
+                        placeholder="Cari PIN / nama / jabatan..."
+                        class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs w-full sm:w-56"
+                    />
+                    <button
+                        v-if="selectedPickerIds.length > 0"
+                        type="button"
+                        @click="selectedPickerIds = []"
+                        class="px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                        Kosongkan ({{ selectedPickerIds.length }})
+                    </button>
+                </div>
+
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button
                         type="button"
@@ -120,23 +137,6 @@
                         :class="pickerTab === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
                     >
                         Semua Crew ({{ basePickerRows.length }})
-                    </button>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <input
-                        v-model="pickerSearch"
-                        type="text"
-                        placeholder="Cari PIN / nama / jabatan..."
-                        class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs w-full sm:w-52"
-                    />
-                    <button
-                        v-if="selectedPickerIds.length > 0"
-                        type="button"
-                        @click="selectedPickerIds = []"
-                        class="px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
-                    >
-                        Kosongkan ({{ selectedPickerIds.length }})
                     </button>
                 </div>
             </div>
@@ -279,12 +279,48 @@
                             Data di tabel ini yang akan diekspor ke Excel pengajuan cuti diuangkan.
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                </div>
+
+                <div class="flex flex-wrap items-end justify-between gap-2.5">
+                    <div class="flex flex-wrap items-end gap-2.5">
+                        <div class="w-full sm:w-56">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / Nama / Jabatan</label>
+                            <input
+                                v-model="subSearch"
+                                type="text"
+                                placeholder="Ketik PIN, nama, atau jabatan..."
+                                class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Pengajuan</label>
+                            <select
+                                v-model="subTanggalFilter"
+                                class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs bg-white text-slate-700 min-w-[160px]"
+                            >
+                                <option value="">Semua Tanggal</option>
+                                <option v-for="tgl in submissionDateOptions" :key="tgl" :value="tgl">
+                                    {{ formatTanggalId(tgl) }}
+                                </option>
+                            </select>
+                        </div>
+                        <div class="w-full sm:w-auto sm:min-w-[190px]">
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
+                            <SearchableSelect
+                                v-model="subArmadaFilter"
+                                :options="armadaOptions"
+                                placeholder="Semua Armada"
+                                :empty-value="0"
+                                compact
+                            />
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                             v-if="selectedSubmissionRows.length > 0"
                             type="button"
                             @click="selectedSubmissionIds = []"
-                            class="px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            class="px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
                         >
                             Kosongkan ({{ selectedSubmissionRows.length }})
                         </button>
@@ -292,14 +328,14 @@
                             type="button"
                             @click="exportExcelSmart"
                             :disabled="filteredSubmissions.length === 0"
-                            class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                            class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                             :class="
                                 selectedSubmissionRows.length > 0
                                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                     : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                             "
                         >
-                            <Download class="w-3.5 h-3.5" />
+                            <Download class="w-3.5 h-3.5 shrink-0" />
                             <span>
                                 {{
                                     selectedSubmissionRows.length > 0
@@ -308,40 +344,6 @@
                                 }}
                             </span>
                         </button>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-end gap-2.5">
-                    <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Pengajuan</label>
-                        <select
-                            v-model="subTanggalFilter"
-                            class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs bg-white text-slate-700 min-w-[160px]"
-                        >
-                            <option value="">Semua Tanggal</option>
-                            <option v-for="tgl in submissionDateOptions" :key="tgl" :value="tgl">
-                                {{ formatTanggalId(tgl) }}
-                            </option>
-                        </select>
-                    </div>
-                    <div class="w-full sm:w-auto sm:min-w-[190px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
-                        <SearchableSelect
-                            v-model="subArmadaFilter"
-                            :options="armadaOptions"
-                            placeholder="Semua Armada"
-                            :empty-value="0"
-                            compact
-                        />
-                    </div>
-                    <div class="w-full sm:w-auto sm:min-w-[220px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / Nama / Jabatan</label>
-                        <input
-                            v-model="subSearch"
-                            type="text"
-                            placeholder="Ketik PIN, nama, atau jabatan..."
-                            class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
-                        />
                     </div>
                 </div>
             </div>
