@@ -152,7 +152,7 @@ class AbsensiController extends Controller
             'proyek_status_id' => ['nullable', 'exists:proyek_status,id'],
             'lokasi' => ['nullable', 'string', 'max:120'],
             'status_kehadiran' => ['required', 'in:hadir,standby,alfa,sakit,izin,cuti,rumah,ho'],
-            'menit_terlambat' => ['nullable', 'integer', 'min:0', 'max:1440'],
+            'menit_terlambat' => ['nullable', 'integer', 'min:0', 'max:50000'],
         ]);
 
         $start = Carbon::parse($data['start_date'])->startOfDay();
@@ -185,7 +185,13 @@ class AbsensiController extends Controller
         $saved = 0;
         $skippedApproved = 0;
 
+        $totalMenitInput = $data['status_kehadiran'] === 'ho'
+            ? max(0, (int) ($data['menit_terlambat'] ?? 0))
+            : 0;
+
         foreach ($data['crew_ids'] as $crewId) {
+            $terlambatAssigned = false;
+
             foreach (CarbonPeriod::create($start, $end) as $dt) {
                 $tgl = $dt->toDateString();
                 $existing = AbsensiHarian::whereDate('tanggal', $tgl)->where('crew_id', $crewId)->first();
@@ -195,9 +201,12 @@ class AbsensiController extends Controller
                     continue;
                 }
 
-                $menitTerlambat = $data['status_kehadiran'] === 'ho'
-                    ? max(0, (int) ($data['menit_terlambat'] ?? 0))
-                    : 0;
+                // Catat total menit terlambat SEKALI saja (pada hari pertama yg tersimpan), tidak dikalikan per hari
+                $menitTerlambat = 0;
+                if ($totalMenitInput > 0 && ! $terlambatAssigned) {
+                    $menitTerlambat = $totalMenitInput;
+                    $terlambatAssigned = true;
+                }
 
                 AbsensiHarian::updateOrCreate(
                     ['tanggal' => $tgl, 'crew_id' => $crewId],

@@ -96,14 +96,14 @@
                     />
                 </div>
                 <div v-if="form.status_kehadiran === 'ho'">
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Menit Terlambat (HO)</label>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Total Menit Terlambat (HO)</label>
                     <input
                         v-model.number="form.menit_terlambat"
                         @input="formTouched = true"
                         type="number"
                         min="0"
-                        max="1440"
-                        placeholder="0 menit"
+                        max="50000"
+                        placeholder="Total menit (tidak dikali hari)"
                         class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm text-right tabular-nums bg-white"
                     />
                 </div>
