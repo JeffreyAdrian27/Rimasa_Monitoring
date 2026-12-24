@@ -131,8 +131,17 @@
 
         <!-- FILTER BAR DAFTAR CREW -->
         <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end gap-3">
+            <div class="w-full sm:w-64">
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / Nama / Jabatan Crew</label>
+                <input
+                    v-model="filterSearch"
+                    type="text"
+                    placeholder="Ketik PIN, nama, atau jabatan..."
+                    class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                />
+            </div>
             <div class="min-w-[180px]">
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Filter Armada</label>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
                 <SearchableSelect
                     v-model="filterArmadaId"
                     :options="armadaOptions"
@@ -142,22 +151,13 @@
                 />
             </div>
             <div class="min-w-[170px]">
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Filter Lokasi</label>
+                <label class="block text-[11px] font-medium text-slate-600 mb-1">Lokasi</label>
                 <SearchableSelect
                     v-model="filterLokasi"
                     :options="lokasiOptions"
                     placeholder="Semua Lokasi"
                     empty-value=""
                     compact
-                />
-            </div>
-            <div class="flex-1 min-w-[180px]">
-                <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / Nama / Jabatan Crew</label>
-                <input
-                    v-model="filterSearch"
-                    type="text"
-                    placeholder="Ketik PIN, nama, atau jabatan..."
-                    class="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
                 />
             </div>
             <div class="text-xs text-slate-500 tabular-nums ml-auto">

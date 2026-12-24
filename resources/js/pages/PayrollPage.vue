@@ -172,10 +172,10 @@
                 </div>
             </div>
 
-            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
-                <div class="flex flex-wrap items-end gap-3 w-full sm:w-auto">
-                    <div class="w-full sm:w-auto sm:min-w-[250px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Periode Cut Off</label>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap xl:flex-nowrap items-end justify-between gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0 w-full">
+                    <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Periode Cut Off</label>
                         <SearchableSelect
                             v-model="slipPeriodeFilter"
                             :options="periodeOptionsFull"
@@ -184,8 +184,8 @@
                             compact
                         />
                     </div>
-                    <div class="w-full sm:w-auto sm:min-w-[200px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
+                    <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Armada / HO</label>
                         <SearchableSelect
                             v-model="rekapArmadaFilter"
                             :options="armadaFilterOptions"
@@ -194,21 +194,21 @@
                             compact
                         />
                     </div>
-                    <div class="w-full sm:w-auto sm:min-w-[220px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / NIK / Nama / Jabatan Crew</label>
+                    <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Cari PIN / NIK / Nama / Jabatan</label>
                         <input
                             v-model="rekapSearch"
                             type="text"
-                            placeholder="Ketik PIN, NIK, atau nama crew..."
-                            class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                            placeholder="Ketik PIN, NIK, atau nama..."
+                            class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
                     <router-link
                         v-if="authStore.can('slip_gaji', 'view')"
                         to="/penggajian"
-                        class="px-3 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                        class="px-2.5 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold whitespace-nowrap"
                     >
                         ← Cut Off Penggajian
                     </router-link>
@@ -216,14 +216,14 @@
                         type="button"
                         @click="exportRekapExcelSmart"
                         :disabled="filteredRekapSlips.length === 0"
-                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                        class="inline-flex items-center gap-1.5 px-2.5 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                         :class="
                             selectedRekapSlips.length > 0
                                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                 : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                         "
                     >
-                        <Download class="w-3.5 h-3.5" />
+                        <Download class="w-3.5 h-3.5 shrink-0" />
                         <span>
                             {{
                                 selectedRekapSlips.length > 0
@@ -236,9 +236,9 @@
                         type="button"
                         @click="printSlips(selectedRekapSlips.length > 0 ? selectedRekapSlips : filteredRekapSlips)"
                         :disabled="filteredRekapSlips.length === 0"
-                        class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
-                        <Printer class="w-3.5 h-3.5" />
+                        <Printer class="w-3.5 h-3.5 shrink-0" />
                         <span>
                             {{
                                 selectedRekapSlips.length > 0
@@ -429,10 +429,10 @@
             </div>
 
             <!-- Filter Bar Rekap Tunjangan -->
-            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-3">
-                <div class="flex flex-wrap items-end gap-3 w-full sm:w-auto">
-                    <div class="w-full sm:w-auto sm:min-w-[250px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Periode Cut Off</label>
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap xl:flex-nowrap items-end justify-between gap-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0 w-full">
+                    <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Periode Cut Off</label>
                         <SearchableSelect
                             v-model="slipPeriodeFilter"
                             :options="periodeOptionsFull"
@@ -441,8 +441,8 @@
                             compact
                         />
                     </div>
-                    <div class="w-full sm:w-auto sm:min-w-[200px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
+                    <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Armada / HO</label>
                         <SearchableSelect
                             v-model="rekapArmadaFilter"
                             :options="armadaFilterOptions"
@@ -451,21 +451,21 @@
                             compact
                         />
                     </div>
-                    <div class="w-full sm:w-auto sm:min-w-[220px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / NIK / Nama / Jabatan Crew</label>
+                    <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Cari PIN / NIK / Nama / Jabatan</label>
                         <input
                             v-model="rekapSearch"
                             type="text"
-                            placeholder="Ketik PIN, NIK, atau nama crew..."
-                            class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                            placeholder="Ketik PIN, NIK, atau nama..."
+                            class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
                     <router-link
                         v-if="authStore.can('slip_gaji', 'view')"
                         to="/penggajian"
-                        class="px-3 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                        class="px-2.5 h-[34px] inline-flex items-center rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold whitespace-nowrap"
                     >
                         ← Cut Off Penggajian
                     </router-link>
@@ -473,14 +473,14 @@
                         type="button"
                         @click="exportRekapTunjanganExcelSmart"
                         :disabled="filteredRekapSlips.length === 0"
-                        class="inline-flex items-center gap-1.5 px-3.5 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                         :class="
                             selectedRekapSlips.length > 0
                                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                 : 'border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
                         "
                     >
-                        <Download class="w-3.5 h-3.5" />
+                        <Download class="w-3.5 h-3.5 shrink-0" />
                         <span>
                             {{
                                 selectedRekapSlips.length > 0
