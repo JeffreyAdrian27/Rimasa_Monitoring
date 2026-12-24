@@ -207,8 +207,9 @@
                                     :title="r.extra_cuti_aturan > 0 ? `Absensi hadir proyek ACC siklus sebelumnya: ${r.bulan_proyek}/3 bulan` : ''"
                                 >
                                     <span class="font-semibold text-slate-800">{{ r.total_cuti }} hr</span>
-                                    <span class="text-[10px] text-slate-400 ml-1">({{ r.hak_cuti }}+{{ r.extra_cuti_hari }})</span>
-                                    <div v-if="r.extra_cuti_aturan > 0 && !r.extra_eligible" class="text-[10px] text-amber-700">
+                                    <span v-if="r.jatah_cuti_tipe === 12" class="text-[10px] font-semibold text-indigo-600 ml-1">(12/thn)</span>
+                                    <span v-else class="text-[10px] text-slate-400 ml-1">({{ r.hak_cuti }}+{{ r.extra_cuti_hari }})</span>
+                                    <div v-if="r.jatah_cuti_tipe !== 12 && r.extra_cuti_aturan > 0 && !r.extra_eligible" class="text-[10px] text-amber-700">
                                         Proyek {{ r.bulan_proyek }}/3 bln ACC
                                     </div>
                                 </td>
@@ -234,6 +235,13 @@
                                         class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700"
                                     >
                                         Sudah Cuti ({{ r.cuti_terpakai }} hr)
+                                    </span>
+                                    <span
+                                        v-else-if="r.status_kelayakan === 'belum_1_jan'"
+                                        :title="r.alasan_tidak_berlaku"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700"
+                                    >
+                                        Belum 1 Jan
                                     </span>
                                     <span
                                         v-else-if="r.status_kelayakan === 'belum_6_bulan'"

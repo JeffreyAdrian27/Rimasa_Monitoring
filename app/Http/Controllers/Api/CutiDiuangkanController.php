@@ -198,6 +198,7 @@ class CutiDiuangkanController extends Controller
     private function evaluateCrew(Crew $crew, Carbon $refDate, array $existingKeys): array
     {
         $jabatan = $crew->jabatan;
+        $jatahTipe = ((int) ($crew->jatah_cuti_tipe ?? 6)) === 12 ? 12 : 6;
         $rule = $jabatan ? $jabatan->cutiDiuangkanRule() : [
             'hak_cuti' => 6,
             'extra_cuti_hari' => 0,
@@ -214,11 +215,61 @@ class CutiDiuangkanController extends Controller
         $extraEligible = false;
         $statusKelayakan = 'belum_join';
         $alasanTidakBerlaku = 'Tanggal join belum diisi';
+        $hakCuti = $jatahTipe === 12 ? 12 : (int) $rule['hak_cuti'];
+        $extraCutiAturan = $jatahTipe === 12 ? 0 : (int) $rule['extra_cuti_hari'];
 
         if ($tglJoin) {
             $lamaLayarBulan = $tglJoin->lte($refDate) ? (int) $tglJoin->diffInMonths($refDate) : 0;
 
-            if ($lamaLayarBulan < 6) {
+            if ($jatahTipe === 12) {
+                $joinYear = (int) $tglJoin->year;
+                $refYear = (int) $refDate->year;
+                $prorataTahunPertama = ((int) $tglJoin->month === 1 && (int) $tglJoin->day === 1)
+                    ? 12
+                    : max(0, min(12, 12 - (int) $tglJoin->month));
+
+                if ($refYear <= $joinYear) {
+                    $hakCuti = $prorataTahunPertama;
+                    $jatuhTempoCuti = Carbon::create($joinYear + 1, 1, 1)->toDateString();
+                    $jatuhTempoCutiTerakhir = null;
+                    $statusKelayakan = 'belum_1_jan';
+                    $alasanTidakBerlaku = 'Skema 12 hr/thn: baru aktif pada 01-01-' . ($joinYear + 1);
+                } else {
+                    $hakCuti = $refYear === $joinYear + 1 ? $prorataTahunPertama : 12;
+                    $cycleStart = Carbon::create($refYear, 1, 1)->startOfDay();
+                    $cycleEnd = Carbon::create($refYear, 12, 31)->startOfDay();
+                    $cycleEndStr = $cycleEnd->toDateString();
+
+                    $jatuhTempoCuti = $cycleStart->toDateString();
+                    $jatuhTempoCutiTerakhir = $cycleEnd->lte($refDate) ? $cycleEndStr : null;
+
+                    if ($hakCuti <= 0) {
+                        $statusKelayakan = 'belum_1_jan';
+                        $alasanTidakBerlaku = 'Join Desember: jatah 12 hari mulai aktif 01-01-' . ($joinYear + 2);
+                    } else {
+                        $cycleKey = $crew->id . '|' . $jatuhTempoCuti;
+                        if (isset($existingKeys[$cycleKey])) {
+                            $statusKelayakan = 'sudah_diajukan';
+                            $alasanTidakBerlaku = 'Sudah diajukan pada periode tahun ini';
+                        } else {
+                            $cutiTerpakai = AbsensiHarian::where('crew_id', $crew->id)
+                                ->where('status_kehadiran', 'cuti')
+                                ->where('is_approved', true)
+                                ->whereDate('tanggal', '>=', $jatuhTempoCuti)
+                                ->whereDate('tanggal', '<=', $cycleEndStr)
+                                ->count();
+
+                            if ($cutiTerpakai > 0) {
+                                $statusKelayakan = 'sudah_cuti';
+                                $alasanTidakBerlaku = "Sudah menggunakan jatah cuti ({$cutiTerpakai} hari) pada tahun ini";
+                            } else {
+                                $statusKelayakan = 'memenuhi_syarat';
+                                $alasanTidakBerlaku = null;
+                            }
+                        }
+                    }
+                }
+            } elseif ($lamaLayarBulan < 6) {
                 $jatuhTempoCuti = $tglJoin->copy()->addMonthsNoOverflow(6)->toDateString();
                 $jatuhTempoCutiTerakhir = null;
                 $statusKelayakan = 'belum_6_bulan';
@@ -272,11 +323,9 @@ class CutiDiuangkanController extends Controller
 
         $upahBasic = (float) $crew->gaji_pokok;
         $upahHarian = $upahBasic / 30;
-        $hakCuti = $rule['hak_cuti'];
-        $extraCutiAturan = $rule['extra_cuti_hari'];
         $extraCutiHari = $extraEligible ? $extraCutiAturan : 0;
         $totalHariCuti = $hakCuti + $extraCutiHari;
-        $extraCutiNominal = $rule['extra_cuti_nominal'];
+        $extraCutiNominal = $jatahTipe === 12 ? 0.0 : (float) $rule['extra_cuti_nominal'];
 
         $eligible = $statusKelayakan === 'memenuhi_syarat';
         $cutiDiuangkan = $eligible
@@ -291,6 +340,7 @@ class CutiDiuangkanController extends Controller
             'jabatan' => $jabatan?->nama ?? '-',
             'armada_id' => $crew->armada_id,
             'nama_kapal' => $crew->armada ? ($crew->armada->nama ?: $crew->armada->kode) : 'Rumah / HO',
+            'jatah_cuti_tipe' => $jatahTipe,
             'tgl_join' => $tglJoin?->toDateString(),
             'jatuh_tempo_cuti' => $jatuhTempoCuti,
             'jatuh_tempo_cuti_terakhir' => $jatuhTempoCutiTerakhir,
