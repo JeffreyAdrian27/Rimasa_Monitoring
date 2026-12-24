@@ -598,8 +598,7 @@ const basePickerRows = computed(() => {
             (r.nama || '').toLowerCase().includes(q) ||
             (r.pin || '').toLowerCase().includes(q) ||
             (r.nik || '').toLowerCase().includes(q) ||
-            (r.jabatan || '').toLowerCase().includes(q) ||
-            (r.nama_kapal || '').toLowerCase().includes(q)
+            (r.jabatan || '').toLowerCase().includes(q)
         );
     });
 });
@@ -691,8 +690,7 @@ const filteredSubmissions = computed(() => {
                 (s.nama || '').toLowerCase().includes(q) ||
                 (s.pin || '').toLowerCase().includes(q) ||
                 (s.nik || '').toLowerCase().includes(q) ||
-                (s.jabatan || '').toLowerCase().includes(q) ||
-                (s.nama_kapal || '').toLowerCase().includes(q)
+                (s.jabatan || '').toLowerCase().includes(q)
             );
         })
         .slice()
