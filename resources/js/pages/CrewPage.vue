@@ -1099,22 +1099,13 @@
 
                     <!-- Tab 1: Extra Cuti per Jabatan -->
                     <div v-if="cutiRuleTab === 'extra'" class="space-y-3">
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div>
                             <input
                                 v-model="jabatanRuleSearch"
                                 type="text"
                                 placeholder="Cari nama jabatan..."
-                                class="w-full sm:w-64 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                                class="w-full sm:w-72 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
                             />
-                            <div class="w-full sm:w-56">
-                                <SearchableSelect
-                                    v-model="jabatanRuleArmadaId"
-                                    :options="cutiRuleArmadaOptions"
-                                    placeholder="Semua Armada / HO"
-                                    :empty-value="0"
-                                    compact
-                                />
-                            </div>
                         </div>
 
                         <div class="border border-slate-200 rounded-xl overflow-hidden">
@@ -2180,7 +2171,6 @@ const jabatanRulesSaving = ref(false);
 const jabatanRulesError = ref('');
 const jabatanRulesForm = ref([]);
 const jabatanRuleSearch = ref('');
-const jabatanRuleArmadaId = ref(0);
 const crewLeaveQuotasForm = ref([]);
 const crewQuotaSearch = ref('');
 const crewQuotaArmadaId = ref(0);
@@ -2194,24 +2184,8 @@ const cutiRuleArmadaOptions = computed(() => [
 
 const filteredJabatanRules = computed(() => {
     const q = jabatanRuleSearch.value.trim().toLowerCase();
-    const armId = Number(jabatanRuleArmadaId.value || 0);
-    let allowedJabatanIds = null;
-    if (armId !== 0) {
-        allowedJabatanIds = new Set(
-            (crews.value || [])
-                .filter((c) => {
-                    if (!c.is_active) return false;
-                    if (armId === -1) return !c.armada_id;
-                    return Number(c.armada_id) === armId;
-                })
-                .map((c) => c.jabatan_id)
-        );
-    }
-    return jabatanRulesForm.value.filter((r) => {
-        if (allowedJabatanIds && !allowedJabatanIds.has(r.id)) return false;
-        if (q && !String(r.nama || '').toLowerCase().includes(q)) return false;
-        return true;
-    });
+    if (!q) return jabatanRulesForm.value;
+    return jabatanRulesForm.value.filter((r) => String(r.nama || '').toLowerCase().includes(q));
 });
 
 const filteredCrewLeaveQuotas = computed(() => {
@@ -2233,7 +2207,6 @@ function openJabatanRulesModal() {
     jabatanRulesError.value = '';
     cutiRuleTab.value = 'extra';
     jabatanRuleSearch.value = '';
-    jabatanRuleArmadaId.value = 0;
     crewQuotaSearch.value = '';
     crewQuotaArmadaId.value = 0;
     jabatanRulesForm.value = (masters.jabatan || []).map((j) => {
