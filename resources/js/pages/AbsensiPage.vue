@@ -160,7 +160,7 @@
                     compact
                 />
             </div>
-            <div class="text-xs text-slate-500 tabular-nums ml-auto">
+            <div class="text-xs text-slate-500 tabular-nums py-1.5">
                 {{ filteredRows.length }} / {{ rows.length }} crew
             </div>
         </div>

@@ -341,8 +341,8 @@
                         <option value="inactive">Nonaktif / Not Recruited</option>
                     </select>
                 </div>
+                <span class="text-xs text-slate-500 tabular-nums py-1.5">{{ filteredCrews.length }} / {{ crews.length }} crew</span>
                 <div class="flex items-center gap-2 ml-auto">
-                    <span class="text-xs text-slate-500 tabular-nums">{{ filteredCrews.length }} / {{ crews.length }} crew</span>
                     <button
                         v-if="hasCrewFilter"
                         type="button"
@@ -589,7 +589,7 @@
 
             <!-- Filter Master Armada -->
             <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-end gap-3">
-                <div class="flex-1 min-w-[200px]">
+                <div class="w-full sm:w-64">
                     <label class="block text-[11px] font-medium text-slate-500 mb-1">Cari Kode / Nama Armada</label>
                     <input
                         v-model="armadaFilter.search"
@@ -605,7 +605,7 @@
                         <option v-for="j in masters.jenis_aset" :key="j.id" :value="j.id">{{ j.kode }} — {{ j.nama }}</option>
                     </select>
                 </div>
-                <div class="flex items-center gap-2 ml-auto">
+                <div class="flex items-center gap-2 py-1">
                     <span class="text-xs text-slate-500 tabular-nums">{{ filteredArmada.length }} / {{ masters.armada.length }} armada</span>
                     <button
                         v-if="armadaFilter.search.trim() || armadaFilter.jenis_aset_id"
