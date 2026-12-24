@@ -805,7 +805,7 @@
         <div
             v-if="leaveModalOpen"
             class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-            @click.self="closeLeaveDetail"
+            @mousedown.self="closeLeaveDetail"
         >
             <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                 <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
@@ -1053,7 +1053,7 @@
         <div
             v-if="jabatanRulesModalOpen"
             class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
-            @click.self="jabatanRulesModalOpen = false"
+            @mousedown.self="jabatanRulesModalOpen = false"
         >
             <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
                 <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 space-y-3">
@@ -1098,74 +1098,105 @@
                     </div>
 
                     <!-- Tab 1: Extra Cuti per Jabatan -->
-                    <div v-if="cutiRuleTab === 'extra'" class="border border-slate-200 rounded-xl overflow-hidden">
-                        <table class="w-full text-xs text-left">
-                            <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
-                                <tr>
-                                    <th class="px-4 py-2.5">Jabatan</th>
-                                    <th class="px-4 py-2.5 text-center">Kategori Cuti</th>
-                                    <th class="px-4 py-2.5 text-center">Cuti Extra (Jika ≥ 3 Bln Proyek)</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                <tr v-for="r in jabatanRulesForm" :key="r.id" class="hover:bg-slate-50/70">
-                                    <td class="px-4 py-2.5 font-semibold text-slate-900">{{ r.nama }}</td>
-                                    <td class="px-4 py-2.5">
-                                        <div class="relative grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 mx-auto w-full max-w-[196px] select-none">
+                    <div v-if="cutiRuleTab === 'extra'" class="space-y-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input
+                                v-model="jabatanRuleSearch"
+                                type="text"
+                                placeholder="Cari nama jabatan..."
+                                class="w-full sm:w-64 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            />
+                            <div class="w-full sm:w-56">
+                                <SearchableSelect
+                                    v-model="jabatanRuleArmadaId"
+                                    :options="cutiRuleArmadaOptions"
+                                    placeholder="Semua Armada / HO"
+                                    :empty-value="0"
+                                    compact
+                                />
+                            </div>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-4 py-2.5">Jabatan</th>
+                                        <th class="px-4 py-2.5 text-center">Kategori Cuti</th>
+                                        <th class="px-4 py-2.5 text-center">Cuti Extra (Jika ≥ 3 Bln Proyek)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="r in filteredJabatanRules" :key="r.id" class="hover:bg-slate-50/70">
+                                        <td class="px-4 py-2.5 font-semibold text-slate-900">{{ r.nama }}</td>
+                                        <td class="px-4 py-2.5">
+                                            <div class="relative grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 mx-auto w-full max-w-[196px] select-none">
+                                                <span
+                                                    aria-hidden="true"
+                                                    class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md shadow-sm transition-all duration-200 ease-out"
+                                                    :class="r.kategori_cuti === 'B' ? 'translate-x-full bg-indigo-600' : 'translate-x-0 bg-sky-600'"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    @click="setJabatanKategori(r, 'A')"
+                                                    class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
+                                                    :class="r.kategori_cuti === 'A' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
+                                                >
+                                                    Kategori A
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="setJabatanKategori(r, 'B')"
+                                                    class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
+                                                    :class="r.kategori_cuti === 'B' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
+                                                >
+                                                    Kategori B
+                                                </button>
+                                            </div>
+                                        </td>
+                                        <td class="px-4 py-2.5 text-center">
                                             <span
-                                                aria-hidden="true"
-                                                class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md shadow-sm transition-all duration-200 ease-out"
-                                                :class="r.kategori_cuti === 'B' ? 'translate-x-full bg-indigo-600' : 'translate-x-0 bg-sky-600'"
-                                            />
-                                            <button
-                                                type="button"
-                                                @click="setJabatanKategori(r, 'A')"
-                                                class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
-                                                :class="r.kategori_cuti === 'A' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
+                                                class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums"
+                                                :class="r.kategori_cuti === 'B' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'"
                                             >
-                                                Kategori A
-                                            </button>
-                                            <button
-                                                type="button"
-                                                @click="setJabatanKategori(r, 'B')"
-                                                class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
-                                                :class="r.kategori_cuti === 'B' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
-                                            >
-                                                Kategori B
-                                            </button>
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-2.5 text-center">
-                                        <span
-                                            class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums"
-                                            :class="r.kategori_cuti === 'B' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-sky-50 text-sky-700 border border-sky-200'"
-                                        >
-                                            +{{ r.kategori_cuti === 'B' ? 2 : 1 }} Hari
-                                        </span>
-                                    </td>
-                                </tr>
-                                <tr v-if="!jabatanRulesForm.length">
-                                    <td colspan="3" class="px-4 py-6 text-center text-slate-400">Belum ada data jabatan.</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                                                +{{ r.kategori_cuti === 'B' ? 2 : 1 }} Hari
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!filteredJabatanRules.length">
+                                        <td colspan="3" class="px-4 py-6 text-center text-slate-400">Tidak ada data jabatan yang cocok.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
 
                     <!-- Tab 2: Jatah Cuti per Crew (6 vs 12) -->
                     <div v-else class="space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <input
-                                v-model="crewQuotaSearch"
-                                type="text"
-                                placeholder="Cari PIN, nama crew, atau jabatan..."
-                                class="w-full sm:w-72 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-                            />
+                            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                                <input
+                                    v-model="crewQuotaSearch"
+                                    type="text"
+                                    placeholder="Cari PIN, nama crew, atau jabatan..."
+                                    class="w-full sm:w-56 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                                />
+                                <div class="w-full sm:w-52">
+                                    <SearchableSelect
+                                        v-model="crewQuotaArmadaId"
+                                        :options="cutiRuleArmadaOptions"
+                                        placeholder="Semua Armada / HO"
+                                        :empty-value="0"
+                                        compact
+                                    />
+                                </div>
+                            </div>
                             <div class="flex items-center gap-2 text-[11px] font-semibold">
                                 <span class="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 tabular-nums">
-                                    Jatah 6: {{ crewLeaveQuotasForm.filter((c) => c.jatah_cuti_tipe === 6).length }} crew
+                                    Jatah 6: {{ filteredCrewLeaveQuotas.filter((c) => c.jatah_cuti_tipe === 6).length }} crew
                                 </span>
                                 <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
-                                    Jatah 12: {{ crewLeaveQuotasForm.filter((c) => c.jatah_cuti_tipe === 12).length }} crew
+                                    Jatah 12: {{ filteredCrewLeaveQuotas.filter((c) => c.jatah_cuti_tipe === 12).length }} crew
                                 </span>
                             </div>
                         </div>
@@ -1176,6 +1207,7 @@
                                     <tr>
                                         <th class="px-4 py-2.5">PIN</th>
                                         <th class="px-4 py-2.5">Nama Crew</th>
+                                        <th class="px-4 py-2.5">Armada / HO</th>
                                         <th class="px-4 py-2.5">Tgl Join</th>
                                         <th class="px-4 py-2.5 text-center">Pilihan Jatah Cuti</th>
                                     </tr>
@@ -1187,6 +1219,7 @@
                                             <div class="font-semibold text-slate-900">{{ c.nama }}</div>
                                             <div class="text-[11px] text-slate-400">{{ c.jabatan || '-' }}</div>
                                         </td>
+                                        <td class="px-4 py-2.5 text-slate-600 font-medium whitespace-nowrap">{{ c.armada_kode || 'HO' }}</td>
                                         <td class="px-4 py-2.5 tabular-nums text-slate-600 whitespace-nowrap">{{ c.tgl_hired || '-' }}</td>
                                         <td class="px-4 py-2.5">
                                             <div class="relative grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 mx-auto w-full max-w-[224px] select-none">
@@ -1215,7 +1248,7 @@
                                         </td>
                                     </tr>
                                     <tr v-if="!filteredCrewLeaveQuotas.length">
-                                        <td colspan="4" class="px-4 py-6 text-center text-slate-400">Tidak ada crew yang cocok.</td>
+                                        <td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada crew yang cocok.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -2146,24 +2179,63 @@ const cutiRuleTab = ref('extra');
 const jabatanRulesSaving = ref(false);
 const jabatanRulesError = ref('');
 const jabatanRulesForm = ref([]);
+const jabatanRuleSearch = ref('');
+const jabatanRuleArmadaId = ref(0);
 const crewLeaveQuotasForm = ref([]);
 const crewQuotaSearch = ref('');
+const crewQuotaArmadaId = ref(0);
+
+const cutiRuleArmadaOptions = computed(() => [
+    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
+    ...(masters.armada || [])
+        .filter((a) => a.jenis_aset?.kategori === 'kapal')
+        .map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' })),
+]);
+
+const filteredJabatanRules = computed(() => {
+    const q = jabatanRuleSearch.value.trim().toLowerCase();
+    const armId = Number(jabatanRuleArmadaId.value || 0);
+    let allowedJabatanIds = null;
+    if (armId !== 0) {
+        allowedJabatanIds = new Set(
+            (crews.value || [])
+                .filter((c) => {
+                    if (!c.is_active) return false;
+                    if (armId === -1) return !c.armada_id;
+                    return Number(c.armada_id) === armId;
+                })
+                .map((c) => c.jabatan_id)
+        );
+    }
+    return jabatanRulesForm.value.filter((r) => {
+        if (allowedJabatanIds && !allowedJabatanIds.has(r.id)) return false;
+        if (q && !String(r.nama || '').toLowerCase().includes(q)) return false;
+        return true;
+    });
+});
 
 const filteredCrewLeaveQuotas = computed(() => {
     const q = crewQuotaSearch.value.trim().toLowerCase();
-    if (!q) return crewLeaveQuotasForm.value;
-    return crewLeaveQuotasForm.value.filter(
-        (c) =>
+    const armId = Number(crewQuotaArmadaId.value || 0);
+    return crewLeaveQuotasForm.value.filter((c) => {
+        if (armId === -1 && c.armada_id) return false;
+        if (armId > 0 && Number(c.armada_id) !== armId) return false;
+        if (!q) return true;
+        return (
             String(c.pin || '').toLowerCase().includes(q) ||
             String(c.nama || '').toLowerCase().includes(q) ||
             String(c.jabatan || '').toLowerCase().includes(q)
-    );
+        );
+    });
 });
 
 function openJabatanRulesModal() {
     jabatanRulesError.value = '';
     cutiRuleTab.value = 'extra';
+    jabatanRuleSearch.value = '';
+    jabatanRuleArmadaId.value = 0;
     crewQuotaSearch.value = '';
+    crewQuotaArmadaId.value = 0;
     jabatanRulesForm.value = (masters.jabatan || []).map((j) => {
         const kat = (j.kategori_cuti || 'A').toUpperCase() === 'B' ? 'B' : 'A';
         return {
@@ -2180,6 +2252,8 @@ function openJabatanRulesModal() {
             pin: c.pin,
             nama: c.nama,
             jabatan: c.jabatan,
+            armada_id: c.armada_id || null,
+            armada_kode: c.armada_kode || null,
             tgl_hired: c.tgl_hired,
             jatah_cuti_tipe: Number(c.jatah_cuti_tipe) === 12 ? 12 : 6,
         }));
