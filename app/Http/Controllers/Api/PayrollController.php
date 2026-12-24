@@ -210,9 +210,10 @@ class PayrollController extends Controller
             if ($nama === '') {
                 continue;
             }
+            $crewTunjNama = self::formatTunjanganName($nama);
             CrewTunjangan::create([
                 'crew_id' => $crew->id,
-                'nama' => $nama,
+                'nama' => $crewTunjNama,
                 'nominal' => $tt['nominal'],
                 'tipe' => $tt['tipe'],
                 'is_active' => (bool) $tt['is_active'],
@@ -316,7 +317,7 @@ class PayrollController extends Controller
                     }
                     CrewTunjangan::create([
                         'crew_id' => $crew->id,
-                        'nama' => $ttNama,
+                        'nama' => self::formatTunjanganName($ttNama),
                         'nominal' => $ttNom,
                         'tipe' => 'per_hari',
                         'is_active' => true,
@@ -1000,6 +1001,27 @@ class PayrollController extends Controller
         }
     }
 
+    public static function formatTunjanganName(string $name): string
+    {
+        $clean = trim(preg_replace('/\s+/', ' ', $name) ?? $name);
+        if ($clean === '') {
+            return '';
+        }
+
+        $acronyms = ['OPR', 'T25', 'HO', 'BPJS', 'TK', 'PPH', 'HSE', 'KKM', 'BM', 'IT', 'HR', 'SPV'];
+        $words = explode(' ', $clean);
+
+        $formatted = array_map(function (string $w) use ($acronyms) {
+            $stripped = strtoupper(trim($w, '()[].,/-'));
+            if (in_array($stripped, $acronyms, true)) {
+                return strtoupper($w);
+            }
+            return mb_convert_case(mb_strtolower($w, 'UTF-8'), MB_CASE_TITLE, 'UTF-8');
+        }, $words);
+
+        return implode(' ', $formatted);
+    }
+
     public static function recalculateOpenGeneratedPeriodes(?array $onlyCrewIds = null): void
     {
         $openPeriodes = PeriodeCutoff::where('status', 'open')
@@ -1136,31 +1158,18 @@ class PayrollController extends Controller
                 $hariKerjaHo = min($maxHariHo, $hariHoRaw);
             }
 
-            $upahHarianHo = $gajiPokok / 25;
-            $upahDibayarProyek = round($upahHarian * $hariKerjaProyek);
-            $upahDibayarHo = round($upahHarianHo * $hariKerjaHo);
+            $divisorBasic = $isHoPeriod ? 25 : 30;
+            $potonganAbsensi = $totalHariAlfa > 0 && $gajiPokok > 0
+                ? round(($gajiPokok / $divisorBasic) * $totalHariAlfa)
+                : 0;
 
-            $pendapatanDetails = [];
-            if ($hariKerjaHo > 0 && $hariKerjaProyek === 0) {
-                $pendapatanDetails[] = [
+            $pendapatanDetails = [
+                [
                     'jenis' => 'pendapatan',
-                    'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
-                    'nominal' => $upahDibayarHo,
-                ];
-            } else {
-                $pendapatanDetails[] = [
-                    'jenis' => 'pendapatan',
-                    'komponen' => "Upah Harian ({$hariKerjaProyek}/30 hr)",
-                    'nominal' => $upahDibayarProyek,
-                ];
-                if ($hariKerjaHo > 0) {
-                    $pendapatanDetails[] = [
-                        'jenis' => 'pendapatan',
-                        'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
-                        'nominal' => $upahDibayarHo,
-                    ];
-                }
-            }
+                    'komponen' => 'Basic',
+                    'nominal' => round($gajiPokok),
+                ],
+            ];
 
             // Tunjangan proyek per crew: nominal 1 bulan ÷ 30 × hari kerja (cuti & alpha otomatis memotong tunjangan)
             $tunjProyekBulanan = (float) ($crew->tunjangan_proyek ?? 0);
@@ -1205,7 +1214,8 @@ class PayrollController extends Controller
                         continue;
                     }
 
-                    $label = $hariKerja < 30 ? "{$tunj->nama} ({$hariKerja}/30 hr)" : $tunj->nama;
+                    $tunjNamaFormatted = self::formatTunjanganName((string) $tunj->nama);
+                    $label = $hariKerja < 30 ? "{$tunjNamaFormatted} ({$hariKerja}/30 hr)" : $tunjNamaFormatted;
 
                     $pendapatanDetails[] = [
                         'jenis' => 'pendapatan',
@@ -1309,13 +1319,22 @@ class PayrollController extends Controller
                 $pengurangDetails[] = $item;
             }
 
+            // Potongan Absensi (total dari sakit, alpha, izin, dan kelebihan cuti)
+            if ($totalHariAlfa > 0 && $potonganAbsensi > 0) {
+                $pengurangDetails[] = [
+                    'jenis' => 'pengurang',
+                    'komponen' => "Potongan Absensi ({$totalHariAlfa} hr)",
+                    'nominal' => $potonganAbsensi,
+                ];
+            }
+
             // Potongan keterlambatan HO: total menit terlambat × (Basic / 25 / 480)
             if ($totalMenitTerlambatHo > 0 && $gajiPokok > 0) {
                 $potonganTerlambatHo = round($totalMenitTerlambatHo * ($gajiPokok / 25 / 480));
                 if ($potonganTerlambatHo > 0) {
                     $pengurangDetails[] = [
                         'jenis' => 'pengurang',
-                        'komponen' => "Potongan Terlambat HO ({$totalMenitTerlambatHo} mnt)",
+                        'komponen' => "Potongan Terlambat ({$totalMenitTerlambatHo} mnt)",
                         'nominal' => $potonganTerlambatHo,
                     ];
                 }

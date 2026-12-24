@@ -324,7 +324,7 @@
                                             :key="d.id"
                                             class="flex items-center justify-between gap-4 border-b border-slate-100 pb-1 last:border-b-0"
                                         >
-                                            <span class="text-slate-700">{{ d.komponen }}</span>
+                                            <span class="text-slate-700">{{ formatKomponenLabel(d.komponen) }}</span>
                                             <span class="tabular-nums font-medium text-slate-900 whitespace-nowrap">{{ formatRupiah(d.nominal) }}</span>
                                         </div>
                                         <div class="flex items-center justify-between gap-4 pt-1.5 border-t border-emerald-200 font-bold text-emerald-700">
@@ -340,7 +340,7 @@
                                             :key="d.id"
                                             class="flex items-center justify-between gap-4 border-b border-slate-100 pb-1 last:border-b-0"
                                         >
-                                            <span class="text-slate-700">{{ d.komponen }}</span>
+                                            <span class="text-slate-700">{{ formatKomponenLabel(d.komponen) }}</span>
                                             <span class="tabular-nums font-medium text-rose-700 whitespace-nowrap">{{ formatRupiah(d.nominal) }}</span>
                                         </div>
                                         <div
@@ -565,7 +565,7 @@
                                             :key="d.id"
                                             class="flex items-center justify-between gap-4 border-b border-slate-100 pb-1 last:border-b-0"
                                         >
-                                            <span class="text-slate-700">{{ d.komponen }}</span>
+                                            <span class="text-slate-700">{{ formatKomponenLabel(d.komponen) }}</span>
                                             <span class="tabular-nums font-medium text-slate-900 whitespace-nowrap">{{ formatRupiah(d.nominal) }}</span>
                                         </div>
                                         <div v-if="!slipTunjanganItems(s).length" class="text-slate-400 italic">
@@ -2071,14 +2071,14 @@
                         <h4 class="font-bold text-slate-900">SLIP GAJI CREW — RIMASA</h4>
                         <p class="text-xs text-slate-500">{{ selectedSlip.crew?.nama }} · {{ selectedSlip.periode?.nama }}</p>
                     </div>
-                    <button @click="selectedSlip = null" class="no-print text-xs text-slate-500 hover:text-slate-900 cursor-pointer">Tutup ✕</button>
+                    <button @click="selectedSlip = null" class="no-print text-xs text-slate-500 hover:text-slate-900 cursor-pointer">Tutup</button>
                 </div>
 
                 <div class="grid sm:grid-cols-2 gap-4 text-xs">
                     <div>
                         <div class="font-semibold text-emerald-700 uppercase mb-2">Pendapatan</div>
                         <div v-for="d in selectedSlip.details.filter((x) => x.jenis === 'pendapatan')" :key="d.id" class="flex justify-between py-1 border-b border-slate-100">
-                            <span>{{ d.komponen }}</span>
+                            <span>{{ formatKomponenLabel(d.komponen) }}</span>
                             <span class="tabular-nums font-medium">{{ formatRupiah(d.nominal) }}</span>
                         </div>
                         <div class="flex justify-between pt-2 font-bold">
@@ -2089,7 +2089,7 @@
                     <div>
                         <div class="font-semibold text-rose-700 uppercase mb-2">Pengurang</div>
                         <div v-for="d in selectedSlip.details.filter((x) => x.jenis === 'pengurang')" :key="d.id" class="flex justify-between py-1 border-b border-slate-100">
-                            <span>{{ d.komponen }}</span>
+                            <span>{{ formatKomponenLabel(d.komponen) }}</span>
                             <span class="tabular-nums font-medium">{{ formatRupiah(d.nominal) }}</span>
                         </div>
                         <div class="flex justify-between pt-2 font-bold">
@@ -2435,9 +2435,30 @@ async function exportSelectedRekapExcel() {
     );
 }
 
+function formatKomponenLabel(komponen) {
+    const raw = String(komponen || '').trim();
+    if (!raw) return '-';
+    if (/^Potongan Terlambat HO/i.test(raw)) {
+        return raw.replace(/^Potongan Terlambat HO/i, 'Potongan Terlambat');
+    }
+    if (/^tunjangan\b/i.test(raw)) {
+        const acronyms = new Set(['OPR', 'T25', 'HO', 'BPJS', 'TK', 'PPH', 'HSE', 'KKM', 'BM', 'IT', 'HR', 'SPV']);
+        return raw
+            .split(/\s+/)
+            .map((w) => {
+                if (/^\(\d+\/(?:25|30)$/.test(w) || /^hr\)$/i.test(w)) return w.toLowerCase();
+                const stripped = w.replace(/^[(\[]+|[)\],./-]+$/g, '').toUpperCase();
+                if (acronyms.has(stripped)) return w.toUpperCase();
+                return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+            })
+            .join(' ');
+    }
+    return raw;
+}
+
 function slipTunjanganItems(slip) {
     return (slip?.details || []).filter(
-        (d) => d.jenis === 'pendapatan' && !/^Upah Harian/i.test(String(d.komponen || '').trim())
+        (d) => d.jenis === 'pendapatan' && !/^(Upah Harian|Basic$)/i.test(String(d.komponen || '').trim())
     );
 }
 
@@ -3657,7 +3678,7 @@ function buildSlipPrintHtml(slipList) {
                 ? pendapatan
                       .map(
                           (d) =>
-                              `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`
+                              `<tr><td>${escapeHtml(formatKomponenLabel(d.komponen))}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`
                       )
                       .join('')
                 : `<tr><td colspan="2" class="muted">-</td></tr>`;
@@ -3666,7 +3687,7 @@ function buildSlipPrintHtml(slipList) {
                 ? pengurang
                       .map(
                           (d) =>
-                              `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`
+                              `<tr><td>${escapeHtml(formatKomponenLabel(d.komponen))}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`
                       )
                       .join('')
                 : `<tr><td colspan="2" class="muted">-</td></tr>`;

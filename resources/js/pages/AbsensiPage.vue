@@ -56,7 +56,7 @@
                     <button
                         v-if="selectedCrewIds.length"
                         type="button"
-                        @click="selectedCrewIds = []"
+                        @click="selectedCrewIds = []; formTouched = false"
                         class="px-2 py-1 text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
                     >
                         Reset Pilihan
@@ -75,7 +75,7 @@
                 </div>
                 <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Status Kehadiran</label>
-                    <select v-model="form.status_kehadiran" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm bg-white">
+                    <select v-model="form.status_kehadiran" @change="formTouched = true" class="w-full px-3 h-[38px] rounded-lg border border-slate-300 text-sm bg-white">
                         <option value="hadir">Hadir di Proyek</option>
                         <option value="standby">Standby (STB)</option>
                         <option value="alfa">Alfa (A)</option>
@@ -99,6 +99,7 @@
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">Menit Terlambat (HO)</label>
                     <input
                         v-model.number="form.menit_terlambat"
+                        @input="formTouched = true"
                         type="number"
                         min="0"
                         max="1440"
@@ -348,6 +349,8 @@ function statusLabel(s) {
     return map[s] || s;
 }
 
+const formTouched = ref(false);
+
 function prefillFromRow(row) {
     form.armada_id = row.armada_id;
     form.lokasi = row.lokasi || '';
@@ -357,7 +360,7 @@ function prefillFromRow(row) {
 }
 
 function onCrewChecked(row) {
-    if (selectedCrewIds.value.length === 1 && selectedCrewIds.value[0] === row.crew_id) {
+    if (!formTouched.value && selectedCrewIds.value.length === 1 && selectedCrewIds.value[0] === row.crew_id) {
         prefillFromRow(row);
     }
 }
@@ -368,7 +371,7 @@ function toggleRow(row) {
         selectedCrewIds.value = selectedCrewIds.value.filter((id) => id !== row.crew_id);
     } else {
         selectedCrewIds.value = [...selectedCrewIds.value, row.crew_id];
-        if (selectedCrewIds.value.length === 1) {
+        if (!formTouched.value && selectedCrewIds.value.length === 1) {
             prefillFromRow(row);
         }
     }
@@ -378,7 +381,7 @@ function toggleSelectAllFiltered(e) {
     const visibleIds = filteredRows.value.map((r) => r.crew_id);
     if (e.target.checked) {
         selectedCrewIds.value = Array.from(new Set([...selectedCrewIds.value, ...visibleIds]));
-        if (filteredRows.value.length > 0 && !form.armada_id && !form.lokasi) {
+        if (!formTouched.value && filteredRows.value.length > 0 && !form.armada_id && !form.lokasi) {
             prefillFromRow(filteredRows.value[0]);
         }
     } else {
@@ -409,6 +412,7 @@ function setRangeFullMonth() {
 }
 
 function syncFormLokasiFromArmada() {
+    formTouched.value = true;
     if (!form.armada_id) {
         form.proyek_status_id = '__HO__';
         form.lokasi = 'HO';
@@ -428,6 +432,7 @@ function syncFormLokasiFromArmada() {
 }
 
 function syncFormArmadaFromLokasi() {
+    formTouched.value = true;
     if (form.proyek_status_id === '__HO__') {
         form.armada_id = null;
         form.lokasi = 'HO';
@@ -528,6 +533,7 @@ async function submitAbsensi() {
         });
         notice.value = res.message;
         selectedCrewIds.value = [];
+        formTouched.value = false;
         tanggal.value = form.start_date;
         await load();
     } catch (e) {

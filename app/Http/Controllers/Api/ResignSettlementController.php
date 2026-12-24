@@ -479,7 +479,8 @@ class ResignSettlementController extends Controller
                 if ($sub <= 0) {
                     continue;
                 }
-                $label = $hariKerja < 30 ? "{$tunj->nama} ({$hariKerja}/30 hr)" : $tunj->nama;
+                $tunjNamaFormatted = PayrollController::formatTunjanganName((string) $tunj->nama);
+                $label = $hariKerja < 30 ? "{$tunjNamaFormatted} ({$hariKerja}/30 hr)" : $tunjNamaFormatted;
                 $pendapatanItems[] = [
                     'jenis' => 'pendapatan',
                     'komponen' => $label,
@@ -504,7 +505,7 @@ class ResignSettlementController extends Controller
             if ($potonganTerlambatHo > 0) {
                 $pengurangItems[] = [
                     'jenis' => 'pengurang',
-                    'komponen' => "Potongan Terlambat HO ({$totalMenitTerlambatHo} mnt)",
+                    'komponen' => "Potongan Terlambat ({$totalMenitTerlambatHo} mnt)",
                     'nominal' => $potonganTerlambatHo,
                 ];
             }
