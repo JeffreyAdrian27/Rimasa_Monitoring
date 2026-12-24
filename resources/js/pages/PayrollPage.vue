@@ -741,6 +741,45 @@
                     </div>
                 </div>
 
+                <!-- 2b. Tunjangan OPR (T25) / Bulan (Khusus Per Crew: HO & Proyek, ÷ 25) -->
+                <div class="border border-indigo-200 bg-indigo-50/40 rounded-xl p-4 space-y-3">
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wide text-indigo-900">Tunjangan OPR (T25) — Khusus Per Crew</h4>
+                        <p class="text-[11px] text-slate-600">
+                            Khusus crew yang memiliki Tunjangan OPR (T25). Berlaku <strong>baik di HO maupun di Proyek</strong> — nominal 1 bulan dibagi <strong>25 × hari kerja</strong> (hadir Proyek + HO approved periode ini:
+                            <strong class="tabular-nums">{{ selectedCrewSetting.absensi_summary?.total_hari_opr || 0 }} / 25 hari</strong>).
+                        </p>
+                    </div>
+
+                    <div class="grid sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan OPR (T25) / Bulan (Rp)</label>
+                            <input
+                                v-model.number="masterForm.tunjangan_opr"
+                                type="number"
+                                min="0"
+                                step="1000"
+                                placeholder="0 (kosongkan jika tidak dapat)"
+                                class="w-full px-3 py-2 rounded-lg border border-indigo-300 bg-white text-sm font-semibold text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                            />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tarif Harian (÷ 25)</label>
+                            <div class="px-3 py-2 rounded-lg border border-indigo-100 bg-white text-sm font-semibold text-slate-700 text-right tabular-nums">
+                                {{ formatRupiah(Math.round((Number(masterForm.tunjangan_opr) || 0) / 25)) }} / hr
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">
+                                Estimasi ({{ selectedCrewSetting.absensi_summary?.total_hari_opr || 0 }} hr HO + Proyek)
+                            </label>
+                            <div class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50/70 text-sm font-bold text-emerald-700 text-right tabular-nums">
+                                {{ formatRupiah(Math.round(((Number(masterForm.tunjangan_opr) || 0) / 25) * (selectedCrewSetting.absensi_summary?.total_hari_opr || 0))) }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 3. Tunjangan Kinerja, Tunjangan Komunikasi & Tunjangan Lain -->
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
@@ -2574,6 +2613,7 @@ const errorMsg = ref('');
 
 const masterForm = reactive({
     tunjangan_proyek: 0,
+    tunjangan_opr: 0,
     tunjangan_tambahan: [],
 });
 
@@ -2701,6 +2741,9 @@ async function onImportTunjFileChange(e) {
             if (['tunjangan proyek', 'tunj proyek', 'tunjangan proyek bulan', 'tunjangan proyek rp'].includes(n) || n.startsWith('tunjangan proyek')) {
                 return { role: 'tunjangan_proyek', label: h };
             }
+            if (['tunjangan opr', 'tunjangan opr t25', 'tunj opr', 'tunj opr t25', 't25', 'opr t25'].includes(n) || n.startsWith('tunjangan opr')) {
+                return { role: 'tunjangan_opr', label: h };
+            }
             return { role: 'extra', label: h };
         });
 
@@ -2710,9 +2753,10 @@ async function onImportTunjFileChange(e) {
         }
 
         const hasProyekCol = colRoles.some((c) => c.role === 'tunjangan_proyek');
+        const hasOprCol = colRoles.some((c) => c.role === 'tunjangan_opr');
         const extraColNames = colRoles.filter((c) => c.role === 'extra').map((c) => c.label);
-        if (!hasProyekCol && !extraColNames.length) {
-            throw new Error('Tidak ada kolom tunjangan yang terdeteksi di header (mis. Tunjangan Proyek, Tunjangan Kinerja, Tunjangan Komunikasi, dll.).');
+        if (!hasProyekCol && !hasOprCol && !extraColNames.length) {
+            throw new Error('Tidak ada kolom tunjangan yang terdeteksi di header (mis. Tunjangan Proyek, Tunjangan OPR (T25), Tunjangan Kinerja, dll.).');
         }
         importTunjExtraCols.value = extraColNames;
 
@@ -2726,6 +2770,8 @@ async function onImportTunjFileChange(e) {
                 nama: '',
                 has_tunjangan_proyek: hasProyekCol,
                 tunjangan_proyek: 0,
+                has_tunjangan_opr: hasOprCol,
+                tunjangan_opr: 0,
                 tunjangan_tambahan: [],
             };
 
@@ -2735,6 +2781,7 @@ async function onImportTunjFileChange(e) {
                 else if (col.role === 'nik') item.nik = tunjCellText(val);
                 else if (col.role === 'nama') item.nama = tunjCellText(val);
                 else if (col.role === 'tunjangan_proyek') item.tunjangan_proyek = tunjCellNumber(val);
+                else if (col.role === 'tunjangan_opr') item.tunjangan_opr = tunjCellNumber(val);
                 else if (col.role === 'extra') {
                     const nom = tunjCellNumber(val);
                     if (nom > 0) {
@@ -2782,6 +2829,7 @@ async function downloadTunjanganTemplate() {
         { header: 'Nama Karyawan', key: 'nama', width: 26 },
         { header: 'Jabatan', key: 'jabatan', width: 20 },
         { header: 'Tunjangan Proyek', key: 'tunjangan_proyek', width: 18 },
+        { header: 'Tunjangan OPR (T25)', key: 'tunjangan_opr', width: 20 },
         ...extraCols.map((nm, i) => ({ header: nm, key: `extra_${i}`, width: 20 })),
     ];
     ws.columns = columns;
@@ -2799,6 +2847,7 @@ async function downloadTunjanganTemplate() {
                 nama: c.nama || '',
                 jabatan: c.jabatan || '',
                 tunjangan_proyek: Number(c.tunjangan_proyek || 0),
+                tunjangan_opr: Number(c.tunjangan_opr || 0),
             };
             extraCols.forEach((nm, i) => {
                 const found = (c.tunjangan_tambahan || []).find((tt) => String(tt.nama || '').trim().toLowerCase() === nm.toLowerCase());
@@ -2884,6 +2933,7 @@ watch(
 function selectCrewSetting(c) {
     selectedCrewSetting.value = c;
     masterForm.tunjangan_proyek = Number(c.tunjangan_proyek || 0);
+    masterForm.tunjangan_opr = Number(c.tunjangan_opr || 0);
     masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
 }
 
@@ -3211,6 +3261,7 @@ const saveCrewMaster = () => {
             method: 'PUT',
             body: JSON.stringify({
                 tunjangan_proyek: Number(masterForm.tunjangan_proyek || 0),
+                tunjangan_opr: Number(masterForm.tunjangan_opr || 0),
                 tunjangan_tambahan: masterForm.tunjangan_tambahan,
             }),
         })

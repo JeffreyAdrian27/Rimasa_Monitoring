@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 
 function normalizeExtraPendapatanName(komponen) {
     return String(komponen || '')
-        .replace(/\s*\(\d+\/30\s*hr\)\s*$/i, '')
+        .replace(/\s*\(\d+\/(?:30|25)\s*hr\)\s*$/i, '')
         .trim();
 }
 
@@ -15,9 +15,11 @@ function parseSlipRow(slip) {
     let hariKerjaProyek = '';
     let hariKerjaHo = '';
     let hariKerjaTunjangan = '';
+    let hariKerjaOpr = '';
     let upahHarian = 0;
     let upahHarianHo = 0;
     let tunjanganProyek = 0;
+    let tunjanganOpr = 0;
     const extraPendapatan = {};
     const notes = [];
 
@@ -39,6 +41,13 @@ function parseSlipRow(slip) {
             if (match && !hariKerjaTunjangan) hariKerjaTunjangan = match[1];
             if (nom > 0) {
                 notes.push(label.replace(/^Tunjangan Proyek\s*/i, 'Proyek '));
+            }
+        } else if (/^Tunjangan OPR/i.test(label)) {
+            tunjanganOpr += nom;
+            const match = label.match(/\((\d+\/25\s*hr)\)/i);
+            if (match) hariKerjaOpr = match[1];
+            if (nom > 0) {
+                notes.push(label);
             }
         } else {
             const match = label.match(/\(([^)]+)\)/);
@@ -113,9 +122,11 @@ function parseSlipRow(slip) {
         hariKerjaProyek,
         hariKerjaHo,
         hariKerjaTunjangan,
+        hariKerjaOpr,
         upahHarian,
         upahHarianHo,
         tunjanganProyek,
+        tunjanganOpr,
         extraPendapatan,
         bpjsTk,
         bpjsKes,
@@ -628,21 +639,34 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     const parsed = slipList.map(parseSlipRow);
 
-    // Helper: ambil nilai full 30 hari per crew (prioritas master crew, fallback hitung balik dari detail slip)
+    // Helper: ambil nilai full 30 hari / 25 hari per crew (prioritas master crew, fallback hitung balik dari detail slip)
     const parseDaysNum = (str) => {
         const m = String(str || '').match(/(\d+)\s*\/\s*30/);
+        return m ? Number(m[1]) : 0;
+    };
+    const parseDaysOprNum = (str) => {
+        const m = String(str || '').match(/(\d+)\s*\/\s*25/);
         return m ? Number(m[1]) : 0;
     };
 
     const enriched = parsed.map((item) => {
         const s = item.slip;
         const daysNum = parseDaysNum(item.hariKerjaTunjangan);
+        const daysOprNum = parseDaysOprNum(item.hariKerjaOpr);
         const masterTunjProyek = Number(s.crew?.tunjangan_proyek || 0);
         const fullTunjProyek =
             masterTunjProyek > 0
                 ? masterTunjProyek
                 : daysNum > 0 && item.tunjanganProyek > 0
                     ? Math.round((item.tunjanganProyek * 30) / daysNum)
+                    : 0;
+
+        const masterTunjOpr = Number(s.crew?.tunjangan_opr || 0);
+        const fullTunjOpr =
+            masterTunjOpr > 0
+                ? masterTunjOpr
+                : daysOprNum > 0 && item.tunjanganOpr > 0
+                    ? Math.round((item.tunjanganOpr * 25) / daysOprNum)
                     : 0;
 
         const fullExtra = {};
@@ -665,10 +689,14 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
         return {
             ...item,
             daysNum,
+            daysOprNum,
             fullTunjProyek,
+            fullTunjOpr,
             fullExtra,
         };
     });
+
+    const hasAnyOpr = enriched.some((r) => r.fullTunjOpr > 0 || r.tunjanganOpr > 0);
 
     const extraColsSet = new Set();
     for (const row of enriched) {
@@ -688,6 +716,9 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     const tunjCols = [
         { header: 'Hari Kerja', key: 'hari_kerja', width: 12, align: 'center', type: 'text' },
         { header: 'Tunj. Proyek (Rp)', key: 'tunj_proyek', width: 18, align: 'right', type: 'currency', sumInRow: 'tunjangan' },
+        ...(hasAnyOpr
+            ? [{ header: 'Tunj. OPR (T25) (Rp)', key: 'tunj_opr', width: 18, align: 'right', type: 'currency', sumInRow: 'tunjangan_opr' }]
+            : []),
         ...extraPendapatanCols.map((name, idx) => ({
             header: `${name} (Rp)`,
             key: `extra_tunj_${idx}`,
@@ -821,7 +852,9 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 
     const tunjNumericCols = allCols
         .map((c, i) => ({ c, colNum: i + 1 }))
-        .filter((x) => x.c.sumInRow === 'tunjangan');
+        .filter((x) => x.c.sumInRow === 'tunjangan' || x.c.sumInRow === 'tunjangan_opr');
+    const tunjOprColNum = allCols.findIndex((c) => c.key === 'tunj_opr') + 1;
+    const tunjOprL = tunjOprColNum > 0 ? colLetter(tunjOprColNum) : '';
     const totalTunjColNum = allCols.findIndex((c) => c.key === 'total_tunjangan') + 1;
     const rateHarianColNum = allCols.findIndex((c) => c.key === 'rate_harian') + 1;
     const totalTunjL = colLetter(totalTunjColNum);
@@ -832,17 +865,27 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     enriched.forEach((item, idx) => {
         const rowNum = dataStartRow + idx;
         const s = item.slip;
+        const hariKerjaDisplay =
+            item.fullTunjOpr > 0 && item.fullTunjProyek === 0 && Object.keys(item.fullExtra).length === 0
+                ? item.hariKerjaOpr || `${item.daysOprNum}/25 hr`
+                : item.hariKerjaOpr && item.daysNum > 0
+                    ? `${item.hariKerjaTunjangan} | ${item.hariKerjaOpr}`
+                    : item.hariKerjaTunjangan;
+
         const rowValues = {
             no: idx + 1,
             nik: String(s.crew?.pin || '-'),
             nama: s.crew?.nama || '-',
             jabatan: String(s.crew?.jabatan?.nama || '-').toUpperCase(),
-            hari_kerja: item.hariKerjaTunjangan,
+            hari_kerja: hariKerjaDisplay,
             tunj_proyek: item.fullTunjProyek,
             bank: s.crew?.nama_bank || '-',
             norek: String(s.crew?.no_rekening || '-'),
             atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
         };
+        if (hasAnyOpr) {
+            rowValues.tunj_opr = item.fullTunjOpr;
+        }
 
         let extraFullSum = 0;
         extraPendapatanCols.forEach((name, eIdx) => {
@@ -851,9 +894,12 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             extraFullSum += v;
         });
 
-        const fullTotal = item.fullTunjProyek + extraFullSum;
-        const rateHarianVal = fullTotal / 30;
-        const diterimaVal = Math.round(rateHarianVal * item.daysNum);
+        const fullT30 = item.fullTunjProyek + extraFullSum;
+        const fullTotal = fullT30 + item.fullTunjOpr;
+        const rateT30 = fullT30 / 30;
+        const rateOpr = item.fullTunjOpr / 25;
+        const rateHarianVal = rateT30 + rateOpr;
+        const diterimaVal = Math.round(rateT30 * item.daysNum) + Math.round(rateOpr * item.daysOprNum);
 
         const firstTunjL = colLetter(tunjNumericCols[0].colNum);
         const lastTunjL = colLetter(tunjNumericCols[tunjNumericCols.length - 1].colNum);
@@ -862,14 +908,25 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             formula: `SUM(${firstTunjL}${rowNum}:${lastTunjL}${rowNum})`,
             result: fullTotal,
         };
-        rowValues.rate_harian = {
-            formula: `${totalTunjL}${rowNum}/30`,
-            result: rateHarianVal,
-        };
-        rowValues.total_diterima = {
-            formula: `ROUND(${rateHarianL}${rowNum}*${item.daysNum},0)`,
-            result: diterimaVal,
-        };
+        if (hasAnyOpr && item.fullTunjOpr > 0) {
+            rowValues.rate_harian = {
+                formula: `(${totalTunjL}${rowNum}-${tunjOprL}${rowNum})/30+${tunjOprL}${rowNum}/25`,
+                result: rateHarianVal,
+            };
+            rowValues.total_diterima = {
+                formula: `ROUND(((${totalTunjL}${rowNum}-${tunjOprL}${rowNum})/30)*${item.daysNum},0)+ROUND((${tunjOprL}${rowNum}/25)*${item.daysOprNum},0)`,
+                result: diterimaVal,
+            };
+        } else {
+            rowValues.rate_harian = {
+                formula: `${totalTunjL}${rowNum}/30`,
+                result: rateT30,
+            };
+            rowValues.total_diterima = {
+                formula: `ROUND(${rateHarianL}${rowNum}*${item.daysNum},0)`,
+                result: Math.round(rateT30 * item.daysNum),
+            };
+        }
 
         const excelRow = ws.addRow(rowValues);
         excelRow.height = 26;

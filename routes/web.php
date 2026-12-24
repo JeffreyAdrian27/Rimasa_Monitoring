@@ -37,6 +37,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_crew,create');
     Route::put('/jabatan/leave-rules', [CrewController::class, 'updateJabatanLeaveRules'])
         ->middleware('permission:master_crew,edit');
+    Route::put('/crews/leave-quotas', [CrewController::class, 'updateCrewLeaveQuotas'])
+        ->middleware('permission:master_crew,edit');
     Route::post('/crews/import', [CrewController::class, 'import'])
         ->middleware('permission:master_crew,create');
     Route::post('/crews', [CrewController::class, 'store'])

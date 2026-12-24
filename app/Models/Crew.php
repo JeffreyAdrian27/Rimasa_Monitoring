@@ -24,6 +24,8 @@ class Crew extends Model
         'pin_hash',
         'gaji_pokok_encrypted',
         'tunjangan_proyek',
+        'tunjangan_opr',
+        'jatah_cuti_tipe',
         'tgl_hired',
         'tgl_resign',
         'catatan_resign',
@@ -63,6 +65,8 @@ class Crew extends Model
             'tgl_lahir' => 'date:Y-m-d',
             'pph' => 'float',
             'tunjangan_proyek' => 'float',
+            'tunjangan_opr' => 'float',
+            'jatah_cuti_tipe' => 'integer',
             'is_active' => 'boolean',
         ];
     }
@@ -131,17 +135,85 @@ class Crew extends Model
     }
 
     /**
-     * Hitung jatah cuti per siklus 6 bulan berdasarkan tgl_hired:
-     * - Siklus 0 (6 bulan pertama sejak join): jatah cuti = 0 (cuti baru didapat di next periode setelah 6 bulan).
-     * - Siklus >= 1 (setelah 6 bulan dari join, reset tiap 6 bulan):
-     *   - Jatah dasar = 6 hari.
-     *   - Cuti extra didapat jika pada siklus 6 bulan SEBELUMNYA crew bekerja di proyek minimal 3 bulan berbeda
-     *     (Kategori A = +1 hari -> total 7 hr, Kategori B = +2 hari -> total 8 hr).
+     * Hitung jatah cuti crew:
+     * 1) Tipe 6 (default — per siklus 6 bulan berdasarkan tgl_hired):
+     *    - Siklus 0 (6 bulan pertama sejak join): jatah cuti = 0.
+     *    - Siklus >= 1 (reset tiap 6 bulan): jatah dasar = 6 hari + extra (Kategori A +1 / B +2 jika >= 3 bln proyek siklus lalu).
+     * 2) Tipe 12 (tahunan — reset setiap 1 Januari):
+     *    - Tahun join (sebelum 1 Januari pertama): jatah = 0.
+     *    - 1 Januari tahun pertama setelah join (tahun_join + 1): prorata = 12 - bulan_join (kecuali join 1 Jan => 12).
+     *      Contoh: join Oktober 2026 => di 1 Januari 2027 dapat 12 - 10 = 2 hari.
+     *    - 1 Januari tahun kedua dst (tahun_join + 2 dst): full 12 hari setiap 1 Januari.
      */
     public function leaveQuotaForDate(?Carbon $refDate = null): array
     {
         $ref = ($refDate ? $refDate->copy() : Carbon::today())->startOfDay();
+        $jatahTipe = ((int) ($this->jatah_cuti_tipe ?? 6)) === 12 ? 12 : 6;
         $hasTglHired = $this->tgl_hired !== null;
+
+        if ($jatahTipe === 12) {
+            $cycleStart = Carbon::create($ref->year, 1, 1)->startOfDay();
+            $cycleEnd = Carbon::create($ref->year, 12, 31)->startOfDay();
+
+            $terpakai = AbsensiHarian::where('crew_id', $this->id)
+                ->where('status_kehadiran', 'cuti')
+                ->where('is_approved', true)
+                ->whereDate('tanggal', '>=', $cycleStart->toDateString())
+                ->whereDate('tanggal', '<=', $cycleEnd->toDateString())
+                ->count();
+
+            $isFirstCycle = false;
+            $isProrated = false;
+            if (! $hasTglHired) {
+                $jatahDasar = 12;
+            } else {
+                $join = $this->tgl_hired->copy()->startOfDay();
+                $joinYear = (int) $join->year;
+                $refYear = (int) $ref->year;
+
+                if ($refYear <= $joinYear) {
+                    $isFirstCycle = true;
+                    $jatahDasar = 0;
+                } elseif ($refYear === $joinYear + 1) {
+                    if ((int) $join->month === 1 && (int) $join->day === 1) {
+                        $jatahDasar = 12;
+                    } else {
+                        $jatahDasar = max(0, min(12, 12 - (int) $join->month));
+                        $isProrated = $jatahDasar < 12;
+                    }
+                } else {
+                    $jatahDasar = 12;
+                }
+            }
+
+            $jatah = $jatahDasar;
+
+            return [
+                'jatah_cuti_tipe' => 12,
+                'is_first_cycle' => $isFirstCycle,
+                'is_prorated' => $isProrated,
+                'jatah_dasar' => $jatahDasar,
+                'extra_cuti' => 0,
+                'extra_aturan' => 0,
+                'extra_eligible' => false,
+                'next_cycle_extra_eligible' => false,
+                'kategori_cuti' => '-',
+                'bulan_proyek' => 0,
+                'syarat_bulan_proyek' => 0,
+                'bulan_proyek_list' => [],
+                'bulan_proyek_current' => 0,
+                'bulan_proyek_current_list' => [],
+                'prev_cycle_start' => null,
+                'prev_cycle_end' => null,
+                'jatah' => $jatah,
+                'terpakai' => $terpakai,
+                'sisa' => max(0, $jatah - $terpakai),
+                'lebih' => max(0, $terpakai - $jatah),
+                'cycle_start' => $cycleStart->toDateString(),
+                'cycle_end' => $cycleEnd->toDateString(),
+            ];
+        }
+
         $anchor = $hasTglHired
             ? $this->tgl_hired->copy()->startOfDay()
             : Carbon::create($ref->year, 1, 1)->startOfDay();
@@ -222,7 +294,9 @@ class Crew extends Model
         $jatah = $jatahDasar + $extraCuti;
 
         return [
+            'jatah_cuti_tipe' => 6,
             'is_first_cycle' => $isFirstCycle,
+            'is_prorated' => false,
             'jatah_dasar' => $jatahDasar,
             'extra_cuti' => $extraCuti,
             'extra_aturan' => $extraAturan,

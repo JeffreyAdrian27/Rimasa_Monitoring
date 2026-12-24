@@ -35,6 +35,7 @@ class PayrollController extends Controller
             : $periodes->first();
 
         $absensiByCrew = collect();
+        $absensiHoByCrew = collect();
         $cutiByCrew = collect();
         if ($activePeriode) {
             $absensiByCrew = AbsensiHarian::with('proyekStatus')
@@ -43,6 +44,13 @@ class PayrollController extends Controller
                 ->where('is_approved', true)
                 ->whereIn('status_kehadiran', ['hadir', 'rumah'])
                 ->get()
+                ->groupBy('crew_id');
+
+            $absensiHoByCrew = AbsensiHarian::whereDate('tanggal', '>=', $activePeriode->tanggal_mulai->toDateString())
+                ->whereDate('tanggal', '<=', $activePeriode->tanggal_selesai->toDateString())
+                ->where('is_approved', true)
+                ->where('status_kehadiran', 'ho')
+                ->get(['id', 'crew_id'])
                 ->groupBy('crew_id');
 
             $cutiByCrew = AbsensiHarian::with(['crew.jabatan'])
@@ -82,13 +90,18 @@ class PayrollController extends Controller
             ->where('is_active', true)
             ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get()
-            ->map(function (Crew $c) use ($absensiByCrew) {
+            ->map(function (Crew $c) use ($absensiByCrew, $absensiHoByCrew) {
                 $gajiPokok = $c->gaji_pokok;
                 $tunjanganProyek = (float) ($c->tunjangan_proyek ?? 0);
+                $tunjanganOpr = (float) ($c->tunjangan_opr ?? 0);
                 $crewAbs = $absensiByCrew->get($c->id) ?? collect();
+                $crewHoAbs = $absensiHoByCrew->get($c->id) ?? collect();
                 $totalHariHadir = min(30, $crewAbs->count());
+                $totalHariOpr = min(25, $crewAbs->count() + $crewHoAbs->count());
                 $tarifHarianProyek = $tunjanganProyek / 30;
                 $totalTunjanganProyek = round($tarifHarianProyek * $totalHariHadir);
+                $tarifHarianOpr = $tunjanganOpr / 25;
+                $totalTunjanganOpr = round($tarifHarianOpr * $totalHariOpr);
 
                 return [
                     'id' => $c->id,
@@ -101,14 +114,18 @@ class PayrollController extends Controller
                     'armada_nama' => $c->armada?->nama,
                     'gaji_pokok' => $gajiPokok,
                     'tunjangan_proyek' => $tunjanganProyek,
+                    'tunjangan_opr' => $tunjanganOpr,
                     'upah_harian' => round($gajiPokok / 30, 2),
                     'bpjs_tk' => (float) ($c->bpjs_tk ?? 0),
                     'bpjs_kes' => (float) ($c->bpjs_kes ?? 0),
                     'absensi_summary' => [
                         'total_hari_hadir' => $totalHariHadir,
+                        'total_hari_opr' => $totalHariOpr,
                         'tarif_bulanan' => $tunjanganProyek,
                         'tarif_harian' => round($tarifHarianProyek),
                         'total_tunjangan_proyek' => $totalTunjanganProyek,
+                        'tarif_harian_opr' => round($tarifHarianOpr),
+                        'total_tunjangan_opr' => $totalTunjanganOpr,
                     ],
                     'tunjangan_tambahan' => $c->tunjanganTambahan->map(fn (CrewTunjangan $t) => [
                         'id' => $t->id,
@@ -167,6 +184,7 @@ class PayrollController extends Controller
     {
         $data = $request->validate([
             'tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
+            'tunjangan_opr' => ['nullable', 'numeric', 'min:0'],
             'tunjangan_tambahan' => ['present', 'array'],
             'tunjangan_tambahan.*.nama' => ['required', 'string', 'max:120'],
             'tunjangan_tambahan.*.nominal' => ['required', 'numeric', 'min:0'],
@@ -174,8 +192,15 @@ class PayrollController extends Controller
             'tunjangan_tambahan.*.is_active' => ['required', 'boolean'],
         ]);
 
+        $crewUpdates = [];
         if (array_key_exists('tunjangan_proyek', $data)) {
-            $crew->update(['tunjangan_proyek' => (float) ($data['tunjangan_proyek'] ?? 0)]);
+            $crewUpdates['tunjangan_proyek'] = (float) ($data['tunjangan_proyek'] ?? 0);
+        }
+        if (array_key_exists('tunjangan_opr', $data)) {
+            $crewUpdates['tunjangan_opr'] = (float) ($data['tunjangan_opr'] ?? 0);
+        }
+        if (! empty($crewUpdates)) {
+            $crew->update($crewUpdates);
         }
 
         // Replace additional allowances cleanly (Gaji Pokok is read-only/disabled here)
@@ -216,6 +241,8 @@ class PayrollController extends Controller
             'rows.*.nama' => ['nullable', 'string', 'max:150'],
             'rows.*.has_tunjangan_proyek' => ['sometimes', 'boolean'],
             'rows.*.tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
+            'rows.*.has_tunjangan_opr' => ['sometimes', 'boolean'],
+            'rows.*.tunjangan_opr' => ['nullable', 'numeric', 'min:0'],
             'rows.*.tunjangan_tambahan' => ['nullable', 'array'],
             'rows.*.tunjangan_tambahan.*.nama' => ['required', 'string', 'max:120'],
             'rows.*.tunjangan_tambahan.*.nominal' => ['required', 'numeric', 'min:0'],
@@ -270,6 +297,11 @@ class PayrollController extends Controller
             if (! empty($r['has_tunjangan_proyek'])) {
                 $crew->update([
                     'tunjangan_proyek' => (float) ($r['tunjangan_proyek'] ?? 0),
+                ]);
+            }
+            if (! empty($r['has_tunjangan_opr'])) {
+                $crew->update([
+                    'tunjangan_opr' => (float) ($r['tunjangan_opr'] ?? 0),
                 ]);
             }
 
@@ -1139,6 +1171,21 @@ class PayrollController extends Controller
                         'jenis' => 'pendapatan',
                         'komponen' => "Tunjangan Proyek ({$hariKerja}/30 hr)",
                         'nominal' => $subtotalProyek,
+                    ];
+                }
+            }
+
+            // Tunjangan OPR (T25) khusus crew yang memilikinya: berlaku baik di HO maupun di Proyek, pembagi 25
+            $tunjOprBulanan = (float) ($crew->tunjangan_opr ?? 0);
+            $maxHariTunjanganOpr = max(0, 25 - ($hariCuti + $hariAlfaEksplisit));
+            $hariKerjaOpr = min($maxHariTunjanganOpr, $absensiApproved->count() + $hariHoRaw);
+            if ($hariKerjaOpr > 0 && $tunjOprBulanan > 0) {
+                $subtotalOpr = round(($tunjOprBulanan / 25) * $hariKerjaOpr);
+                if ($subtotalOpr > 0) {
+                    $pendapatanDetails[] = [
+                        'jenis' => 'pendapatan',
+                        'komponen' => "Tunjangan OPR (T25) ({$hariKerjaOpr}/25 hr)",
+                        'nominal' => $subtotalOpr,
                     ];
                 }
             }

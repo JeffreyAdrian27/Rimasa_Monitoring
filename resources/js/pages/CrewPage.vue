@@ -367,7 +367,7 @@
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
                     >
                         <SlidersHorizontal class="w-3.5 h-3.5" />
-                        Aturan Cuti Jabatan
+                        Aturan Cuti
                     </button>
                 </div>
             </div>
@@ -954,9 +954,26 @@
                                 </div>
                             </div>
 
-                            <!-- Status Syarat Cuti & Cuti Extra (Next Periode setelah 6 bulan dari join) -->
+                            <!-- Status Syarat Cuti & Cuti Extra -->
                             <div class="rounded-lg bg-white border border-slate-200/80 px-3 py-2.5 space-y-1.5 text-xs">
-                                <div v-if="leaveDetail.active_cycle.is_first_cycle" class="flex flex-wrap items-center justify-between gap-2">
+                                <div v-if="leaveDetail.active_cycle.jatah_cuti_tipe === 12" class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="text-slate-600">
+                                        <span class="font-semibold text-indigo-800">Skema Jatah Cuti Tahunan (12 Hari / 1 Januari):</span>
+                                        <span v-if="leaveDetail.active_cycle.is_first_cycle" class="ml-1">
+                                            Tahun pertama bergabung belum mendapat jatah cuti. Jatah prorata mulai aktif pada <strong class="tabular-nums">{{ leaveDetail.active_cycle.next_reset_date }}</strong>.
+                                        </span>
+                                        <span v-else-if="leaveDetail.active_cycle.is_prorated" class="ml-1">
+                                            Tahun pertama setelah join mendapat jatah prorata <strong>{{ leaveDetail.active_cycle.jatah }} hari</strong> (12 − bulan join). Jatah penuh <strong>12 hari</strong> aktif pada 1 Januari tahun berikutnya.
+                                        </span>
+                                        <span v-else class="ml-1">
+                                            Mendapat jatah cuti penuh <strong>12 hari</strong> untuk tahun ini (reset setiap 1 Januari).
+                                        </span>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700">
+                                        Tahunan · 12 Hr
+                                    </span>
+                                </div>
+                                <div v-else-if="leaveDetail.active_cycle.is_first_cycle" class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="text-slate-600">
                                         <span class="font-semibold text-amber-800">Masa 6 Bulan Pertama Sejak Join:</span>
                                         <span class="ml-1">Belum dapat jatah cuti. Jatah 6 hr mulai aktif pada <strong class="tabular-nums">{{ leaveDetail.active_cycle.next_reset_date }}</strong>.</span>
@@ -1032,17 +1049,41 @@
             </div>
         </div>
 
-        <!-- Modal Aturan Cuti Extra per Jabatan (Kategori A / B) -->
+        <!-- Modal Aturan Cuti (2 Pilihan: Extra Cuti & Jatah Cuti 6/12) -->
         <div
             v-if="jabatanRulesModalOpen"
             class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
             @click.self="jabatanRulesModalOpen = false"
         >
-            <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
-                <div class="px-6 py-4 border-b border-slate-200 bg-slate-50">
-                    <h3 class="text-base font-bold text-slate-900">Aturan Cuti Extra per Jabatan</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">
-                        Jatah cuti dasar <strong>6 hari</strong> mulai didapat pada <strong>next periode setelah 6 bulan dari Tanggal Join</strong> (reset tiap 6 bulan). Jika pada siklus 6 bulan sebelumnya crew bekerja di proyek minimal <strong>3 bulan</strong>, maka di periode 6 bulan berikutnya mendapat extra <strong>+1 hari</strong> (Kategori A → total 7 hr) atau <strong>+2 hari</strong> (Kategori B → total 8 hr).
+            <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+                <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-base font-bold text-slate-900">Aturan Cuti</h3>
+                        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                            <button
+                                type="button"
+                                @click="cutiRuleTab = 'extra'"
+                                class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer"
+                                :class="cutiRuleTab === 'extra' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
+                            >
+                                Extra Cuti
+                            </button>
+                            <button
+                                type="button"
+                                @click="cutiRuleTab = 'jatah'"
+                                class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer"
+                                :class="cutiRuleTab === 'jatah' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
+                            >
+                                Jatah Cuti (6 / 12)
+                            </button>
+                        </div>
+                    </div>
+
+                    <p v-if="cutiRuleTab === 'extra'" class="text-xs text-slate-500">
+                        Untuk skema <strong>6 Hari (Per 6 Bulan)</strong>: jatah dasar 6 hari mulai aktif setelah 6 bulan dari Tanggal Join. Jika siklus 6 bulan sebelumnya bekerja di proyek minimal <strong>3 bulan</strong>, mendapat extra <strong>+1 hari</strong> (Kategori A) atau <strong>+2 hari</strong> (Kategori B).
+                    </p>
+                    <p v-else class="text-xs text-slate-500">
+                        Pilih skema jatah cuti per crew: <strong>6 Hari</strong> (siklus per 6 bulan dari Tgl Join) atau <strong>12 Hari</strong> (tahunan setiap <strong>1 Januari</strong> — jika join mis. Okt 2026, maka 1 Jan 2027 dapat prorata <strong>2 hari</strong> dan 1 Jan 2028 baru full <strong>12 hari</strong>).
                     </p>
                 </div>
 
@@ -1051,7 +1092,8 @@
                         {{ jabatanRulesError }}
                     </div>
 
-                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                    <!-- Tab 1: Extra Cuti per Jabatan -->
+                    <div v-if="cutiRuleTab === 'extra'" class="border border-slate-200 rounded-xl overflow-hidden">
                         <table class="w-full text-xs text-left">
                             <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                                 <tr>
@@ -1098,6 +1140,72 @@
                             </tbody>
                         </table>
                     </div>
+
+                    <!-- Tab 2: Jatah Cuti per Crew (6 vs 12) -->
+                    <div v-else class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <input
+                                v-model="crewQuotaSearch"
+                                type="text"
+                                placeholder="Cari PIN, nama crew, atau jabatan..."
+                                class="w-full sm:w-72 px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
+                            />
+                            <div class="flex items-center gap-2 text-[11px] font-semibold">
+                                <span class="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 tabular-nums">
+                                    Jatah 6: {{ crewLeaveQuotasForm.filter((c) => c.jatah_cuti_tipe === 6).length }} crew
+                                </span>
+                                <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums">
+                                    Jatah 12: {{ crewLeaveQuotasForm.filter((c) => c.jatah_cuti_tipe === 12).length }} crew
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-4 py-2.5">PIN</th>
+                                        <th class="px-4 py-2.5">Nama Crew</th>
+                                        <th class="px-4 py-2.5">Tgl Join</th>
+                                        <th class="px-4 py-2.5 text-center">Pilihan Jatah Cuti</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="c in filteredCrewLeaveQuotas" :key="c.id" class="hover:bg-slate-50/70">
+                                        <td class="px-4 py-2.5 font-semibold text-sky-700 tabular-nums whitespace-nowrap">{{ c.pin || '-' }}</td>
+                                        <td class="px-4 py-2.5">
+                                            <div class="font-semibold text-slate-900">{{ c.nama }}</div>
+                                            <div class="text-[11px] text-slate-400">{{ c.jabatan || '-' }}</div>
+                                        </td>
+                                        <td class="px-4 py-2.5 tabular-nums text-slate-600 whitespace-nowrap">{{ c.tgl_hired || '-' }}</td>
+                                        <td class="px-4 py-2.5">
+                                            <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden mx-auto w-full max-w-[220px]">
+                                                <button
+                                                    type="button"
+                                                    @click="c.jatah_cuti_tipe = 6"
+                                                    class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
+                                                    :class="c.jatah_cuti_tipe === 6 ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                                >
+                                                    6 Hr / 6 Bln
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    @click="c.jatah_cuti_tipe = 12"
+                                                    class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer border-l border-slate-200"
+                                                    :class="c.jatah_cuti_tipe === 12 ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                                >
+                                                    12 Hr / Thn
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!filteredCrewLeaveQuotas.length">
+                                        <td colspan="4" class="px-4 py-6 text-center text-slate-400">Tidak ada crew yang cocok.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
@@ -1111,10 +1219,10 @@
                     <button
                         type="button"
                         :disabled="jabatanRulesSaving"
-                        @click="saveJabatanRules"
+                        @click="cutiRuleTab === 'extra' ? saveJabatanRules() : saveCrewLeaveQuotas()"
                         class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                     >
-                        {{ jabatanRulesSaving ? 'Menyimpan...' : 'Simpan Aturan' }}
+                        {{ jabatanRulesSaving ? 'Menyimpan...' : (cutiRuleTab === 'extra' ? 'Simpan Extra Cuti' : 'Simpan Jatah Cuti') }}
                     </button>
                 </div>
             </div>
@@ -2017,14 +2125,30 @@ function closeLeaveDetail() {
     leaveError.value = '';
 }
 
-// Aturan Cuti Jabatan modal state
+// Aturan Cuti modal state (Extra Cuti per Jabatan + Jatah Cuti 6/12 per Crew)
 const jabatanRulesModalOpen = ref(false);
+const cutiRuleTab = ref('extra');
 const jabatanRulesSaving = ref(false);
 const jabatanRulesError = ref('');
 const jabatanRulesForm = ref([]);
+const crewLeaveQuotasForm = ref([]);
+const crewQuotaSearch = ref('');
+
+const filteredCrewLeaveQuotas = computed(() => {
+    const q = crewQuotaSearch.value.trim().toLowerCase();
+    if (!q) return crewLeaveQuotasForm.value;
+    return crewLeaveQuotasForm.value.filter(
+        (c) =>
+            String(c.pin || '').toLowerCase().includes(q) ||
+            String(c.nama || '').toLowerCase().includes(q) ||
+            String(c.jabatan || '').toLowerCase().includes(q)
+    );
+});
 
 function openJabatanRulesModal() {
     jabatanRulesError.value = '';
+    cutiRuleTab.value = 'extra';
+    crewQuotaSearch.value = '';
     jabatanRulesForm.value = (masters.jabatan || []).map((j) => {
         const kat = (j.kategori_cuti || 'A').toUpperCase() === 'B' ? 'B' : 'A';
         return {
@@ -2034,6 +2158,16 @@ function openJabatanRulesModal() {
             extra_cuti_hari: kat === 'B' ? 2 : 1,
         };
     });
+    crewLeaveQuotasForm.value = (crews.value || [])
+        .filter((c) => c.is_active)
+        .map((c) => ({
+            id: c.id,
+            pin: c.pin,
+            nama: c.nama,
+            jabatan: c.jabatan,
+            tgl_hired: c.tgl_hired,
+            jatah_cuti_tipe: Number(c.jatah_cuti_tipe) === 12 ? 12 : 6,
+        }));
     jabatanRulesModalOpen.value = true;
 }
 
@@ -2060,7 +2194,30 @@ async function saveJabatanRules() {
         jabatanRulesModalOpen.value = false;
         await load();
     } catch (e) {
-        jabatanRulesError.value = e.message || 'Gagal menyimpan aturan cuti jabatan.';
+        jabatanRulesError.value = e.message || 'Gagal menyimpan aturan extra cuti.';
+    } finally {
+        jabatanRulesSaving.value = false;
+    }
+}
+
+async function saveCrewLeaveQuotas() {
+    jabatanRulesError.value = '';
+    jabatanRulesSaving.value = true;
+    try {
+        const res = await apiRequest('/api/crews/leave-quotas', {
+            method: 'PUT',
+            body: JSON.stringify({
+                items: crewLeaveQuotasForm.value.map((c) => ({
+                    id: c.id,
+                    jatah_cuti_tipe: Number(c.jatah_cuti_tipe) === 12 ? 12 : 6,
+                })),
+            }),
+        });
+        notice.value = res.message;
+        jabatanRulesModalOpen.value = false;
+        await load();
+    } catch (e) {
+        jabatanRulesError.value = e.message || 'Gagal menyimpan aturan jatah cuti crew.';
     } finally {
         jabatanRulesSaving.value = false;
     }

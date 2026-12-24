@@ -453,6 +453,21 @@ class ResignSettlementController extends Controller
             }
         }
 
+        // Tunjangan OPR (T25) khusus crew yang memilikinya: berlaku baik di HO maupun di Proyek, pembagi 25
+        $tunjOprBulanan = (float) ($crew->tunjangan_opr ?? 0);
+        $maxHariTunjanganOpr = max(0, 25 - ($hariCuti + $hariAlfaEksplisit));
+        $hariKerjaOpr = min($maxHariTunjanganOpr, $absensiApproved->count() + $hariHoRaw);
+        if ($hariKerjaOpr > 0 && $tunjOprBulanan > 0) {
+            $subtotalOpr = round(($tunjOprBulanan / 25) * $hariKerjaOpr);
+            if ($subtotalOpr > 0) {
+                $pendapatanItems[] = [
+                    'jenis' => 'pendapatan',
+                    'komponen' => "Tunjangan OPR (T25) ({$hariKerjaOpr}/25 hr)",
+                    'nominal' => $subtotalOpr,
+                ];
+            }
+        }
+
         // Tunjangan Tambahan selama bekerja (nominal 1 bulan ÷ 30 × hari kerja)
         if ($hariKerja > 0) {
             foreach ($crew->tunjanganTambahan->where('is_active', true) as $tunj) {

@@ -70,6 +70,7 @@ class CrewController extends Controller
                     'no_bpjs_tk' => $c->no_bpjs_tk,
                     'no_bpjs_kes' => $c->no_bpjs_kes,
                     'kode_bpjs_tk' => $c->kode_bpjs_tk,
+                    'jatah_cuti_tipe' => (int) ($c->jatah_cuti_tipe ?? 6),
                     'cuti_quota' => $c->leaveQuotaForDate(),
                     'is_active' => $c->is_active,
                 ];
@@ -660,12 +661,15 @@ class CrewController extends Controller
                 'nama' => $crew->nama,
                 'jabatan' => $crew->jabatan?->nama,
                 'kategori_cuti' => $currentCycle['kategori_cuti'],
+                'jatah_cuti_tipe' => (int) ($crew->jatah_cuti_tipe ?? 6),
                 'tgl_hired' => $crew->tgl_hired?->toDateString(),
             ],
             'selected_month' => $refMonth->format('Y-m'),
             'months' => $months,
             'active_cycle' => [
+                'jatah_cuti_tipe' => $currentCycle['jatah_cuti_tipe'] ?? 6,
                 'is_first_cycle' => $currentCycle['is_first_cycle'],
+                'is_prorated' => $currentCycle['is_prorated'] ?? false,
                 'jatah_dasar' => $currentCycle['jatah_dasar'],
                 'extra_cuti' => $currentCycle['extra_cuti'],
                 'extra_aturan' => $currentCycle['extra_aturan'],
@@ -716,6 +720,39 @@ class CrewController extends Controller
         return response()->json([
             'message' => 'Aturan cuti extra per jabatan berhasil disimpan.',
             'jabatan' => Jabatan::orderBy('nama')->get(),
+        ]);
+    }
+
+    public function updateCrewLeaveQuotas(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id' => ['required', 'integer', 'exists:crews,id'],
+            'items.*.jatah_cuti_tipe' => ['required', 'integer', 'in:6,12'],
+        ]);
+
+        $affectedIds = [];
+        foreach ($data['items'] as $item) {
+            $tipe = ((int) $item['jatah_cuti_tipe']) === 12 ? 12 : 6;
+            $updated = Crew::where('id', $item['id'])
+                ->where('jatah_cuti_tipe', '!=', $tipe)
+                ->update(['jatah_cuti_tipe' => $tipe]);
+            if ($updated > 0) {
+                $affectedIds[] = (int) $item['id'];
+            }
+        }
+
+        if (! empty($affectedIds)) {
+            PayrollController::recalculateOpenGeneratedPeriodes($affectedIds);
+        }
+
+        AuditLog::record('update_crew_leave_quotas', 'crew', 'Crew', 'bulk', null, [
+            'updated_count' => count($affectedIds),
+            'total_submitted' => count($data['items']),
+        ]);
+
+        return response()->json([
+            'message' => 'Aturan jatah cuti crew (6 / 12 hari) berhasil disimpan.',
         ]);
     }
 
