@@ -22,6 +22,10 @@ class CutiDiuangkanController extends Controller
 
         $crews = Crew::with(['jabatan', 'armada'])
             ->where('is_active', true)
+            ->whereNotNull('armada_id')
+            ->where(function ($q) {
+                $q->whereNull('jatah_cuti_tipe')->orWhere('jatah_cuti_tipe', '!=', 12);
+            })
             ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get();
 
@@ -218,58 +222,16 @@ class CutiDiuangkanController extends Controller
         $hakCuti = $jatahTipe === 12 ? 12 : (int) $rule['hak_cuti'];
         $extraCutiAturan = $jatahTipe === 12 ? 0 : (int) $rule['extra_cuti_hari'];
 
-        if ($tglJoin) {
+        if (! $crew->armada_id) {
+            $statusKelayakan = 'tidak_berlaku';
+            $alasanTidakBerlaku = 'Crew HO tidak mendapatkan fasilitas cuti diuangkan';
+        } elseif ($jatahTipe === 12) {
+            $statusKelayakan = 'tidak_berlaku';
+            $alasanTidakBerlaku = 'Crew dengan jatah cuti 12 hari/tahun tidak mendapatkan fasilitas cuti diuangkan';
+        } elseif ($tglJoin) {
             $lamaLayarBulan = $tglJoin->lte($refDate) ? (int) $tglJoin->diffInMonths($refDate) : 0;
 
-            if ($jatahTipe === 12) {
-                $joinYear = (int) $tglJoin->year;
-                $refYear = (int) $refDate->year;
-                $prorataTahunPertama = ((int) $tglJoin->month === 1 && (int) $tglJoin->day === 1)
-                    ? 12
-                    : max(0, min(12, 12 - (int) $tglJoin->month));
-
-                if ($refYear <= $joinYear) {
-                    $hakCuti = $prorataTahunPertama;
-                    $jatuhTempoCuti = Carbon::create($joinYear + 1, 1, 1)->toDateString();
-                    $jatuhTempoCutiTerakhir = null;
-                    $statusKelayakan = 'belum_1_jan';
-                    $alasanTidakBerlaku = 'Skema 12 hr/thn: baru aktif pada 01-01-' . ($joinYear + 1);
-                } else {
-                    $hakCuti = $refYear === $joinYear + 1 ? $prorataTahunPertama : 12;
-                    $cycleStart = Carbon::create($refYear, 1, 1)->startOfDay();
-                    $cycleEnd = Carbon::create($refYear, 12, 31)->startOfDay();
-                    $cycleEndStr = $cycleEnd->toDateString();
-
-                    $jatuhTempoCuti = $cycleStart->toDateString();
-                    $jatuhTempoCutiTerakhir = $cycleEnd->lte($refDate) ? $cycleEndStr : null;
-
-                    if ($hakCuti <= 0) {
-                        $statusKelayakan = 'belum_1_jan';
-                        $alasanTidakBerlaku = 'Join Desember: jatah 12 hari mulai aktif 01-01-' . ($joinYear + 2);
-                    } else {
-                        $cycleKey = $crew->id . '|' . $jatuhTempoCuti;
-                        if (isset($existingKeys[$cycleKey])) {
-                            $statusKelayakan = 'sudah_diajukan';
-                            $alasanTidakBerlaku = 'Sudah diajukan pada periode tahun ini';
-                        } else {
-                            $cutiTerpakai = AbsensiHarian::where('crew_id', $crew->id)
-                                ->where('status_kehadiran', 'cuti')
-                                ->where('is_approved', true)
-                                ->whereDate('tanggal', '>=', $jatuhTempoCuti)
-                                ->whereDate('tanggal', '<=', $cycleEndStr)
-                                ->count();
-
-                            if ($cutiTerpakai > 0) {
-                                $statusKelayakan = 'sudah_cuti';
-                                $alasanTidakBerlaku = "Sudah menggunakan jatah cuti ({$cutiTerpakai} hari) pada tahun ini";
-                            } else {
-                                $statusKelayakan = 'memenuhi_syarat';
-                                $alasanTidakBerlaku = null;
-                            }
-                        }
-                    }
-                }
-            } elseif ($lamaLayarBulan < 6) {
+            if ($lamaLayarBulan < 6) {
                 $jatuhTempoCuti = $tglJoin->copy()->addMonthsNoOverflow(6)->toDateString();
                 $jatuhTempoCutiTerakhir = null;
                 $statusKelayakan = 'belum_6_bulan';

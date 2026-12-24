@@ -65,11 +65,11 @@
                     />
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
                     <SearchableSelect
                         v-model="pickerArmadaFilter"
                         :options="armadaOptions"
-                        placeholder="Semua Armada / HO"
+                        placeholder="Semua Armada"
                         :empty-value="0"
                     />
                 </div>
@@ -325,11 +325,11 @@
                         </select>
                     </div>
                     <div class="w-full sm:w-auto sm:min-w-[190px]">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada / HO</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Armada</label>
                         <SearchableSelect
                             v-model="subArmadaFilter"
                             :options="armadaOptions"
-                            placeholder="Semua Armada / HO"
+                            placeholder="Semua Armada"
                             :empty-value="0"
                             compact
                         />
@@ -578,10 +578,9 @@ function formatTanggalId(dateStr) {
     return `${m[3]}-${m[2]}-${m[1]}`;
 }
 
-const armadaOptions = computed(() => [
-    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
-    ...armadaList.value.map((a) => ({ value: a.id, label: a.nama || a.kode })),
-]);
+const armadaOptions = computed(() =>
+    armadaList.value.map((a) => ({ value: a.id, label: a.nama || a.kode }))
+);
 
 // --- Bagian 1: Picker Crew Calon Pengajuan ---
 const basePickerRows = computed(() => {
