@@ -175,6 +175,15 @@
             <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap xl:flex-nowrap items-end justify-between gap-2.5">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0 w-full">
                     <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Cari PIN / NIK / Nama / Jabatan</label>
+                        <input
+                            v-model="rekapSearch"
+                            type="text"
+                            placeholder="Ketik PIN, NIK, atau nama..."
+                            class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        />
+                    </div>
+                    <div class="min-w-0">
                         <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Periode Cut Off</label>
                         <SearchableSelect
                             v-model="slipPeriodeFilter"
@@ -192,15 +201,6 @@
                             placeholder="Semua Armada / HO"
                             :empty-value="0"
                             compact
-                        />
-                    </div>
-                    <div class="min-w-0">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Cari PIN / NIK / Nama / Jabatan</label>
-                        <input
-                            v-model="rekapSearch"
-                            type="text"
-                            placeholder="Ketik PIN, NIK, atau nama..."
-                            class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
                 </div>
@@ -432,6 +432,15 @@
             <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap xl:flex-nowrap items-end justify-between gap-2.5">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 flex-1 min-w-0 w-full">
                     <div class="min-w-0">
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Cari PIN / NIK / Nama / Jabatan</label>
+                        <input
+                            v-model="rekapSearch"
+                            type="text"
+                            placeholder="Ketik PIN, NIK, atau nama..."
+                            class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs"
+                        />
+                    </div>
+                    <div class="min-w-0">
                         <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Periode Cut Off</label>
                         <SearchableSelect
                             v-model="slipPeriodeFilter"
@@ -449,15 +458,6 @@
                             placeholder="Semua Armada / HO"
                             :empty-value="0"
                             compact
-                        />
-                    </div>
-                    <div class="min-w-0">
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1 truncate">Cari PIN / NIK / Nama / Jabatan</label>
-                        <input
-                            v-model="rekapSearch"
-                            type="text"
-                            placeholder="Ketik PIN, NIK, atau nama..."
-                            class="w-full px-2.5 h-[34px] rounded-lg border border-slate-300 text-xs"
                         />
                     </div>
                 </div>
