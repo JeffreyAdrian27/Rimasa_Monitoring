@@ -95,13 +95,13 @@
             </div>
 
             <!-- Sub-filter picker -->
-            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <div class="space-y-2 pt-2 border-t border-slate-100">
                 <div class="flex flex-wrap items-center gap-2">
                     <input
                         v-model="pickerSearch"
                         type="text"
                         placeholder="Cari PIN / nama / jabatan..."
-                        class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs w-full sm:w-56"
+                        class="px-3 h-[34px] rounded-lg border border-slate-300 text-xs w-full sm:w-60"
                     />
                     <button
                         v-if="selectedPickerIds.length > 0"
@@ -128,7 +128,7 @@
                         class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
                         :class="pickerTab === 'not_eligible' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'"
                     >
-                        Tidak Berlaku / Sudah Diajukan ({{ notEligibleRows.length }})
+                        Belum Berlaku / Sudah Diajukan ({{ notEligibleRows.length }})
                     </button>
                     <button
                         type="button"
@@ -281,7 +281,7 @@
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-end justify-between gap-2.5">
+                <div class="flex flex-wrap items-end gap-2.5">
                     <div class="flex flex-wrap items-end gap-2.5">
                         <div class="w-full sm:w-56">
                             <label class="block text-[11px] font-medium text-slate-600 mb-1">Cari PIN / Nama / Jabatan</label>
