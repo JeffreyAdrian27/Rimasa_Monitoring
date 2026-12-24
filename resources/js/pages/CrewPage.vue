@@ -1059,20 +1059,25 @@
                 <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h3 class="text-base font-bold text-slate-900">Aturan Cuti</h3>
-                        <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                        <div class="relative inline-grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 select-none">
+                            <span
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-slate-900 shadow-sm transition-transform duration-200 ease-out"
+                                :class="cutiRuleTab === 'jatah' ? 'translate-x-full' : 'translate-x-0'"
+                            />
                             <button
                                 type="button"
                                 @click="cutiRuleTab = 'extra'"
-                                class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer"
-                                :class="cutiRuleTab === 'extra' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
+                                class="relative z-10 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap"
+                                :class="cutiRuleTab === 'extra' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
                             >
                                 Extra Cuti
                             </button>
                             <button
                                 type="button"
                                 @click="cutiRuleTab = 'jatah'"
-                                class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer"
-                                :class="cutiRuleTab === 'jatah' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
+                                class="relative z-10 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap"
+                                :class="cutiRuleTab === 'jatah' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
                             >
                                 Jatah Cuti (6 / 12)
                             </button>
@@ -1106,20 +1111,25 @@
                                 <tr v-for="r in jabatanRulesForm" :key="r.id" class="hover:bg-slate-50/70">
                                     <td class="px-4 py-2.5 font-semibold text-slate-900">{{ r.nama }}</td>
                                     <td class="px-4 py-2.5">
-                                        <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden mx-auto w-full max-w-[190px]">
+                                        <div class="relative grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 mx-auto w-full max-w-[196px] select-none">
+                                            <span
+                                                aria-hidden="true"
+                                                class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md shadow-sm transition-all duration-200 ease-out"
+                                                :class="r.kategori_cuti === 'B' ? 'translate-x-full bg-indigo-600' : 'translate-x-0 bg-sky-600'"
+                                            />
                                             <button
                                                 type="button"
                                                 @click="setJabatanKategori(r, 'A')"
-                                                class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                                                :class="r.kategori_cuti === 'A' ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                                class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
+                                                :class="r.kategori_cuti === 'A' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
                                             >
                                                 Kategori A
                                             </button>
                                             <button
                                                 type="button"
                                                 @click="setJabatanKategori(r, 'B')"
-                                                class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer border-l border-slate-200"
-                                                :class="r.kategori_cuti === 'B' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                                class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
+                                                :class="r.kategori_cuti === 'B' ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
                                             >
                                                 Kategori B
                                             </button>
@@ -1179,20 +1189,25 @@
                                         </td>
                                         <td class="px-4 py-2.5 tabular-nums text-slate-600 whitespace-nowrap">{{ c.tgl_hired || '-' }}</td>
                                         <td class="px-4 py-2.5">
-                                            <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden mx-auto w-full max-w-[220px]">
+                                            <div class="relative grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 mx-auto w-full max-w-[224px] select-none">
+                                                <span
+                                                    aria-hidden="true"
+                                                    class="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md shadow-sm transition-all duration-200 ease-out"
+                                                    :class="c.jatah_cuti_tipe === 12 ? 'translate-x-full bg-indigo-600' : 'translate-x-0 bg-sky-600'"
+                                                />
                                                 <button
                                                     type="button"
                                                     @click="c.jatah_cuti_tipe = 6"
-                                                    class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer"
-                                                    :class="c.jatah_cuti_tipe === 6 ? 'bg-sky-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                                    class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
+                                                    :class="c.jatah_cuti_tipe === 6 ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
                                                 >
                                                     6 Hr / 6 Bln
                                                 </button>
                                                 <button
                                                     type="button"
                                                     @click="c.jatah_cuti_tipe = 12"
-                                                    class="flex-1 py-1.5 text-xs font-semibold transition-colors cursor-pointer border-l border-slate-200"
-                                                    :class="c.jatah_cuti_tipe === 12 ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'"
+                                                    class="relative z-10 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer"
+                                                    :class="c.jatah_cuti_tipe === 12 ? 'text-white' : 'text-slate-600 hover:text-slate-900'"
                                                 >
                                                     12 Hr / Thn
                                                 </button>
