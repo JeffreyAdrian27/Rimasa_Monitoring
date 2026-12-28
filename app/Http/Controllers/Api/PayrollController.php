@@ -119,6 +119,9 @@ class PayrollController extends Controller
                     'tunjangan_approval_note' => $c->tunjangan_approval_note,
                     'tunjangan_pending_payload' => $c->tunjangan_pending_payload,
                     'tunjangan_submitted_by_name' => $c->tunjanganSubmittedUser?->name,
+                    'tunjangan_has_approved_data' => $tunjanganProyek > 0 || $tunjanganOpr > 0 || $c->tunjanganTambahan->isNotEmpty(),
+                    'tunjangan_locked' => (($c->tunjangan_approval_status ?: 'approved') === 'pending')
+                        || ((($c->tunjangan_approval_status ?: 'approved') === 'approved') && ($tunjanganProyek > 0 || $tunjanganOpr > 0 || $c->tunjanganTambahan->isNotEmpty())),
                     'upah_harian' => round($gajiPokok / 30, 2),
                     'bpjs_tk' => (float) ($c->bpjs_tk ?? 0),
                     'bpjs_kes' => (float) ($c->bpjs_kes ?? 0),
@@ -181,12 +184,37 @@ class PayrollController extends Controller
                 ->get(['id', 'kode', 'nama', 'lokasi']),
             'proyek_master' => $proyekMaster,
             'crew_settings' => $crewSettings,
-            'can_approve_tunjangan' => $request->user()->isAdmin() || $request->user()->hasPagePermission('master_tunjangan', 'approve'),
+            'can_approve_tunjangan' => $request->user()->isAdmin()
+                || $request->user()->hasPagePermission('acc_tunjangan', 'approve')
+                || $request->user()->hasPagePermission('master_tunjangan', 'approve'),
         ]);
     }
 
     public function saveCrewMaster(Request $request, Crew $crew): JsonResponse
     {
+        $user = $request->user();
+        $canApprove = $user->isAdmin()
+            || $user->hasPagePermission('acc_tunjangan', 'approve')
+            || $user->hasPagePermission('master_tunjangan', 'approve');
+
+        $currentStatus = $crew->tunjangan_approval_status ?: 'approved';
+        $hasApprovedData = (float) ($crew->tunjangan_proyek ?? 0) > 0
+            || (float) ($crew->tunjangan_opr ?? 0) > 0
+            || $crew->tunjanganTambahan()->exists();
+
+        if (! $canApprove) {
+            if ($currentStatus === 'pending') {
+                return response()->json([
+                    'message' => 'Pengajuan tunjangan crew ini sedang menunggu ACC Admin dan tidak dapat diubah sebelum ada permintaan revisi.',
+                ], 403);
+            }
+            if ($currentStatus === 'approved' && $hasApprovedData) {
+                return response()->json([
+                    'message' => 'Tunjangan crew ini sudah di-ACC & terkunci. Hanya dapat diubah jika Admin meminta revisi di menu Acc Tunjangan.',
+                ], 403);
+            }
+        }
+
         $data = $request->validate([
             'tunjangan_proyek' => ['nullable', 'numeric', 'min:0'],
             'tunjangan_opr' => ['nullable', 'numeric', 'min:0'],
@@ -210,9 +238,6 @@ class PayrollController extends Controller
                 'is_active' => (bool) $tt['is_active'],
             ];
         }
-
-        $user = $request->user();
-        $canApprove = $user->isAdmin() || $user->hasPagePermission('master_tunjangan', 'approve');
 
         if (! $canApprove) {
             $crew->update([
@@ -326,9 +351,25 @@ class PayrollController extends Controller
             'note' => ['required', 'string', 'max:500'],
         ]);
 
+        // Jika sebelumnya sudah approved (belum ada pending payload), salin data aktif agar pegawai bisa langsung merevisi
+        $pendingPayload = $crew->tunjangan_pending_payload;
+        if (! is_array($pendingPayload)) {
+            $pendingPayload = [
+                'tunjangan_proyek' => (float) ($crew->tunjangan_proyek ?? 0),
+                'tunjangan_opr' => (float) ($crew->tunjangan_opr ?? 0),
+                'tunjangan_tambahan' => $crew->tunjanganTambahan()->get()->map(fn (CrewTunjangan $t) => [
+                    'nama' => $t->nama,
+                    'nominal' => (float) $t->nominal,
+                    'tipe' => $t->tipe ?: 'per_hari',
+                    'is_active' => (bool) $t->is_active,
+                ])->values()->all(),
+            ];
+        }
+
         $crew->update([
             'tunjangan_approval_status' => 'revision',
             'tunjangan_approval_note' => trim($data['note']),
+            'tunjangan_pending_payload' => $pendingPayload,
         ]);
 
         AuditLog::record('revise_crew_tunjangan', 'penggajian', 'Crew', (string) $crew->id, null, [
@@ -337,7 +378,144 @@ class PayrollController extends Controller
         ]);
 
         return response()->json([
-            'message' => "Pengajuan tunjangan {$crew->nama} dikembalikan untuk revisi.",
+            'message' => "Tunjangan {$crew->nama} dibuka untuk revisi oleh pegawai.",
+        ]);
+    }
+
+    public function tunjanganAccList(Request $request): JsonResponse
+    {
+        $status = $request->string('status', 'pending')->toString();
+        $search = trim($request->string('search', '')->toString());
+        $armadaId = $request->integer('armada_id');
+
+        $baseQuery = Crew::with(['jabatan', 'armada', 'tunjanganTambahan', 'tunjanganSubmittedUser:id,name'])
+            ->where('is_active', true);
+
+        if ($armadaId === -1) {
+            $baseQuery->whereNull('armada_id');
+        } elseif ($armadaId > 0) {
+            $baseQuery->where('armada_id', $armadaId);
+        }
+
+        if ($search !== '') {
+            $baseQuery->where(function ($q) use ($search) {
+                $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('pin', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%");
+            });
+        }
+
+        $pendingCount = (clone $baseQuery)->where('tunjangan_approval_status', 'pending')->count();
+        $revisionCount = (clone $baseQuery)->where('tunjangan_approval_status', 'revision')->count();
+        $approvedCount = (clone $baseQuery)->where(function ($q) {
+            $q->where('tunjangan_approval_status', 'approved')->orWhereNull('tunjangan_approval_status');
+        })->count();
+
+        $listQuery = clone $baseQuery;
+        if ($status === 'pending') {
+            $listQuery->where('tunjangan_approval_status', 'pending');
+        } elseif ($status === 'revision') {
+            $listQuery->where('tunjangan_approval_status', 'revision');
+        } elseif ($status === 'approved') {
+            $listQuery->where(function ($q) {
+                $q->where('tunjangan_approval_status', 'approved')->orWhereNull('tunjangan_approval_status');
+            });
+        }
+
+        $records = $listQuery
+            ->orderByRaw("CASE tunjangan_approval_status WHEN 'pending' THEN 0 WHEN 'revision' THEN 1 ELSE 2 END ASC")
+            ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
+            ->get()
+            ->map(function (Crew $c) {
+                return [
+                    'id' => $c->id,
+                    'pin' => $c->pin,
+                    'nik' => $c->nik,
+                    'nama' => $c->nama,
+                    'jabatan' => $c->jabatan?->nama,
+                    'armada_kode' => $c->armada?->kode,
+                    'armada_nama' => $c->armada ? ($c->armada->nama ?: $c->armada->kode) : 'HO',
+                    'tunjangan_proyek' => (float) ($c->tunjangan_proyek ?? 0),
+                    'tunjangan_opr' => (float) ($c->tunjangan_opr ?? 0),
+                    'tunjangan_tambahan' => $c->tunjanganTambahan->map(fn (CrewTunjangan $t) => [
+                        'nama' => $t->nama,
+                        'nominal' => (float) $t->nominal,
+                        'is_active' => (bool) $t->is_active,
+                    ])->values(),
+                    'tunjangan_approval_status' => $c->tunjangan_approval_status ?: 'approved',
+                    'tunjangan_approval_note' => $c->tunjangan_approval_note,
+                    'tunjangan_pending_payload' => $c->tunjangan_pending_payload,
+                    'tunjangan_submitted_by_name' => $c->tunjanganSubmittedUser?->name,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'records' => $records,
+            'counts' => [
+                'pending' => $pendingCount,
+                'revision' => $revisionCount,
+                'approved' => $approvedCount,
+                'all' => $pendingCount + $revisionCount + $approvedCount,
+            ],
+            'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))->orderBy('kode')->get(['id', 'kode', 'nama', 'lokasi']),
+        ]);
+    }
+
+    public function approveCrewTunjanganBulk(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:crews,id'],
+        ]);
+
+        $crews = Crew::whereIn('id', $data['ids'])
+            ->where('tunjangan_approval_status', '!=', 'approved')
+            ->get();
+
+        $approvedIds = [];
+        foreach ($crews as $crew) {
+            $payload = $crew->tunjangan_pending_payload;
+            if (is_array($payload)) {
+                $crew->update([
+                    'tunjangan_proyek' => (float) ($payload['tunjangan_proyek'] ?? 0),
+                    'tunjangan_opr' => (float) ($payload['tunjangan_opr'] ?? 0),
+                    'tunjangan_approval_status' => 'approved',
+                    'tunjangan_approval_note' => null,
+                    'tunjangan_pending_payload' => null,
+                ]);
+                $crew->tunjanganTambahan()->delete();
+                foreach (($payload['tunjangan_tambahan'] ?? []) as $tt) {
+                    $nama = trim((string) ($tt['nama'] ?? ''));
+                    if ($nama === '') continue;
+                    CrewTunjangan::create([
+                        'crew_id' => $crew->id,
+                        'nama' => self::formatTunjanganName($nama),
+                        'nominal' => (float) ($tt['nominal'] ?? 0),
+                        'tipe' => $tt['tipe'] ?? 'per_hari',
+                        'is_active' => (bool) ($tt['is_active'] ?? true),
+                    ]);
+                }
+            } else {
+                $crew->update([
+                    'tunjangan_approval_status' => 'approved',
+                    'tunjangan_approval_note' => null,
+                    'tunjangan_pending_payload' => null,
+                ]);
+            }
+            $approvedIds[] = (int) $crew->id;
+        }
+
+        if (! empty($approvedIds)) {
+            self::recalculateOpenGeneratedPeriodes($approvedIds);
+            AuditLog::record('approve_crew_tunjangan_bulk', 'penggajian', 'Crew', 'bulk', null, [
+                'approved_count' => count($approvedIds),
+                'crew_ids' => $approvedIds,
+            ]);
+        }
+
+        return response()->json([
+            'message' => count($approvedIds) . ' pengajuan tunjangan crew berhasil di-ACC & diterapkan.',
         ]);
     }
 
@@ -379,7 +557,9 @@ class PayrollController extends Controller
         }
 
         $user = $request->user();
-        $canApprove = $user->isAdmin() || $user->hasPagePermission('master_tunjangan', 'approve');
+        $canApprove = $user->isAdmin()
+            || $user->hasPagePermission('acc_tunjangan', 'approve')
+            || $user->hasPagePermission('master_tunjangan', 'approve');
         $updated = 0;
         $skipped = 0;
         $errors = [];
@@ -409,6 +589,15 @@ class PayrollController extends Controller
 
             $incoming = $r['tunjangan_tambahan'] ?? [];
             if (! $canApprove) {
+                $currSt = $crew->tunjangan_approval_status ?: 'approved';
+                $hasApproved = (float) ($crew->tunjangan_proyek ?? 0) > 0
+                    || (float) ($crew->tunjangan_opr ?? 0) > 0
+                    || $crew->tunjanganTambahan()->exists();
+                if ($currSt === 'pending' || ($currSt === 'approved' && $hasApproved)) {
+                    $skipped++;
+                    $errors[] = "Baris {$rowNum} ({$crew->nama}): Tunjangan sudah di-ACC & terkunci (butuh permintaan revisi dari Admin).";
+                    continue;
+                }
                 $pendingTambahan = [];
                 if ($replaceExisting) {
                     foreach ($incoming as $tt) {

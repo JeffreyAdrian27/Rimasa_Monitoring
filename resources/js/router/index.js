@@ -11,6 +11,7 @@ import AbsensiPage from '@/pages/AbsensiPage.vue';
 import AbsensiAccPage from '@/pages/AbsensiAccPage.vue';
 import AbsensiDeletePage from '@/pages/AbsensiDeletePage.vue';
 import PayrollPage from '@/pages/PayrollPage.vue';
+import TunjanganAccPage from '@/pages/TunjanganAccPage.vue';
 import CutiDiuangkanPage from '@/pages/CutiDiuangkanPage.vue';
 import ResignSettlementPage from '@/pages/ResignSettlementPage.vue';
 import DokumenPage from '@/pages/DokumenPage.vue';
@@ -32,6 +33,7 @@ const routes = [
     { path: '/armada/posisi', name: 'armada-posisi', component: ArmadaPosisiPage, meta: { pageKey: 'posisi_armada' } },
     { path: '/proyek', name: 'proyek', component: CrewPage, props: { section: 'proyek' }, meta: { pageKey: 'master_proyek' } },
     { path: '/tunjangan', name: 'tunjangan', component: PayrollPage, props: { section: 'tunjangan' }, meta: { pageKey: 'master_tunjangan' } },
+    { path: '/tunjangan/acc', name: 'tunjangan-acc', component: TunjanganAccPage, meta: { pageKey: 'acc_tunjangan', title: 'Acc Tunjangan' } },
     { path: '/uang-makan', name: 'uang-makan', component: PayrollPage, props: { section: 'uang_makan' }, meta: { pageKey: 'uang_makan' } },
     { path: '/potongan/kasbon', name: 'potongan-kasbon', component: PayrollPage, props: { section: 'kasbon' }, meta: { pageKey: 'potongan_kasbon' } },
     { path: '/potongan/bpjs', name: 'potongan-bpjs', component: PayrollPage, props: { section: 'bpjs' }, meta: { pageKey: 'potongan_bpjs' } },

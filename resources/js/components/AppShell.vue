@@ -911,6 +911,7 @@ function iconFor(key) {
         posisi_armada: Navigation,
         master_proyek: Briefcase,
         master_tunjangan: Coins,
+        acc_tunjangan: CheckCircle2,
         uang_makan: Utensils,
         potongan_kasbon: Banknote,
         potongan_bpjs: HeartPulse,
