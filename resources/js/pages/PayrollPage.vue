@@ -795,26 +795,26 @@
                             </button>
                         </template>
                         <button
-                            v-if="!isSelectedTunjanganLocked && (authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit'))"
+                            v-if="!isPendingTunjanganLock && (authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit'))"
                             @click="saveCrewMaster"
                             class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                         >
                             {{ canApproveTunjangan ? 'Simpan Tunjangan' : 'Ajukan Tunjangan' }}
                         </button>
                         <span
-                            v-else-if="isSelectedTunjanganLocked"
-                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-xs font-semibold"
+                            v-else-if="isPendingTunjanganLock"
+                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-xs font-semibold"
                         >
-                            Terkunci (Approved)
+                            Menunggu ACC Admin
                         </span>
                     </div>
                 </div>
 
                 <div
-                    v-if="isSelectedTunjanganLocked && selectedCrewSetting.tunjangan_approval_status === 'approved'"
+                    v-if="!canApproveTunjangan && selectedCrewSetting.tunjangan_approval_status === 'approved' && (isProyekLocked || isOprLocked || hasLockedTambahan)"
                     class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-xs"
                 >
-                    <strong>Tunjangan Terkunci:</strong> Data tunjangan crew ini sudah di-ACC oleh Admin dan tidak dapat diubah oleh pegawai kecuali Admin meminta revisi melalui halaman <strong>Acc Tunjangan</strong>.
+                    <strong>Info Kunci Tunjangan:</strong> Tunjangan yang sudah terisi &amp; di-ACC terkunci (tidak dapat diubah kecuali diminta revisi oleh Admin). Kolom yang masih kosong atau <strong>+ Tambah Tunjangan Lain</strong> tetap dapat diisi lalu klik <strong>Ajukan Tunjangan</strong>.
                 </div>
                 <div
                     v-else-if="selectedCrewSetting.tunjangan_approval_status === 'pending'"
@@ -865,7 +865,7 @@
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan Proyek / Bulan (Rp)</label>
                             <input
                                 v-model.number="masterForm.tunjangan_proyek"
-                                :disabled="isSelectedTunjanganLocked"
+                                :disabled="isProyekLocked"
                                 type="number"
                                 min="0"
                                 step="1000"
@@ -897,7 +897,7 @@
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan OPR (T25) / Bulan (Rp)</label>
                             <input
                                 v-model.number="masterForm.tunjangan_opr"
-                                :disabled="isSelectedTunjanganLocked"
+                                :disabled="isOprLocked"
                                 type="number"
                                 min="0"
                                 step="1000"
@@ -930,7 +930,7 @@
                             <p class="text-[11px] text-slate-500">Masukkan nominal 1 bulan — otomatis dihitung <strong>÷ 30 × hari kerja</strong> (hanya didapat saat bekerja; cuti/tidak hadir tidak mendapat tunjangan).</p>
                         </div>
                         <button
-                            v-if="!isSelectedTunjanganLocked"
+                            v-if="!isPendingTunjanganLock"
                             type="button"
                             @click="addCustomTunjangan"
                             class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
@@ -946,12 +946,12 @@
                             class="grid sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg border border-slate-200 bg-slate-50/60"
                         >
                             <div class="sm:col-span-1 flex justify-center">
-                                <input v-model="tt.is_active" :disabled="isSelectedTunjanganLocked" type="checkbox" title="Aktif" class="rounded cursor-pointer disabled:cursor-not-allowed" />
+                                <input v-model="tt.is_active" :disabled="isTambahanItemLocked(tt)" type="checkbox" title="Aktif" class="rounded cursor-pointer disabled:cursor-not-allowed" />
                             </div>
                             <div class="sm:col-span-4">
                                 <input
                                     v-model="tt.nama"
-                                    :disabled="isSelectedTunjanganLocked"
+                                    :disabled="isTambahanItemLocked(tt)"
                                     required
                                     placeholder="Nama Tunjangan"
                                     class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100 disabled:text-slate-500 text-xs font-medium"
@@ -960,7 +960,7 @@
                             <div class="sm:col-span-3">
                                 <input
                                     v-model.number="tt.nominal"
-                                    :disabled="isSelectedTunjanganLocked"
+                                    :disabled="isTambahanItemLocked(tt)"
                                     type="number"
                                     min="0"
                                     required
@@ -975,7 +975,7 @@
                             </div>
                             <div class="sm:col-span-1 flex justify-end">
                                 <button
-                                    v-if="!isSelectedTunjanganLocked"
+                                    v-if="!isTambahanItemLocked(tt)"
                                     type="button"
                                     @click="masterForm.tunjangan_tambahan.splice(idx, 1)"
                                     title="Hapus tunjangan"
@@ -3108,18 +3108,41 @@ function selectCrewSetting(c) {
         const p = c.tunjangan_pending_payload;
         masterForm.tunjangan_proyek = Number(p.tunjangan_proyek || 0);
         masterForm.tunjangan_opr = Number(p.tunjangan_opr || 0);
-        masterForm.tunjangan_tambahan = (p.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
+        masterForm.tunjangan_tambahan = (p.tunjangan_tambahan || []).map((tt) => ({ ...tt, _locked: false }));
     } else {
         masterForm.tunjangan_proyek = Number(c.tunjangan_proyek || 0);
         masterForm.tunjangan_opr = Number(c.tunjangan_opr || 0);
-        masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
+        masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt, _locked: true }));
     }
 }
 
 const canApproveTunjangan = ref(false);
-const isSelectedTunjanganLocked = computed(
-    () => !canApproveTunjangan.value && Boolean(selectedCrewSetting.value?.tunjangan_locked)
+const isPendingTunjanganLock = computed(
+    () => !canApproveTunjangan.value && selectedCrewSetting.value?.tunjangan_approval_status === 'pending'
 );
+const isProyekLocked = computed(() => {
+    if (canApproveTunjangan.value || !selectedCrewSetting.value) return false;
+    if (selectedCrewSetting.value.tunjangan_approval_status === 'pending') return true;
+    if (selectedCrewSetting.value.tunjangan_approval_status === 'revision') return false;
+    return Number(selectedCrewSetting.value.tunjangan_proyek || 0) > 0;
+});
+const isOprLocked = computed(() => {
+    if (canApproveTunjangan.value || !selectedCrewSetting.value) return false;
+    if (selectedCrewSetting.value.tunjangan_approval_status === 'pending') return true;
+    if (selectedCrewSetting.value.tunjangan_approval_status === 'revision') return false;
+    return Number(selectedCrewSetting.value.tunjangan_opr || 0) > 0;
+});
+const hasLockedTambahan = computed(() =>
+    !canApproveTunjangan.value &&
+    selectedCrewSetting.value?.tunjangan_approval_status === 'approved' &&
+    masterForm.tunjangan_tambahan.some((tt) => tt._locked)
+);
+function isTambahanItemLocked(tt) {
+    if (canApproveTunjangan.value || !selectedCrewSetting.value) return false;
+    if (selectedCrewSetting.value.tunjangan_approval_status === 'pending') return true;
+    if (selectedCrewSetting.value.tunjangan_approval_status === 'revision') return false;
+    return Boolean(tt._locked);
+}
 const pendingTunjanganCrews = computed(() =>
     crewSettings.value.filter((c) => c.tunjangan_approval_status && c.tunjangan_approval_status !== 'approved')
 );

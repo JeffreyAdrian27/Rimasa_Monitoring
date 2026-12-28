@@ -200,17 +200,10 @@ class PayrollController extends Controller
             || (float) ($crew->tunjangan_opr ?? 0) > 0
             || $crew->tunjanganTambahan()->exists();
 
-        if (! $canApprove) {
-            if ($currentStatus === 'pending') {
-                return response()->json([
-                    'message' => 'Pengajuan tunjangan crew ini sedang menunggu ACC Admin dan tidak dapat diubah sebelum ada permintaan revisi.',
-                ], 403);
-            }
-            if ($currentStatus === 'approved' && $hasApprovedData) {
-                return response()->json([
-                    'message' => 'Tunjangan crew ini sudah di-ACC & terkunci. Hanya dapat diubah jika Admin meminta revisi di menu Acc Tunjangan.',
-                ], 403);
-            }
+        if (! $canApprove && $currentStatus === 'pending') {
+            return response()->json([
+                'message' => 'Pengajuan tunjangan crew ini sedang menunggu ACC Admin dan tidak dapat diubah sebelum ada permintaan revisi.',
+            ], 403);
         }
 
         $data = $request->validate([
@@ -238,14 +231,63 @@ class PayrollController extends Controller
         }
 
         if (! $canApprove) {
+            $proposedProyek = (float) ($data['tunjangan_proyek'] ?? 0);
+            $proposedOpr = (float) ($data['tunjangan_opr'] ?? 0);
+            $proposedTambahan = $normalizedTambahan;
+
+            if ($currentStatus === 'approved') {
+                // Pertahankan tunjangan yang sudah di-ACC & terisi; hanya izinkan pengisian yang masih kosong atau penambahan tunjangan baru
+                $approvedProyek = (float) ($crew->tunjangan_proyek ?? 0);
+                $approvedOpr = (float) ($crew->tunjangan_opr ?? 0);
+                $approvedTambahanRows = $crew->tunjanganTambahan()->get();
+
+                $finalProyek = $approvedProyek > 0 ? $approvedProyek : $proposedProyek;
+                $finalOpr = $approvedOpr > 0 ? $approvedOpr : $proposedOpr;
+
+                $approvedTambahanList = $approvedTambahanRows->map(fn (CrewTunjangan $t) => [
+                    'nama' => self::formatTunjanganName($t->nama),
+                    'nominal' => (float) $t->nominal,
+                    'tipe' => $t->tipe ?: 'per_hari',
+                    'is_active' => (bool) $t->is_active,
+                ])->values()->all();
+
+                $approvedKeys = [];
+                foreach ($approvedTambahanList as $at) {
+                    $approvedKeys[mb_strtolower($at['nama'])] = true;
+                }
+
+                $newAdditions = [];
+                foreach ($normalizedTambahan as $nt) {
+                    $k = mb_strtolower($nt['nama']);
+                    if (! isset($approvedKeys[$k]) && $nt['nominal'] > 0) {
+                        $newAdditions[] = $nt;
+                        $approvedKeys[$k] = true;
+                    }
+                }
+
+                $hasAnyNewChange = ($approvedProyek <= 0 && $finalProyek > 0)
+                    || ($approvedOpr <= 0 && $finalOpr > 0)
+                    || ! empty($newAdditions);
+
+                if (! $hasAnyNewChange) {
+                    return response()->json([
+                        'message' => 'Tidak ada tunjangan baru yang ditambahkan. Tunjangan yang sudah di-ACC terkunci kecuali diminta revisi oleh Admin.',
+                    ], 422);
+                }
+
+                $proposedProyek = $finalProyek;
+                $proposedOpr = $finalOpr;
+                $proposedTambahan = array_merge($approvedTambahanList, $newAdditions);
+            }
+
             $crew->update([
                 'tunjangan_approval_status' => 'pending',
                 'tunjangan_approval_note' => null,
                 'tunjangan_submitted_by' => $user->id,
                 'tunjangan_pending_payload' => [
-                    'tunjangan_proyek' => (float) ($data['tunjangan_proyek'] ?? $crew->tunjangan_proyek ?? 0),
-                    'tunjangan_opr' => (float) ($data['tunjangan_opr'] ?? $crew->tunjangan_opr ?? 0),
-                    'tunjangan_tambahan' => $normalizedTambahan,
+                    'tunjangan_proyek' => $proposedProyek,
+                    'tunjangan_opr' => $proposedOpr,
+                    'tunjangan_tambahan' => $proposedTambahan,
                 ],
             ]);
 
@@ -255,7 +297,7 @@ class PayrollController extends Controller
             ]);
 
             return response()->json([
-                'message' => "Pengajuan perubahan tunjangan untuk {$crew->nama} dikirim ke Admin (Menunggu ACC). Rekap tetap menggunakan tunjangan yang sudah di-ACC sebelumnya.",
+                'message' => "Pengajuan tunjangan untuk {$crew->nama} berhasil dikirim ke menu Acc Tunjangan (Menunggu ACC Admin).",
             ]);
         }
 
