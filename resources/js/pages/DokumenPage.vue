@@ -1254,7 +1254,10 @@ async function openPreviewModal(doc) {
             credentials: 'same-origin',
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         });
-        if (!res.ok) throw new Error('Gagal memuat file preview.');
+        if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.message || 'Gagal memuat file preview.');
+        }
         const payload = await res.json();
         const binary = atob(payload.data || '');
         const bytes = new Uint8Array(binary.length);

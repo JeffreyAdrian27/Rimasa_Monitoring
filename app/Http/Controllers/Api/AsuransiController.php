@@ -10,9 +10,11 @@ use App\Models\JenisAsuransi;
 use App\Models\KlaimAsuransi;
 use App\Models\PerusahaanAsuransi;
 use App\Models\PolisAsuransi;
+use App\Models\StoredFile;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -348,8 +350,8 @@ class AsuransiController extends Controller
     public function destroyPolis(PolisAsuransi $polis): JsonResponse
     {
         $id = (string) $polis->id;
-        if ($polis->file_path && Storage::disk('local')->exists($polis->file_path)) {
-            Storage::disk('local')->delete($polis->file_path);
+        if ($polis->file_path) {
+            StoredFile::deleteByPath($polis->file_path);
         }
         $polis->delete();
         AuditLog::record('delete_polis', 'asuransi', 'PolisAsuransi', $id);
@@ -360,72 +362,69 @@ class AsuransiController extends Controller
     public function uploadPolisFile(Request $request, PolisAsuransi $polis): JsonResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:20480'],
         ]);
 
-        $file = $request->file('file');
-        $safeName = Str::uuid()->toString() . '.' . $file->extension();
-        $path = $file->storeAs('asuransi', $safeName, 'local');
-
-        if ($polis->file_path && Storage::disk('local')->exists($polis->file_path)) {
-            Storage::disk('local')->delete($polis->file_path);
-        }
+        $stored = StoredFile::putUploadedFile('asuransi', $request->file('file'), $polis->file_path);
 
         $polis->update([
-            'file_path' => $path,
-            'file_original_name' => Str::limit($file->getClientOriginalName(), 120),
+            'file_path' => $stored['path'],
+            'file_original_name' => $stored['original_name'],
         ]);
 
         AuditLog::record('upload_polis_file', 'asuransi', 'PolisAsuransi', (string) $polis->id, null, ['original_name' => $polis->file_original_name]);
 
-        return response()->json(['message' => 'Softcopy polis tersimpan aman di penyimpanan privat.']);
+        return response()->json(['message' => 'Softcopy polis tersimpan permanen di database.']);
     }
 
-    public function downloadPolisFile(PolisAsuransi $polis): StreamedResponse
+    public function downloadPolisFile(PolisAsuransi $polis): Response
     {
-        if (! $polis->file_path || ! Storage::disk('local')->exists($polis->file_path)) {
-            abort(404, 'File polis tidak ditemukan.');
-        }
-
-        return Storage::disk('local')->download(
+        $found = StoredFile::readByPath(
             $polis->file_path,
             $polis->file_original_name ?: ('polis-' . $polis->id . '.pdf')
         );
-    }
-
-    public function previewPolisFile(Request $request, PolisAsuransi $polis): StreamedResponse|JsonResponse
-    {
-        if (! $polis->file_path || ! Storage::disk('local')->exists($polis->file_path)) {
-            abort(404, 'File polis tidak ditemukan.');
+        if (! $found) {
+            abort(404, 'File polis tidak ditemukan di server. Silakan upload ulang softcopy polis ini.');
         }
 
-        $ext = strtolower(pathinfo($polis->file_path, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'pdf' => 'application/pdf',
-            'jpg', 'jpeg' => 'image/jpeg',
-            'png' => 'image/png',
-            default => Storage::disk('local')->mimeType($polis->file_path) ?: 'application/octet-stream',
-        };
+        $safeName = str_replace('"', '', $found['name']);
+
+        return response($found['content'], 200, [
+            'Content-Type' => $found['mime'],
+            'Content-Disposition' => 'attachment; filename="' . $safeName . '"',
+            'Content-Length' => (string) strlen($found['content']),
+        ]);
+    }
+
+    public function previewPolisFile(Request $request, PolisAsuransi $polis): Response|JsonResponse
+    {
+        $ext = strtolower(pathinfo((string) $polis->file_path, PATHINFO_EXTENSION));
+        $found = StoredFile::readByPath(
+            $polis->file_path,
+            $polis->file_original_name ?: ('polis-' . $polis->id . '.' . ($ext ?: 'pdf'))
+        );
+        if (! $found) {
+            return response()->json([
+                'message' => 'File polis tidak ditemukan di server. Silakan upload ulang softcopy polis ini.',
+            ], 404);
+        }
 
         // Return base64 JSON when requested by inline modal preview so download managers (e.g. IDM) never intercept it
         if ($request->boolean('inline_json')) {
             return response()->json([
-                'mime' => $mime,
-                'name' => $polis->file_original_name ?: ('polis-' . $polis->id . '.' . ($ext ?: 'pdf')),
-                'data' => base64_encode((string) Storage::disk('local')->get($polis->file_path)),
+                'mime' => $found['mime'],
+                'name' => $found['name'],
+                'data' => base64_encode($found['content']),
             ]);
         }
 
-        $safeName = str_replace('"', '', $polis->file_original_name ?: ('polis-' . $polis->id . '.' . ($ext ?: 'pdf')));
+        $safeName = str_replace('"', '', $found['name']);
 
-        return Storage::disk('local')->response(
-            $polis->file_path,
-            $safeName,
-            [
-                'Content-Type' => $mime,
-                'Content-Disposition' => 'inline; filename="' . $safeName . '"',
-            ]
-        );
+        return response($found['content'], 200, [
+            'Content-Type' => $found['mime'],
+            'Content-Disposition' => 'inline; filename="' . $safeName . '"',
+            'Content-Length' => (string) strlen($found['content']),
+        ]);
     }
 
     // --- KLAIM ASURANSI ---
