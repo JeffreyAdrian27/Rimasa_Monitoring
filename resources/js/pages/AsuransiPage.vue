@@ -84,7 +84,6 @@
                     @click="openCreatePolis()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                    <Plus class="w-3.5 h-3.5" />
                     Tambah Polis
                 </button>
                 <button
@@ -93,7 +92,6 @@
                     @click="openCreateKlaim()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                    <Plus class="w-3.5 h-3.5" />
                     Catat Klaim
                 </button>
             </div>

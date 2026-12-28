@@ -76,7 +76,6 @@
                     @click="openCreateModal()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                    <Plus class="w-3.5 h-3.5" />
                     Tambah Dokumen
                 </button>
             </div>
@@ -168,7 +167,6 @@
                             @click.stop="openCreateModal(group.armada_id)"
                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
                         >
-                            <Plus class="w-3.5 h-3.5" />
                             Tambah Dokumen
                         </button>
                     </div>
@@ -1137,7 +1135,7 @@ function formatTanggalId(val) {
 }
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ChevronDown, Download, Eye, GitBranchPlus, History, Pencil, Plus, ScanText, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next';
+import { ChevronDown, Download, Eye, GitBranchPlus, History, Pencil, ScanText, SlidersHorizontal, Trash2, Upload } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { scanDocumentFile } from '@/services/documentScanner';
