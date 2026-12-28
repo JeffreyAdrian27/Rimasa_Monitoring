@@ -752,6 +752,18 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
         (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
     const showArmadaCol = resolvedArmada === 'Semua Armada' || uniqueArmadas.length > 1;
 
+    if (showArmadaCol) {
+        enriched.sort((a, b) => {
+            const armA = a.slip.crew?.armada ? a.slip.crew.armada.nama || a.slip.crew.armada.kode : 'ZZZ_HO';
+            const armB = b.slip.crew?.armada ? b.slip.crew.armada.nama || b.slip.crew.armada.kode : 'ZZZ_HO';
+            const cmpArm = String(armA).localeCompare(String(armB), 'id', { numeric: true, sensitivity: 'base' });
+            if (cmpArm !== 0) return cmpArm;
+            const pinA = String(a.slip.crew?.pin || '');
+            const pinB = String(b.slip.crew?.pin || '');
+            return pinA.localeCompare(pinB, undefined, { numeric: true, sensitivity: 'base' });
+        });
+    }
+
     const infoCols = [
         { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
         { header: 'NIK', key: 'nik', width: 20, align: 'left', type: 'text' },
@@ -1036,7 +1048,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
 
     const infoCols = [
         { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
-        { header: 'Rentang Tanggal', key: 'rentang', width: 24, align: 'center', type: 'text' },
+        { header: 'Periode', key: 'rentang', width: 24, align: 'center', type: 'text' },
         { header: 'NIK', key: 'nik', width: 15, align: 'left', type: 'text' },
         { header: 'Nama Crew', key: 'nama', width: 24, align: 'left', type: 'text' },
         { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
@@ -1137,7 +1149,14 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
     items.forEach((um, idx) => {
         const rowNum = dataStartRow + idx;
         const armadaLabel = um.crew?.armada ? (um.crew.armada.nama || um.crew.armada.kode) : 'Rumah / HO';
-        const rentang = `${um.tanggal_mulai || '-'} s/d ${um.tanggal_selesai || '-'}`;
+        const fmtDmy = (v) => {
+            if (!v) return '-';
+            const p = String(v).slice(0, 10).split('-');
+            return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : String(v);
+        };
+        const rentang = um.tanggal_mulai || um.tanggal_selesai
+            ? `${fmtDmy(um.tanggal_mulai)} s/d ${fmtDmy(um.tanggal_selesai)}`
+            : um.periode?.nama || '-';
 
         const excelRow = ws.addRow({
             no: idx + 1,
@@ -1931,6 +1950,191 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
 
     const dataEndRow = dataStartRow + crewList.length - 1;
     autoFitColumns(ws, allCols, 4, dataStartRow, dataEndRow + 1);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+
+export async function exportMasterTunjanganXlsx(crewSettingsList, filename = 'Daftar_Tunjangan_Crew.xlsx') {
+    if (!crewSettingsList || !crewSettingsList.length) return;
+
+    const sorted = crewSettingsList.slice().sort((a, b) => {
+        const armA = a.armada_nama || a.armada_kode || 'ZZZ_HO';
+        const armB = b.armada_nama || b.armada_kode || 'ZZZ_HO';
+        const cmpArm = String(armA).localeCompare(String(armB), 'id', { numeric: true, sensitivity: 'base' });
+        if (cmpArm !== 0) return cmpArm;
+        return String(a.pin || '').localeCompare(String(b.pin || ''), undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    const hasAnyOpr = sorted.some((c) => Number(c.tunjangan_opr || 0) > 0);
+    const extraNamesSet = new Set();
+    for (const c of sorted) {
+        for (const t of (c.tunjangan_tambahan || []).filter((x) => x.is_active !== false && Number(x.nominal || 0) > 0)) {
+            const nm = formatTunjanganTitleCase(t.nama);
+            if (nm) extraNamesSet.add(nm);
+        }
+    }
+    const extraCols = Array.from(extraNamesSet);
+
+    const infoCols = [
+        { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
+        { header: 'PIN', key: 'pin', width: 12, align: 'left', type: 'text' },
+        { header: 'Nama Crew', key: 'nama', width: 26, align: 'left', type: 'text' },
+        { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
+        { header: 'Armada', key: 'armada', width: 18, align: 'left', type: 'text' },
+    ];
+
+    const tunjCols = [
+        { header: 'Tunj. Proyek (Rp)', key: 'tunj_proyek', width: 18, align: 'right', type: 'currency', sumInRow: 'tunj' },
+        ...(hasAnyOpr
+            ? [{ header: 'Tunj. OPR (T25) (Rp)', key: 'tunj_opr', width: 18, align: 'right', type: 'currency', sumInRow: 'tunj' }]
+            : []),
+        ...extraCols.map((nm, idx) => ({
+            header: `${nm} (Rp)`,
+            key: `extra_${idx}`,
+            extraName: nm,
+            width: Math.max(17, Math.min(25, nm.length + 6)),
+            align: 'right',
+            type: 'currency',
+            sumInRow: 'tunj',
+        })),
+        { header: 'Total Tunjangan (Rp)', key: 'total_tunjangan', width: 19, align: 'right', type: 'currency', isTotal: true },
+    ];
+
+    const allCols = [...infoCols, ...tunjCols];
+    const totalColCount = allCols.length;
+    const infoEnd = infoCols.length;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Rimasa Monitoring';
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet('Daftar Tunjangan Crew', {
+        pageSetup: {
+            orientation: 'landscape',
+            paperSize: 9,
+            fitToPage: true,
+            fitToWidth: 1,
+            fitToHeight: 0,
+        },
+    });
+
+    ws.columns = allCols.map((c) => ({ key: c.key, width: c.width }));
+
+    ws.mergeCells(1, 1, 1, totalColCount);
+    const titleCell = ws.getCell(1, 1);
+    titleCell.value = 'DAFTAR MASTER TUNJANGAN CREW';
+    titleCell.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: BLACK } };
+    titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(1).height = 34;
+
+    ws.mergeCells(2, 1, 2, totalColCount);
+    const metaCell = ws.getCell(2, 1);
+    metaCell.value = `Jumlah Crew: ${sorted.length}   |   Dicetak: ${formatNow()}`;
+    metaCell.font = { name: FONT_NAME, size: 11, italic: true, color: { argb: BLACK } };
+    metaCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    ws.getRow(2).height = 22;
+
+    ws.getRow(3).height = 8;
+
+    const headerRow = ws.getRow(4);
+    headerRow.height = 40;
+    allCols.forEach((col, idx) => {
+        const cell = headerRow.getCell(idx + 1);
+        cell.value = col.header;
+        cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = HEADER_BORDER;
+    });
+
+    const tunjNumericCols = allCols
+        .map((c, i) => ({ c, colNum: i + 1 }))
+        .filter((x) => x.c.sumInRow === 'tunj');
+    const firstTunjL = colLetter(tunjNumericCols[0].colNum);
+    const lastTunjL = colLetter(tunjNumericCols[tunjNumericCols.length - 1].colNum);
+
+    const dataStartRow = 5;
+    sorted.forEach((c, idx) => {
+        const rowNum = dataStartRow + idx;
+        const tp = Number(c.tunjangan_proyek || 0);
+        const topr = Number(c.tunjangan_opr || 0);
+        const extraMap = {};
+        for (const t of (c.tunjangan_tambahan || []).filter((x) => x.is_active !== false)) {
+            const nm = formatTunjanganTitleCase(t.nama);
+            const nom = Number(t.nominal || 0);
+            if (nm && nom > 0) extraMap[nm] = (extraMap[nm] || 0) + nom;
+        }
+
+        const rowValues = {
+            no: idx + 1,
+            pin: String(c.pin || '-'),
+            nama: c.nama || '-',
+            jabatan: String(c.jabatan || '-').toUpperCase(),
+            armada: c.armada_nama || c.armada_kode || 'HO',
+            tunj_proyek: tp,
+        };
+        if (hasAnyOpr) rowValues.tunj_opr = topr;
+
+        let extraSum = 0;
+        extraCols.forEach((nm, eIdx) => {
+            const v = extraMap[nm] || 0;
+            rowValues[`extra_${eIdx}`] = v;
+            extraSum += v;
+        });
+
+        rowValues.total_tunjangan = {
+            formula: `SUM(${firstTunjL}${rowNum}:${lastTunjL}${rowNum})`,
+            result: tp + topr + extraSum,
+        };
+
+        const excelRow = ws.addRow(rowValues);
+        excelRow.height = 24;
+        allCols.forEach((col, cIdx) => {
+            const cell = excelRow.getCell(cIdx + 1);
+            cell.border = THIN_BORDER;
+            const bold = Boolean(col.key === 'nama' || col.isTotal);
+            cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold, color: { argb: BLACK } };
+            cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
+            if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
+            else if (col.key === 'pin') cell.numFmt = '@';
+        });
+    });
+
+    const dataEndRow = dataStartRow + sorted.length - 1;
+    const totalRowNum = dataEndRow + 1;
+    const totalRow = ws.getRow(totalRowNum);
+    totalRow.height = 28;
+    ws.mergeCells(totalRowNum, 1, totalRowNum, infoEnd);
+    ws.getCell(totalRowNum, 1).value = `TOTAL KESELURUHAN (${sorted.length} CREW)`;
+
+    allCols.forEach((col, cIdx) => {
+        const colNum = cIdx + 1;
+        const cell = totalRow.getCell(colNum);
+        const letter = colLetter(colNum);
+        if (col.type === 'currency') {
+            cell.value = { formula: `SUM(${letter}${dataStartRow}:${letter}${dataEndRow})` };
+            cell.numFmt = CURRENCY_FMT;
+        } else if (colNum > infoEnd) {
+            cell.value = '';
+        }
+        cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold: true, color: { argb: BLACK } };
+        cell.alignment = { vertical: 'middle', horizontal: colNum <= infoEnd ? 'center' : col.align || 'right' };
+        cell.border = TOTAL_BORDER;
+    });
+
+    autoFitColumns(ws, allCols, 4, dataStartRow, totalRowNum);
+    appendSignatureBlock(ws, totalColCount, totalRowNum);
 
     const buffer = await wb.xlsx.writeBuffer();
     const blob = new Blob([buffer], {

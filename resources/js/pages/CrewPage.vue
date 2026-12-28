@@ -477,10 +477,7 @@
                                     </span>
                                 </td>
                                 <td v-if="canEditOrDelete" class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div v-if="c.is_locked && !canApproveCrew" class="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium" title="Data sudah di-ACC & terkunci (butuh hak akses Acc Crew untuk mengubah)">
-                                        Terkunci
-                                    </div>
-                                    <div v-else class="inline-flex items-center gap-1">
+                                    <div class="inline-flex items-center gap-1">
                                         <button
                                             v-if="c.is_active && c.approval_status === 'approved' && authStore.can(pageKey, 'edit')"
                                             @click="openResignModal(c)"
@@ -493,7 +490,7 @@
                                         <button
                                             v-if="c.approval_status === 'approved' && authStore.can(pageKey, 'edit') && (c.is_active || !c.tgl_resign)"
                                             @click="toggleCrewActive(c)"
-                                            :title="c.is_active ? 'Nonaktifkan (Not Recruited)' : 'Aktifkan kembali'"
+                                            :title="c.is_active ? 'Nonaktifkan (Not Recruited)' : 'Aktifkan kembali (Recruit)'"
                                             :aria-label="c.is_active ? 'Nonaktifkan crew' : 'Aktifkan crew'"
                                             class="p-1.5 rounded-lg transition-colors cursor-pointer"
                                             :class="c.is_active ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'"
@@ -502,7 +499,7 @@
                                             <UserCheck v-else class="w-4 h-4" />
                                         </button>
                                         <button
-                                            v-if="authStore.can(pageKey, 'edit')"
+                                            v-if="authStore.can(pageKey, 'edit') && (canApproveCrew || c.approval_status === 'revision')"
                                             @click="editCrew(c)"
                                             :title="c.approval_status === 'revision' ? 'Edit & Ajukan Ulang' : 'Edit'"
                                             aria-label="Edit crew"
@@ -511,7 +508,7 @@
                                             <Pencil class="w-4 h-4" />
                                         </button>
                                         <button
-                                            v-if="authStore.can(pageKey, 'delete')"
+                                            v-if="authStore.can(pageKey, 'delete') && (canApproveCrew || c.approval_status === 'revision')"
                                             @click="deleteCrew(c)"
                                             title="Hapus"
                                             aria-label="Hapus crew"

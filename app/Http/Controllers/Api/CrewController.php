@@ -429,9 +429,11 @@ class CrewController extends Controller
         $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
         $currentStatus = $crew->approval_status ?: 'approved';
 
-        if ($currentStatus === 'approved' && ! $canApproveCrew) {
+        if ($currentStatus !== 'revision' && ! $canApproveCrew) {
             return response()->json([
-                'message' => 'Data crew ini sudah di-ACC dan terkunci. Hanya user dengan hak akses Acc Crew yang dapat mengubahnya.',
+                'message' => $currentStatus === 'pending'
+                    ? 'Pengajuan crew sedang menunggu ACC dan tidak dapat diubah sebelum ada permintaan revisi.'
+                    : 'Data crew ini sudah di-ACC dan terkunci. Edit hanya tersedia jika Admin meminta revisi.',
             ], 403);
         }
 
@@ -807,19 +809,12 @@ class CrewController extends Controller
 
     public function toggleActive(Request $request, Crew $crew): JsonResponse
     {
-        $user = $request->user();
-        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
         $status = $crew->approval_status ?: 'approved';
 
         if ($status !== 'approved') {
             return response()->json([
                 'message' => "Crew {$crew->nama} belum di-ACC. Silakan proses di menu Acc Crew terlebih dahulu.",
             ], 422);
-        }
-        if (! $canApproveCrew) {
-            return response()->json([
-                'message' => 'Data crew ini sudah di-ACC dan terkunci. Anda tidak memiliki hak akses untuk mengubah statusnya.',
-            ], 403);
         }
         if (! $crew->is_active && $crew->tgl_resign) {
             return response()->json([
@@ -876,9 +871,11 @@ class CrewController extends Controller
         $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
         $status = $crew->approval_status ?: 'approved';
 
-        if ($status === 'approved' && ! $canApproveCrew) {
+        if ($status !== 'revision' && ! $canApproveCrew) {
             return response()->json([
-                'message' => 'Data crew ini sudah di-ACC dan terkunci. Anda tidak memiliki hak akses untuk menghapusnya.',
+                'message' => $status === 'pending'
+                    ? 'Pengajuan crew sedang menunggu ACC dan tidak dapat dihapus sebelum ada permintaan revisi.'
+                    : 'Data crew ini sudah di-ACC dan terkunci. Hapus hanya tersedia jika Admin meminta revisi.',
             ], 403);
         }
 

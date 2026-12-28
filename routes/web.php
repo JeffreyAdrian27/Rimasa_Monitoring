@@ -114,9 +114,13 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
     Route::put('/payroll/cuti-diuangkan/rules', [CutiDiuangkanController::class, 'updateRules'])
         ->middleware('permission:cuti_diuangkan|slip_gaji,edit');
     Route::put('/payroll/crew/{crew}/master', [PayrollController::class, 'saveCrewMaster'])
-        ->middleware('permission:master_tunjangan|slip_gaji,edit');
+        ->middleware('permission:master_tunjangan|slip_gaji,edit|create');
+    Route::post('/payroll/crew/{crew}/tunjangan/approve', [PayrollController::class, 'approveCrewTunjangan'])
+        ->middleware('permission:master_tunjangan|slip_gaji,approve');
+    Route::post('/payroll/crew/{crew}/tunjangan/revise', [PayrollController::class, 'reviseCrewTunjangan'])
+        ->middleware('permission:master_tunjangan|slip_gaji,approve');
     Route::post('/payroll/tunjangan/import', [PayrollController::class, 'importTunjangan'])
-        ->middleware('permission:master_tunjangan|slip_gaji,edit');
+        ->middleware('permission:master_tunjangan|slip_gaji,edit|create');
     Route::put('/payroll/crew/{crew}/bpjs', [PayrollController::class, 'saveCrewBpjs'])
         ->middleware('permission:potongan_bpjs|slip_gaji,edit');
     Route::post('/payroll/bpjs/bulk', [PayrollController::class, 'saveCrewBpjsBulk'])

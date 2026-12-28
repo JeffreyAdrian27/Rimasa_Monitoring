@@ -86,7 +86,7 @@ class PayrollController extends Controller
             ->filter()
             ->values();
 
-        $crewSettings = Crew::with(['jabatan', 'armada', 'proyekStatus', 'tunjanganTambahan'])
+        $crewSettings = Crew::with(['jabatan', 'armada', 'proyekStatus', 'tunjanganTambahan', 'tunjanganSubmittedUser:id,name'])
             ->where('is_active', true)
             ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get()
@@ -115,6 +115,10 @@ class PayrollController extends Controller
                     'gaji_pokok' => $gajiPokok,
                     'tunjangan_proyek' => $tunjanganProyek,
                     'tunjangan_opr' => $tunjanganOpr,
+                    'tunjangan_approval_status' => $c->tunjangan_approval_status ?: 'approved',
+                    'tunjangan_approval_note' => $c->tunjangan_approval_note,
+                    'tunjangan_pending_payload' => $c->tunjangan_pending_payload,
+                    'tunjangan_submitted_by_name' => $c->tunjanganSubmittedUser?->name,
                     'upah_harian' => round($gajiPokok / 30, 2),
                     'bpjs_tk' => (float) ($c->bpjs_tk ?? 0),
                     'bpjs_kes' => (float) ($c->bpjs_kes ?? 0),
@@ -177,6 +181,7 @@ class PayrollController extends Controller
                 ->get(['id', 'kode', 'nama', 'lokasi']),
             'proyek_master' => $proyekMaster,
             'crew_settings' => $crewSettings,
+            'can_approve_tunjangan' => $request->user()->isAdmin() || $request->user()->hasPagePermission('master_tunjangan', 'approve'),
         ]);
     }
 
@@ -192,43 +197,148 @@ class PayrollController extends Controller
             'tunjangan_tambahan.*.is_active' => ['required', 'boolean'],
         ]);
 
-        $crewUpdates = [];
+        $normalizedTambahan = [];
+        foreach ($data['tunjangan_tambahan'] as $tt) {
+            $nama = trim((string) $tt['nama']);
+            if ($nama === '') {
+                continue;
+            }
+            $normalizedTambahan[] = [
+                'nama' => self::formatTunjanganName($nama),
+                'nominal' => (float) $tt['nominal'],
+                'tipe' => $tt['tipe'],
+                'is_active' => (bool) $tt['is_active'],
+            ];
+        }
+
+        $user = $request->user();
+        $canApprove = $user->isAdmin() || $user->hasPagePermission('master_tunjangan', 'approve');
+
+        if (! $canApprove) {
+            $crew->update([
+                'tunjangan_approval_status' => 'pending',
+                'tunjangan_approval_note' => null,
+                'tunjangan_submitted_by' => $user->id,
+                'tunjangan_pending_payload' => [
+                    'tunjangan_proyek' => (float) ($data['tunjangan_proyek'] ?? $crew->tunjangan_proyek ?? 0),
+                    'tunjangan_opr' => (float) ($data['tunjangan_opr'] ?? $crew->tunjangan_opr ?? 0),
+                    'tunjangan_tambahan' => $normalizedTambahan,
+                ],
+            ]);
+
+            AuditLog::record('submit_crew_tunjangan', 'penggajian', 'Crew', (string) $crew->id, null, [
+                'crew' => $crew->nama,
+                'status' => 'pending',
+            ]);
+
+            return response()->json([
+                'message' => "Pengajuan perubahan tunjangan untuk {$crew->nama} dikirim ke Admin (Menunggu ACC). Rekap tetap menggunakan tunjangan yang sudah di-ACC sebelumnya.",
+            ]);
+        }
+
+        $crewUpdates = [
+            'tunjangan_approval_status' => 'approved',
+            'tunjangan_approval_note' => null,
+            'tunjangan_pending_payload' => null,
+        ];
         if (array_key_exists('tunjangan_proyek', $data)) {
             $crewUpdates['tunjangan_proyek'] = (float) ($data['tunjangan_proyek'] ?? 0);
         }
         if (array_key_exists('tunjangan_opr', $data)) {
             $crewUpdates['tunjangan_opr'] = (float) ($data['tunjangan_opr'] ?? 0);
         }
-        if (! empty($crewUpdates)) {
-            $crew->update($crewUpdates);
-        }
+        $crew->update($crewUpdates);
 
         // Replace additional allowances cleanly (Gaji Pokok is read-only/disabled here)
         $crew->tunjanganTambahan()->delete();
-        foreach ($data['tunjangan_tambahan'] as $tt) {
-            $nama = trim($tt['nama']);
-            if ($nama === '') {
-                continue;
-            }
-            $crewTunjNama = self::formatTunjanganName($nama);
+        foreach ($normalizedTambahan as $tt) {
             CrewTunjangan::create([
                 'crew_id' => $crew->id,
-                'nama' => $crewTunjNama,
+                'nama' => $tt['nama'],
                 'nominal' => $tt['nominal'],
                 'tipe' => $tt['tipe'],
-                'is_active' => (bool) $tt['is_active'],
+                'is_active' => $tt['is_active'],
             ]);
         }
 
         AuditLog::record('update_crew_tunjangan', 'penggajian', 'Crew', (string) $crew->id, null, [
             'crew' => $crew->nama,
             'tunjangan_proyek' => (float) $crew->tunjangan_proyek,
-            'tunjangan_count' => count($data['tunjangan_tambahan']),
+            'tunjangan_count' => count($normalizedTambahan),
         ]);
 
         self::recalculateOpenGeneratedPeriodes([$crew->id]);
 
         return response()->json(['message' => "Tunjangan untuk {$crew->nama} berhasil disimpan."]);
+    }
+
+    public function approveCrewTunjangan(Request $request, Crew $crew): JsonResponse
+    {
+        $payload = $crew->tunjangan_pending_payload;
+        if (! is_array($payload)) {
+            $crew->update([
+                'tunjangan_approval_status' => 'approved',
+                'tunjangan_approval_note' => null,
+                'tunjangan_pending_payload' => null,
+            ]);
+            return response()->json(['message' => "Tunjangan {$crew->nama} sudah berstatus Approved."]);
+        }
+
+        $crew->update([
+            'tunjangan_proyek' => (float) ($payload['tunjangan_proyek'] ?? 0),
+            'tunjangan_opr' => (float) ($payload['tunjangan_opr'] ?? 0),
+            'tunjangan_approval_status' => 'approved',
+            'tunjangan_approval_note' => null,
+            'tunjangan_pending_payload' => null,
+        ]);
+
+        $crew->tunjanganTambahan()->delete();
+        foreach (($payload['tunjangan_tambahan'] ?? []) as $tt) {
+            $nama = trim((string) ($tt['nama'] ?? ''));
+            if ($nama === '') {
+                continue;
+            }
+            CrewTunjangan::create([
+                'crew_id' => $crew->id,
+                'nama' => self::formatTunjanganName($nama),
+                'nominal' => (float) ($tt['nominal'] ?? 0),
+                'tipe' => $tt['tipe'] ?? 'per_hari',
+                'is_active' => (bool) ($tt['is_active'] ?? true),
+            ]);
+        }
+
+        AuditLog::record('approve_crew_tunjangan', 'penggajian', 'Crew', (string) $crew->id, null, [
+            'crew' => $crew->nama,
+            'tunjangan_proyek' => (float) $crew->tunjangan_proyek,
+            'tunjangan_opr' => (float) $crew->tunjangan_opr,
+        ]);
+
+        self::recalculateOpenGeneratedPeriodes([$crew->id]);
+
+        return response()->json([
+            'message' => "Pengajuan tunjangan {$crew->nama} berhasil di-ACC dan diterapkan ke slip gaji.",
+        ]);
+    }
+
+    public function reviseCrewTunjangan(Request $request, Crew $crew): JsonResponse
+    {
+        $data = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
+        $crew->update([
+            'tunjangan_approval_status' => 'revision',
+            'tunjangan_approval_note' => trim($data['note']),
+        ]);
+
+        AuditLog::record('revise_crew_tunjangan', 'penggajian', 'Crew', (string) $crew->id, null, [
+            'crew' => $crew->nama,
+            'note' => trim($data['note']),
+        ]);
+
+        return response()->json([
+            'message' => "Pengajuan tunjangan {$crew->nama} dikembalikan untuk revisi.",
+        ]);
     }
 
     public function importTunjangan(Request $request): JsonResponse
@@ -268,6 +378,8 @@ class PayrollController extends Controller
             }
         }
 
+        $user = $request->user();
+        $canApprove = $user->isAdmin() || $user->hasPagePermission('master_tunjangan', 'approve');
         $updated = 0;
         $skipped = 0;
         $errors = [];
@@ -295,6 +407,68 @@ class PayrollController extends Controller
                 continue;
             }
 
+            $incoming = $r['tunjangan_tambahan'] ?? [];
+            if (! $canApprove) {
+                $pendingTambahan = [];
+                if ($replaceExisting) {
+                    foreach ($incoming as $tt) {
+                        $ttNama = trim((string) ($tt['nama'] ?? ''));
+                        $ttNom = (float) ($tt['nominal'] ?? 0);
+                        if ($ttNama === '' || $ttNom <= 0) {
+                            continue;
+                        }
+                        $pendingTambahan[] = [
+                            'nama' => self::formatTunjanganName($ttNama),
+                            'nominal' => $ttNom,
+                            'tipe' => 'per_hari',
+                            'is_active' => true,
+                        ];
+                    }
+                } else {
+                    $map = [];
+                    foreach ($crew->tunjanganTambahan()->get() as $ex) {
+                        $map[mb_strtolower(trim($ex->nama))] = [
+                            'nama' => self::formatTunjanganName($ex->nama),
+                            'nominal' => (float) $ex->nominal,
+                            'tipe' => $ex->tipe ?: 'per_hari',
+                            'is_active' => (bool) $ex->is_active,
+                        ];
+                    }
+                    foreach ($incoming as $tt) {
+                        $ttNama = trim((string) ($tt['nama'] ?? ''));
+                        $ttNom = (float) ($tt['nominal'] ?? 0);
+                        if ($ttNama === '') {
+                            continue;
+                        }
+                        $k = mb_strtolower($ttNama);
+                        if ($ttNom <= 0) {
+                            unset($map[$k]);
+                        } else {
+                            $map[$k] = [
+                                'nama' => self::formatTunjanganName($ttNama),
+                                'nominal' => $ttNom,
+                                'tipe' => 'per_hari',
+                                'is_active' => true,
+                            ];
+                        }
+                    }
+                    $pendingTambahan = array_values($map);
+                }
+
+                $crew->update([
+                    'tunjangan_approval_status' => 'pending',
+                    'tunjangan_approval_note' => null,
+                    'tunjangan_submitted_by' => $user->id,
+                    'tunjangan_pending_payload' => [
+                        'tunjangan_proyek' => ! empty($r['has_tunjangan_proyek']) ? (float) ($r['tunjangan_proyek'] ?? 0) : (float) ($crew->tunjangan_proyek ?? 0),
+                        'tunjangan_opr' => ! empty($r['has_tunjangan_opr']) ? (float) ($r['tunjangan_opr'] ?? 0) : (float) ($crew->tunjangan_opr ?? 0),
+                        'tunjangan_tambahan' => $pendingTambahan,
+                    ],
+                ]);
+                $updated++;
+                continue;
+            }
+
             if (! empty($r['has_tunjangan_proyek'])) {
                 $crew->update([
                     'tunjangan_proyek' => (float) ($r['tunjangan_proyek'] ?? 0),
@@ -306,7 +480,6 @@ class PayrollController extends Controller
                 ]);
             }
 
-            $incoming = $r['tunjangan_tambahan'] ?? [];
             if ($replaceExisting) {
                 $crew->tunjanganTambahan()->delete();
                 foreach ($incoming as $tt) {

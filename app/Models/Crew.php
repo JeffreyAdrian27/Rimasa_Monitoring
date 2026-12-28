@@ -58,6 +58,10 @@ class Crew extends Model
         'submitted_by',
         'approved_by',
         'approved_at',
+        'tunjangan_approval_status',
+        'tunjangan_approval_note',
+        'tunjangan_pending_payload',
+        'tunjangan_submitted_by',
     ];
 
     protected $hidden = ['pin_hash', 'gaji_pokok_encrypted'];
@@ -74,6 +78,7 @@ class Crew extends Model
             'jatah_cuti_tipe' => 'integer',
             'is_active' => 'boolean',
             'approved_at' => 'datetime',
+            'tunjangan_pending_payload' => 'array',
         ];
     }
 
@@ -120,6 +125,11 @@ class Crew extends Model
     public function approvedUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function tunjanganSubmittedUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'tunjangan_submitted_by');
     }
 
     public function proyekTunjangan(): HasMany

@@ -612,21 +612,124 @@
         </div>
 
         <!-- SECTION 2: TUNJANGAN CREW (GAJI POKOK & UPAH HARIAN DISABLED) -->
-        <div v-if="section === 'tunjangan'" class="grid lg:grid-cols-3 gap-6">
+        <div v-if="section === 'tunjangan'" class="space-y-5">
+            <!-- Panel Pengajuan Tunjangan (Menunggu ACC / Perlu Revisi) -->
+            <div v-if="pendingTunjanganCrews.length > 0" class="bg-white border border-amber-200 rounded-xl overflow-hidden">
+                <div class="px-4 py-3 bg-amber-50/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-xs font-bold uppercase tracking-wide text-amber-900">
+                            Pengajuan Perubahan Tunjangan ({{ pendingTunjanganCrews.length }} Crew)
+                        </h3>
+                        <p class="text-[11px] text-amber-800/80">
+                            Sebelum di-ACC Admin, Rekap &amp; Slip Gaji tetap menggunakan tunjangan yang sudah di-ACC sebelumnya.
+                        </p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                            <tr>
+                                <th class="px-3 py-2 whitespace-nowrap">PIN / Crew</th>
+                                <th class="px-3 py-2 whitespace-nowrap">Diinput Oleh</th>
+                                <th class="px-3 py-2">Tunjangan Diajukan</th>
+                                <th class="px-3 py-2 whitespace-nowrap">Status</th>
+                                <th class="px-3 py-2 text-right whitespace-nowrap">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="c in pendingTunjanganCrews" :key="c.id" class="hover:bg-slate-50">
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    <div class="font-semibold text-slate-900">{{ c.nama }}</div>
+                                    <div class="text-[10px] text-slate-400 font-mono">{{ c.pin || '-' }} · {{ c.jabatan || '-' }}</div>
+                                </td>
+                                <td class="px-3 py-2 text-slate-600 whitespace-nowrap">{{ c.tunjangan_submitted_by_name || '-' }}</td>
+                                <td class="px-3 py-2 text-[11px] text-slate-700 space-y-0.5">
+                                    <div>
+                                        Proyek: <strong>{{ formatRupiah(c.tunjangan_pending_payload?.tunjangan_proyek || 0) }}</strong>
+                                        <span v-if="Number(c.tunjangan_pending_payload?.tunjangan_opr || 0) > 0">
+                                            · OPR (T25): <strong>{{ formatRupiah(c.tunjangan_pending_payload?.tunjangan_opr || 0) }}</strong>
+                                        </span>
+                                    </div>
+                                    <div v-if="(c.tunjangan_pending_payload?.tunjangan_tambahan || []).length" class="text-slate-500">
+                                        {{ (c.tunjangan_pending_payload?.tunjangan_tambahan || []).filter((x) => x.is_active !== false).map((x) => `${x.nama}: ${formatRupiah(x.nominal)}`).join(' · ') }}
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    <span
+                                        v-if="c.tunjangan_approval_status === 'revision'"
+                                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700"
+                                    >
+                                        Perlu Revisi
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700"
+                                    >
+                                        Menunggu ACC
+                                    </span>
+                                    <div v-if="c.tunjangan_approval_note" class="text-[10px] text-rose-600 mt-0.5 max-w-[200px] whitespace-normal">
+                                        {{ c.tunjangan_approval_note }}
+                                    </div>
+                                </td>
+                                <td class="px-3 py-2 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="selectCrewSetting(c)"
+                                            class="px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 text-[11px] font-semibold cursor-pointer"
+                                        >
+                                            Lihat
+                                        </button>
+                                        <template v-if="canApproveTunjangan">
+                                            <button
+                                                type="button"
+                                                @click="approveCrewTunjangan(c)"
+                                                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
+                                            >
+                                                ACC &amp; Simpan
+                                            </button>
+                                            <button
+                                                type="button"
+                                                @click="reviseCrewTunjangan(c)"
+                                                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold cursor-pointer"
+                                            >
+                                                Revisi
+                                            </button>
+                                        </template>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-3 gap-6">
             <!-- Daftar Crew -->
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
                 <div class="p-3.5 border-b border-slate-200 space-y-2">
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <div class="font-semibold text-sm text-slate-900">Pilih Crew</div>
-                        <button
-                            v-if="authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
-                            type="button"
-                            @click="openImportTunjanganModal"
-                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold cursor-pointer"
-                        >
-                            <FileSpreadsheet class="w-3.5 h-3.5" />
-                            Import Excel
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                @click="exportMasterTunjanganExcel"
+                                :disabled="crewSettings.length === 0"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-300 bg-sky-50 hover:bg-sky-100 disabled:opacity-50 text-sky-800 text-[11px] font-semibold cursor-pointer"
+                            >
+                                <Download class="w-3.5 h-3.5" />
+                                Export Excel
+                            </button>
+                            <button
+                                v-if="authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
+                                type="button"
+                                @click="openImportTunjanganModal"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold cursor-pointer"
+                            >
+                                <FileSpreadsheet class="w-3.5 h-3.5" />
+                                Import Excel
+                            </button>
+                        </div>
                     </div>
                     <input
                         v-model="crewSettingSearch"
@@ -645,7 +748,19 @@
                     >
                         <div class="flex items-center justify-between gap-2">
                             <div class="font-medium text-sm text-slate-900 truncate">{{ c.nama }}</div>
-                            <span class="font-mono text-[10px] text-slate-500">{{ c.nik || '-' }}</span>
+                            <span
+                                v-if="c.tunjangan_approval_status === 'pending'"
+                                class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-100 text-amber-700 whitespace-nowrap"
+                            >
+                                Menunggu ACC
+                            </span>
+                            <span
+                                v-else-if="c.tunjangan_approval_status === 'revision'"
+                                class="px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap"
+                            >
+                                Revisi
+                            </span>
+                            <span v-else class="font-mono text-[10px] text-slate-500">{{ c.pin || c.nik || '-' }}</span>
                         </div>
                         <div class="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
                             <span>{{ c.jabatan }}</span>
@@ -660,15 +775,46 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
                     <div>
                         <h3 class="text-base font-bold text-slate-900">{{ selectedCrewSetting.nama }}</h3>
-                        <p class="text-xs text-slate-500">{{ selectedCrewSetting.nik || '-' }} · {{ selectedCrewSetting.jabatan }}</p>
+                        <p class="text-xs text-slate-500">{{ selectedCrewSetting.pin || '-' }} · {{ selectedCrewSetting.jabatan }}</p>
                     </div>
-                    <button
-                        v-if="authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
-                        @click="saveCrewMaster"
-                        class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
-                    >
-                        Simpan Tunjangan
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <template v-if="canApproveTunjangan && selectedCrewSetting.tunjangan_approval_status !== 'approved'">
+                            <button
+                                type="button"
+                                @click="approveCrewTunjangan(selectedCrewSetting)"
+                                class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                            >
+                                ACC &amp; Simpan Pengajuan
+                            </button>
+                            <button
+                                type="button"
+                                @click="reviseCrewTunjangan(selectedCrewSetting)"
+                                class="px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold cursor-pointer"
+                            >
+                                Revisi
+                            </button>
+                        </template>
+                        <button
+                            v-if="authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
+                            @click="saveCrewMaster"
+                            class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            {{ canApproveTunjangan ? 'Simpan Tunjangan' : 'Ajukan ke Admin' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    v-if="selectedCrewSetting.tunjangan_approval_status === 'pending'"
+                    class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs"
+                >
+                    <strong>Menunggu ACC Admin:</strong> Perubahan tunjangan di bawah ini sedang diajukan oleh <strong>{{ selectedCrewSetting.tunjangan_submitted_by_name || 'Pegawai' }}</strong>. Selama belum di-ACC, Rekap Tunjangan &amp; Slip Gaji tetap memakai data yang sudah di-ACC sebelumnya.
+                </div>
+                <div
+                    v-else-if="selectedCrewSetting.tunjangan_approval_status === 'revision'"
+                    class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs"
+                >
+                    <strong>Perlu Revisi dari Admin:</strong> {{ selectedCrewSetting.tunjangan_approval_note || 'Silakan perbaiki lalu ajukan ulang.' }}
                 </div>
 
                 <!-- 1. Gaji Pokok & Upah Harian (Disabled / Read-Only) -->
@@ -695,24 +841,14 @@
 
                 <!-- 2. Tunjangan Proyek / Bulan (Per Crew) -->
                 <div class="border border-sky-200 bg-sky-50/50 rounded-xl p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h4 class="text-xs font-bold uppercase tracking-wide text-sky-900">Tunjangan Proyek / Bulan (Per Crew)</h4>
-                            <p class="text-[11px] text-slate-600">
-                                Nominal 1 bulan dibagi <strong>30 × hari kerja</strong> (hadir approved periode ini:
-                                <strong class="tabular-nums">{{ selectedCrewSetting.absensi_summary?.total_hari_hadir || 0 }} / 30 hari</strong>).
-                            </p>
-                        </div>
-                        <select
-                            v-model="selectedPeriodeId"
-                            @change="load"
-                            class="px-2.5 py-1 rounded-lg border border-sky-200 bg-white text-xs font-medium text-slate-700"
-                        >
-                            <option v-for="p in periodes" :key="p.id" :value="p.id">{{ p.nama }}</option>
-                        </select>
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wide text-sky-900">Tunjangan Proyek / Bulan (Per Crew)</h4>
+                        <p class="text-[11px] text-slate-600">
+                            Berlaku tetap untuk semua periode — nominal 1 bulan dibagi <strong>30 × hari kerja</strong>.
+                        </p>
                     </div>
 
-                    <div class="grid sm:grid-cols-3 gap-3 items-end">
+                    <div class="grid sm:grid-cols-2 gap-3 items-end">
                         <div>
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tunjangan Proyek / Bulan (Rp)</label>
                             <input
@@ -728,14 +864,6 @@
                             <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tarif Harian (÷ 30)</label>
                             <div class="px-3 py-2 rounded-lg border border-sky-100 bg-white text-sm font-semibold text-slate-700 text-right tabular-nums">
                                 {{ formatRupiah(Math.round((Number(masterForm.tunjangan_proyek) || 0) / 30)) }} / hr
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">
-                                Estimasi ({{ selectedCrewSetting.absensi_summary?.total_hari_hadir || 0 }} hr kerja)
-                            </label>
-                            <div class="px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50/70 text-sm font-bold text-emerald-700 text-right tabular-nums">
-                                {{ formatRupiah(Math.round(((Number(masterForm.tunjangan_proyek) || 0) / 30) * (selectedCrewSetting.absensi_summary?.total_hari_hadir || 0))) }}
                             </div>
                         </div>
                     </div>
@@ -844,6 +972,7 @@
                         </div>
                     </div>
                 </div>
+            </div>
             </div>
         </div>
 
@@ -2956,9 +3085,46 @@ watch(
 
 function selectCrewSetting(c) {
     selectedCrewSetting.value = c;
-    masterForm.tunjangan_proyek = Number(c.tunjangan_proyek || 0);
-    masterForm.tunjangan_opr = Number(c.tunjangan_opr || 0);
-    masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
+    const usePending = c.tunjangan_approval_status && c.tunjangan_approval_status !== 'approved' && c.tunjangan_pending_payload;
+    if (usePending) {
+        const p = c.tunjangan_pending_payload;
+        masterForm.tunjangan_proyek = Number(p.tunjangan_proyek || 0);
+        masterForm.tunjangan_opr = Number(p.tunjangan_opr || 0);
+        masterForm.tunjangan_tambahan = (p.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
+    } else {
+        masterForm.tunjangan_proyek = Number(c.tunjangan_proyek || 0);
+        masterForm.tunjangan_opr = Number(c.tunjangan_opr || 0);
+        masterForm.tunjangan_tambahan = (c.tunjangan_tambahan || []).map((tt) => ({ ...tt }));
+    }
+}
+
+const canApproveTunjangan = ref(false);
+const pendingTunjanganCrews = computed(() =>
+    crewSettings.value.filter((c) => c.tunjangan_approval_status && c.tunjangan_approval_status !== 'approved')
+);
+
+async function exportMasterTunjanganExcel() {
+    if (!crewSettings.value.length) return;
+    const { exportMasterTunjanganXlsx } = await import('@/utils/payrollExcel');
+    await exportMasterTunjanganXlsx(crewSettings.value, `daftar-master-tunjangan-crew.xlsx`);
+}
+
+function approveCrewTunjangan(c) {
+    if (!window.confirm(`ACC & Simpan pengajuan tunjangan untuk ${c.nama}?`)) return;
+    return runAction(() =>
+        apiRequest(`/api/payroll/crew/${c.id}/tunjangan/approve`, { method: 'POST' })
+    );
+}
+
+function reviseCrewTunjangan(c) {
+    const note = window.prompt(`Masukkan catatan revisi tunjangan untuk ${c.nama}:`, c.tunjangan_approval_note || '');
+    if (note === null || !note.trim()) return;
+    return runAction(() =>
+        apiRequest(`/api/payroll/crew/${c.id}/tunjangan/revise`, {
+            method: 'POST',
+            body: JSON.stringify({ note: note.trim() }),
+        })
+    );
 }
 
 function addCustomTunjangan() {
@@ -3257,6 +3423,7 @@ async function load() {
     armadaList.value = res.armada || [];
     crewList.value = res.crews || [];
     crewSettings.value = res.crew_settings || [];
+    canApproveTunjangan.value = Boolean(res.can_approve_tunjangan);
 
     if (!selectedCrewSetting.value && crewSettings.value.length > 0) {
         selectCrewSetting(crewSettings.value[0]);
