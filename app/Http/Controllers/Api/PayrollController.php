@@ -1304,19 +1304,30 @@ class PayrollController extends Controller
                 }
             }
 
-            $pengurangDetails = [
-                ['jenis' => 'pengurang', 'komponen' => 'BPJS TK', 'nominal' => $bpjsTk],
-                ['jenis' => 'pengurang', 'komponen' => 'BPJS Kesehatan', 'nominal' => $bpjsKes],
-                ['jenis' => 'pengurang', 'komponen' => 'Kasbon', 'nominal' => $kasbonLangsungTotal],
-                ['jenis' => 'pengurang', 'komponen' => 'Klaim', 'nominal' => $claimLangsungTotal],
-            ];
+            $pengurangDetails = [];
+            if ($bpjsTk > 0) {
+                $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'BPJS TK', 'nominal' => $bpjsTk];
+            }
+            if ($bpjsKes > 0) {
+                $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'BPJS Kesehatan', 'nominal' => $bpjsKes];
+            }
+            if ($kasbonLangsungTotal > 0) {
+                $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'Kasbon', 'nominal' => $kasbonLangsungTotal];
+            }
+            if ($claimLangsungTotal > 0) {
+                $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'Klaim', 'nominal' => $claimLangsungTotal];
+            }
 
             // Baris Cicilan hanya muncul jika cicilan yang dipilih > 1 bulan dan masih dalam masa cicilan (ke <= jumlah_cicilan)
             foreach ($kasbonCicilanItems as $item) {
-                $pengurangDetails[] = $item;
+                if (($item['nominal'] ?? 0) > 0) {
+                    $pengurangDetails[] = $item;
+                }
             }
             foreach ($claimCicilanItems as $item) {
-                $pengurangDetails[] = $item;
+                if (($item['nominal'] ?? 0) > 0) {
+                    $pengurangDetails[] = $item;
+                }
             }
 
             // Potongan Absensi (total dari sakit, alpha, izin, dan kelebihan cuti)
@@ -1340,7 +1351,9 @@ class PayrollController extends Controller
                 }
             }
 
-            $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'PPh', 'nominal' => $pph];
+            if ($pph > 0) {
+                $pengurangDetails[] = ['jenis' => 'pengurang', 'komponen' => 'PPh', 'nominal' => $pph];
+            }
 
             $totalPengurang = collect($pengurangDetails)->sum('nominal');
             $gajiBersih = max(0, $totalPendapatan - $totalPengurang);

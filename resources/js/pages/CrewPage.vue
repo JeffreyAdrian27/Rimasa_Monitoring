@@ -420,19 +420,45 @@
                                     </button>
                                 </td>
                                 <td class="px-4 py-2.5 text-center whitespace-nowrap">
-                                    <button
-                                        type="button"
-                                        @click="openTagihanHistory(c)"
-                                        title="Lihat History Tagihan Kasbon & Klaim"
-                                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-colors cursor-pointer"
-                                    >
-                                        <ReceiptText class="w-3.5 h-3.5" />
-                                        History Tagihan
-                                    </button>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            @click="openCrewHistory(c)"
+                                            title="Lihat History Crew (Gaji Terakhir, Mutasi, Cuti)"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                            History Crew
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="openTagihanHistory(c)"
+                                            title="Lihat History Tagihan Kasbon & Klaim"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                            <ReceiptText class="w-3.5 h-3.5" />
+                                            Tagihan
+                                        </button>
+                                    </div>
                                 </td>
                                 <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                                    <div v-if="c.approval_status === 'pending'" class="inline-flex flex-col items-center">
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700">
+                                            Menunggu ACC
+                                        </span>
+                                    </div>
+                                    <div v-else-if="c.approval_status === 'revision'" class="inline-flex flex-col items-center">
+                                        <span
+                                            :title="c.approval_note || 'Perlu revisi'"
+                                            class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700"
+                                        >
+                                            Perlu Revisi
+                                        </span>
+                                        <span v-if="c.approval_note" class="text-[10px] text-rose-600 mt-0.5 max-w-[140px] truncate" :title="c.approval_note">
+                                            {{ c.approval_note }}
+                                        </span>
+                                    </div>
                                     <span
-                                        v-if="c.is_active"
+                                        v-else-if="c.is_active"
                                         class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700"
                                     >
                                         Aktif
@@ -451,9 +477,12 @@
                                     </span>
                                 </td>
                                 <td v-if="canEditOrDelete" class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1">
+                                    <div v-if="c.is_locked && !canApproveCrew" class="inline-flex items-center gap-1 text-[11px] text-slate-400 font-medium" title="Data sudah di-ACC & terkunci (butuh hak akses Acc Crew untuk mengubah)">
+                                        Terkunci
+                                    </div>
+                                    <div v-else class="inline-flex items-center gap-1">
                                         <button
-                                            v-if="c.is_active && authStore.can(pageKey, 'edit')"
+                                            v-if="c.is_active && c.approval_status === 'approved' && authStore.can(pageKey, 'edit')"
                                             @click="openResignModal(c)"
                                             title="Proses Resign Crew"
                                             aria-label="Proses Resign crew"
@@ -462,7 +491,7 @@
                                             <UserMinus class="w-4 h-4" />
                                         </button>
                                         <button
-                                            v-if="authStore.can(pageKey, 'edit') && (c.is_active || !c.tgl_resign)"
+                                            v-if="c.approval_status === 'approved' && authStore.can(pageKey, 'edit') && (c.is_active || !c.tgl_resign)"
                                             @click="toggleCrewActive(c)"
                                             :title="c.is_active ? 'Nonaktifkan (Not Recruited)' : 'Aktifkan kembali'"
                                             :aria-label="c.is_active ? 'Nonaktifkan crew' : 'Aktifkan crew'"
@@ -475,7 +504,7 @@
                                         <button
                                             v-if="authStore.can(pageKey, 'edit')"
                                             @click="editCrew(c)"
-                                            title="Edit"
+                                            :title="c.approval_status === 'revision' ? 'Edit & Ajukan Ulang' : 'Edit'"
                                             aria-label="Edit crew"
                                             class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 transition-colors cursor-pointer"
                                         >
@@ -1266,6 +1295,212 @@
                 </div>
             </div>
         </div>
+        <!-- Modal History Crew (Gaji Terakhir, Riwayat Slip, Mutasi, Cuti) -->
+        <div
+            v-if="crewHistoryOpen"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-4"
+            @mousedown.self="crewHistoryOpen = false"
+        >
+            <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+                <div class="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">History Crew</h3>
+                        <p v-if="crewHistoryData" class="text-xs text-slate-500 mt-0.5">
+                            <span class="font-semibold text-slate-800">{{ crewHistoryData.crew.nama }}</span>
+                            · PIN <span class="font-mono text-sky-700 font-semibold">{{ crewHistoryData.crew.pin || '-' }}</span>
+                            · {{ crewHistoryData.crew.jabatan || '-' }}
+                            · {{ crewHistoryData.crew.armada || 'Rumah / HO' }}
+                        </p>
+                    </div>
+                    <button type="button" @click="crewHistoryOpen = false" class="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer">
+                        Tutup
+                    </button>
+                </div>
+
+                <div class="p-5 overflow-y-auto space-y-4">
+                    <div v-if="crewHistoryLoading" class="py-10 text-center text-xs text-slate-400">Memuat history crew...</div>
+                    <div v-else-if="crewHistoryError" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                        {{ crewHistoryError }}
+                    </div>
+                    <template v-else-if="crewHistoryData">
+                        <!-- Summary Cards -->
+                        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                                <div class="text-[11px] font-medium text-slate-500">Gaji Pokok &amp; Tunjangan</div>
+                                <div v-if="crewHistoryData.can_view_sensitive" class="mt-1 space-y-0.5">
+                                    <div class="text-sm font-bold text-slate-900 tabular-nums">{{ formatRupiah(crewHistoryData.crew.gaji_pokok) }}</div>
+                                    <div class="text-[11px] text-slate-500 tabular-nums">
+                                        Proyek: {{ formatRupiah(crewHistoryData.crew.tunjangan_proyek) }}
+                                        <span v-if="crewHistoryData.crew.tunjangan_opr > 0"> · OPR: {{ formatRupiah(crewHistoryData.crew.tunjangan_opr) }}</span>
+                                    </div>
+                                </div>
+                                <div v-else class="mt-1 text-xs text-slate-400 italic">Terbatas (izin Slip Gaji)</div>
+                            </div>
+
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                                <div class="text-[11px] font-medium text-emerald-700">Gaji Terakhir Diterima</div>
+                                <template v-if="crewHistoryData.can_view_sensitive && crewHistoryData.latest_slip">
+                                    <div class="text-sm font-bold text-emerald-800 tabular-nums mt-1">
+                                        {{ formatRupiah(crewHistoryData.latest_slip.gaji_bersih) }}
+                                    </div>
+                                    <div class="text-[11px] text-emerald-700/80 truncate" :title="crewHistoryData.latest_slip.periode_nama">
+                                        {{ crewHistoryData.latest_slip.periode_nama }}
+                                    </div>
+                                </template>
+                                <div v-else class="mt-1 text-xs text-slate-400 italic">
+                                    {{ crewHistoryData.can_view_sensitive ? 'Belum ada riwayat slip' : 'Terbatas' }}
+                                </div>
+                            </div>
+
+                            <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+                                <div class="text-[11px] font-medium text-amber-800">Sisa Tagihan (Kasbon + Klaim)</div>
+                                <div class="text-sm font-bold text-amber-900 tabular-nums mt-1">
+                                    {{ formatRupiah((crewHistoryData.crew.sisa_kasbon || 0) + (crewHistoryData.crew.sisa_klaim || 0)) }}
+                                </div>
+                                <div class="text-[11px] text-amber-800/80 tabular-nums">
+                                    Kasbon: {{ formatRupiah(crewHistoryData.crew.sisa_kasbon) }} · Klaim: {{ formatRupiah(crewHistoryData.crew.sisa_klaim) }}
+                                </div>
+                            </div>
+
+                            <div class="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                                <div class="text-[11px] font-medium text-sky-800">Tgl Join &amp; Jatah Cuti</div>
+                                <div class="text-sm font-bold text-sky-900 tabular-nums mt-1">
+                                    {{ formatTanggalId(crewHistoryData.crew.tgl_hired) }}
+                                </div>
+                                <div class="text-[11px] text-sky-800/80 tabular-nums">
+                                    Sisa Cuti: {{ crewHistoryData.crew.cuti_quota?.sisa ?? 0 }} / {{ crewHistoryData.crew.cuti_quota?.jatah ?? 0 }} hr
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tabs -->
+                        <div class="flex flex-wrap gap-1.5 border-b border-slate-200 pb-2.5">
+                            <button
+                                type="button"
+                                @click="crewHistoryTab = 'gaji'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                :class="crewHistoryTab === 'gaji' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            >
+                                Riwayat Gaji ({{ (crewHistoryData.slips || []).length }})
+                            </button>
+                            <button
+                                type="button"
+                                @click="crewHistoryTab = 'mutasi'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                :class="crewHistoryTab === 'mutasi' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            >
+                                Riwayat Mutasi Armada ({{ (crewHistoryData.mutasi || []).length }})
+                            </button>
+                            <button
+                                type="button"
+                                @click="crewHistoryTab = 'cuti'"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                :class="crewHistoryTab === 'cuti' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            >
+                                Cuti Diuangkan ({{ (crewHistoryData.cuti_diuangkan || []).length }})
+                            </button>
+                        </div>
+
+                        <!-- Tab Riwayat Gaji -->
+                        <div v-if="crewHistoryTab === 'gaji'">
+                            <div v-if="!crewHistoryData.can_view_sensitive" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+                                Anda tidak memiliki hak akses melihat data gaji (memerlukan izin halaman Cut Off Penggajian).
+                            </div>
+                            <div v-else class="border border-slate-200 rounded-xl overflow-hidden">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                        <tr>
+                                            <th class="px-3.5 py-2.5">Periode</th>
+                                            <th class="px-3.5 py-2.5 text-right">Pendapatan</th>
+                                            <th class="px-3.5 py-2.5 text-right">Pengurang</th>
+                                            <th class="px-3.5 py-2.5 text-right">Gaji Bersih</th>
+                                            <th class="px-3.5 py-2.5 text-center">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr v-for="s in crewHistoryData.slips" :key="s.id" class="hover:bg-slate-50">
+                                            <td class="px-3.5 py-2.5">
+                                                <div class="font-semibold text-slate-900">{{ s.periode_nama }}</div>
+                                                <div class="text-[10px] text-slate-400 tabular-nums">
+                                                    {{ formatTanggalId(s.tanggal_mulai) }} s/d {{ formatTanggalId(s.tanggal_selesai) }}
+                                                </div>
+                                            </td>
+                                            <td class="px-3.5 py-2.5 text-right tabular-nums text-emerald-700 font-medium">{{ formatRupiah(s.total_pendapatan) }}</td>
+                                            <td class="px-3.5 py-2.5 text-right tabular-nums text-rose-700 font-medium">{{ formatRupiah(s.total_pengurang) }}</td>
+                                            <td class="px-3.5 py-2.5 text-right tabular-nums font-bold text-slate-900">{{ formatRupiah(s.gaji_bersih) }}</td>
+                                            <td class="px-3.5 py-2.5 text-center">
+                                                <span
+                                                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase"
+                                                    :class="s.status === 'final' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'"
+                                                >
+                                                    {{ s.status }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                        <tr v-if="!crewHistoryData.slips.length">
+                                            <td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat slip gaji untuk crew ini.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Tab Riwayat Mutasi -->
+                        <div v-else-if="crewHistoryTab === 'mutasi'" class="border border-slate-200 rounded-xl overflow-hidden">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3.5 py-2.5">Tgl Efektif</th>
+                                        <th class="px-3.5 py-2.5">Dari Armada</th>
+                                        <th class="px-3.5 py-2.5">Ke Armada</th>
+                                        <th class="px-3.5 py-2.5">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="m in crewHistoryData.mutasi" :key="m.id" class="hover:bg-slate-50">
+                                        <td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap">{{ formatTanggalId(m.tanggal_efektif) }}</td>
+                                        <td class="px-3.5 py-2.5">{{ m.dari_armada }}</td>
+                                        <td class="px-3.5 py-2.5 font-semibold text-sky-700">{{ m.ke_armada }}</td>
+                                        <td class="px-3.5 py-2.5 text-slate-500">{{ m.keterangan || '-' }}</td>
+                                    </tr>
+                                    <tr v-if="!crewHistoryData.mutasi.length">
+                                        <td colspan="4" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat mutasi armada.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Tab Cuti Diuangkan -->
+                        <div v-else class="border border-slate-200 rounded-xl overflow-hidden">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                                    <tr>
+                                        <th class="px-3.5 py-2.5">Tgl Pengajuan</th>
+                                        <th class="px-3.5 py-2.5">Jatuh Tempo Cuti</th>
+                                        <th class="px-3.5 py-2.5 text-center">Total Hari</th>
+                                        <th v-if="crewHistoryData.can_view_sensitive" class="px-3.5 py-2.5 text-right">Nominal Diuangkan</th>
+                                        <th class="px-3.5 py-2.5">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="cd in crewHistoryData.cuti_diuangkan" :key="cd.id" class="hover:bg-slate-50">
+                                        <td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap">{{ formatTanggalId(cd.tanggal_pengajuan) }}</td>
+                                        <td class="px-3.5 py-2.5 tabular-nums whitespace-nowrap">{{ formatTanggalId(cd.jatuh_tempo_cuti) }}</td>
+                                        <td class="px-3.5 py-2.5 text-center font-semibold">{{ cd.total_cuti }} hr</td>
+                                        <td v-if="crewHistoryData.can_view_sensitive" class="px-3.5 py-2.5 text-right tabular-nums font-bold text-emerald-700">{{ formatRupiah(cd.cuti_diuangkan) }}</td>
+                                        <td class="px-3.5 py-2.5 text-slate-500">{{ cd.keterangan || '-' }}</td>
+                                    </tr>
+                                    <tr v-if="!crewHistoryData.cuti_diuangkan.length">
+                                        <td :colspan="crewHistoryData.can_view_sensitive ? 5 : 4" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat cuti diuangkan.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
         <!-- Modal History Tagihan (Kasbon & Klaim) Crew -->
         <div
             v-if="tagihanModalOpen"
@@ -1662,6 +1897,7 @@ const notice = ref('');
 const errorMsg = ref('');
 const crews = ref([]);
 const canViewSensitive = ref(false);
+const canApproveCrew = ref(false);
 
 // State Import Excel Crew
 const importModalOpen = ref(false);
@@ -2285,6 +2521,28 @@ async function saveCrewLeaveQuotas() {
     }
 }
 
+// State History Crew Modal
+const crewHistoryOpen = ref(false);
+const crewHistoryLoading = ref(false);
+const crewHistoryError = ref('');
+const crewHistoryData = ref(null);
+const crewHistoryTab = ref('gaji');
+
+async function openCrewHistory(crew) {
+    crewHistoryOpen.value = true;
+    crewHistoryLoading.value = true;
+    crewHistoryError.value = '';
+    crewHistoryData.value = null;
+    crewHistoryTab.value = 'gaji';
+    try {
+        crewHistoryData.value = await apiRequest(`/api/crews/${crew.id}/history`);
+    } catch (e) {
+        crewHistoryError.value = e.message || 'Gagal memuat history crew.';
+    } finally {
+        crewHistoryLoading.value = false;
+    }
+}
+
 // State History Tagihan (Kasbon & Klaim) Modal
 const tagihanModalOpen = ref(false);
 const tagihanLoading = ref(false);
@@ -2441,6 +2699,7 @@ async function load() {
     const res = await apiRequest('/api/crews');
     crews.value = res.crews;
     canViewSensitive.value = res.can_view_sensitive;
+    canApproveCrew.value = Boolean(res.can_approve_crew);
     Object.assign(masters, res.masters);
 }
 

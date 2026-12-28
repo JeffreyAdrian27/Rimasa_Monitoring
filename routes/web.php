@@ -28,11 +28,21 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
 
     // Modul Crew, Armada & Proyek/Lokasi
     Route::get('/crews', [CrewController::class, 'index'])
-        ->middleware('permission:master_crew|master_armada|posisi_armada|master_proyek,view');
+        ->middleware('permission:master_crew|acc_crew|master_armada|posisi_armada|master_proyek,view');
+    Route::get('/crews/acc-list', [CrewController::class, 'accList'])
+        ->middleware('permission:acc_crew,view');
+    Route::post('/crews/approve-bulk', [CrewController::class, 'approveBulk'])
+        ->middleware('permission:acc_crew,approve');
+    Route::post('/crews/{crew}/approve', [CrewController::class, 'approveCrew'])
+        ->middleware('permission:acc_crew,approve');
+    Route::post('/crews/{crew}/revise', [CrewController::class, 'reviseCrew'])
+        ->middleware('permission:acc_crew,approve');
     Route::get('/crews/{crew}/leave-detail', [CrewController::class, 'leaveDetail'])
         ->middleware('permission:master_crew,view');
     Route::get('/crews/{crew}/tagihan-history', [CrewController::class, 'tagihanHistory'])
         ->middleware('permission:master_crew,view');
+    Route::get('/crews/{crew}/history', [CrewController::class, 'crewHistory'])
+        ->middleware('permission:master_crew|acc_crew,view');
     Route::post('/jabatan', [CrewController::class, 'storeJabatan'])
         ->middleware('permission:master_crew,create');
     Route::put('/jabatan/leave-rules', [CrewController::class, 'updateJabatanLeaveRules'])

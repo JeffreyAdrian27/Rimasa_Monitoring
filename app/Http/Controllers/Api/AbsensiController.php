@@ -225,6 +225,10 @@ class AbsensiController extends Controller
             $this->syncCrewPositionFromLatestAbsensi((int) $crewId);
         }
 
+        if ($saved > 0) {
+            PayrollController::recalculateOpenGeneratedPeriodes($data['crew_ids']);
+        }
+
         AuditLog::record('input_absensi_range', 'absensi', 'AbsensiHarian', "{$start->toDateString()}..{$end->toDateString()}", null, [
             'crew_count' => count($data['crew_ids']),
             'saved_cells' => $saved,
@@ -424,6 +428,10 @@ class AbsensiController extends Controller
             );
             $this->syncCrewPositionFromLatestAbsensi((int) $item['crew_id']);
             $saved++;
+        }
+
+        if ($saved > 0) {
+            PayrollController::recalculateOpenGeneratedPeriodes(array_column($data['items'], 'crew_id'));
         }
 
         AuditLog::record('input_absensi', 'absensi', 'AbsensiHarian', $data['tanggal'], null, ['count' => $saved]);

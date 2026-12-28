@@ -2088,9 +2088,12 @@
                     </div>
                     <div>
                         <div class="font-semibold text-rose-700 uppercase mb-2">Pengurang</div>
-                        <div v-for="d in selectedSlip.details.filter((x) => x.jenis === 'pengurang')" :key="d.id" class="flex justify-between py-1 border-b border-slate-100">
+                        <div v-for="d in selectedSlip.details.filter((x) => x.jenis === 'pengurang' && Number(x.nominal) > 0)" :key="d.id" class="flex justify-between py-1 border-b border-slate-100">
                             <span>{{ formatKomponenLabel(d.komponen) }}</span>
                             <span class="tabular-nums font-medium">{{ formatRupiah(d.nominal) }}</span>
+                        </div>
+                        <div v-if="!selectedSlip.details.some((x) => x.jenis === 'pengurang' && Number(x.nominal) > 0)" class="py-1 text-slate-400 italic">
+                            Tidak ada potongan
                         </div>
                         <div class="flex justify-between pt-2 font-bold">
                             <span>Total Pengurang</span>

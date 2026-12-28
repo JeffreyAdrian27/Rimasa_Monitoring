@@ -744,11 +744,22 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     }
     const extraPendapatanCols = Array.from(extraColsSet);
 
+    const uniqueArmadas = Array.from(
+        new Set(slipList.map((s) => (s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'HO')).filter(Boolean))
+    );
+    const resolvedArmada =
+        armadaTitle ||
+        (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
+    const showArmadaCol = resolvedArmada === 'Semua Armada' || uniqueArmadas.length > 1;
+
     const infoCols = [
         { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
         { header: 'NIK', key: 'nik', width: 20, align: 'left', type: 'text' },
         { header: 'Nama Crew', key: 'nama', width: 26, align: 'left', type: 'text' },
         { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
+        ...(showArmadaCol
+            ? [{ header: 'Armada', key: 'armada', width: 18, align: 'left', type: 'text' }]
+            : []),
     ];
 
     const tunjCols = [
@@ -809,12 +820,6 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     ws.getRow(1).height = 34;
 
     // Row 2: ARMADA (center & font lebih besar)
-    const uniqueArmadas = Array.from(
-        new Set(slipList.map((s) => (s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'Rumah / HO')).filter(Boolean))
-    );
-    const resolvedArmada =
-        armadaTitle ||
-        (uniqueArmadas.length === 1 ? uniqueArmadas[0] : uniqueArmadas.length > 1 ? 'Semua Armada' : '-');
     ws.mergeCells(2, 1, 2, totalColCount);
     const armadaValCell = ws.getCell(2, 1);
     armadaValCell.value = `ARMADA : ${resolvedArmada}`;
@@ -921,6 +926,9 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
             norek: String(s.crew?.no_rekening || '-'),
             atas_nama: s.crew?.nama_pemilik_rekening || s.crew?.nama || '-',
         };
+        if (showArmadaCol) {
+            rowValues.armada = s.crew?.armada ? s.crew.armada.nama || s.crew.armada.kode : 'HO';
+        }
         if (hasAnyOpr) {
             rowValues.tunj_opr = item.fullTunjOpr;
         }

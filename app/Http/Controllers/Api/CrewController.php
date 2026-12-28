@@ -9,12 +9,16 @@ use App\Models\ArmadaLokasiHistory;
 use App\Models\AuditLog;
 use App\Models\Claim;
 use App\Models\Crew;
+use App\Models\CutiDiuangkan;
 use App\Models\DokumenArmada;
 use App\Models\Jabatan;
 use App\Models\JenisAset;
 use App\Models\Kasbon;
 use App\Models\Lokasi;
+use App\Models\MutasiCrew;
 use App\Models\ProyekStatus;
+use App\Models\ResignSettlement;
+use App\Models\SlipGaji;
 use App\Models\StandarDokumen;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,12 +30,15 @@ class CrewController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $canViewSensitive = $request->user()->hasPagePermission('slip_gaji', 'view');
+        $user = $request->user();
+        $canViewSensitive = $user->hasPagePermission('slip_gaji', 'view');
+        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
 
-        $crews = Crew::with(['jabatan', 'armada', 'proyekStatus'])
+        $crews = Crew::with(['jabatan', 'armada', 'proyekStatus', 'submittedUser:id,name', 'approvedUser:id,name'])
             ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get()
             ->map(function (Crew $c) use ($canViewSensitive) {
+                $approvalStatus = $c->approval_status ?: 'approved';
                 $row = [
                     'id' => $c->id,
                     'nik' => $c->nik,
@@ -73,6 +80,12 @@ class CrewController extends Controller
                     'jatah_cuti_tipe' => (int) ($c->jatah_cuti_tipe ?? 6),
                     'cuti_quota' => $c->leaveQuotaForDate(),
                     'is_active' => $c->is_active,
+                    'approval_status' => $approvalStatus,
+                    'approval_note' => $c->approval_note,
+                    'submitted_by_name' => $c->submittedUser?->name,
+                    'approved_by_name' => $c->approvedUser?->name,
+                    'approved_at' => $c->approved_at?->toDateTimeString(),
+                    'is_locked' => $approvalStatus === 'approved',
                 ];
 
                 if ($canViewSensitive) {
@@ -88,6 +101,7 @@ class CrewController extends Controller
         return response()->json([
             'crews' => $crews,
             'can_view_sensitive' => $canViewSensitive,
+            'can_approve_crew' => $canApproveCrew,
             'masters' => [
                 'jabatan' => Jabatan::orderBy('nama')->get(),
                 'armada' => Armada::with(['jenisAset', 'lokasiHistory'])->orderBy('kode')->get(),
@@ -168,17 +182,26 @@ class CrewController extends Controller
             'no_bpjs_kes' => isset($data['no_bpjs_kes']) ? trim((string) $data['no_bpjs_kes']) ?: null : null,
             'kode_bpjs_tk' => isset($data['kode_bpjs_tk']) ? trim((string) $data['kode_bpjs_tk']) ?: null : null,
             'pph' => ($request->user()->hasPagePermission('slip_gaji', 'view') && isset($data['pph'])) ? (float) $data['pph'] : 0,
-            'is_active' => true,
+            'is_active' => false,
+            'approval_status' => 'pending',
+            'approval_note' => null,
+            'submitted_by' => $request->user()?->id,
         ]);
         if (isset($data['gaji_pokok']) && $request->user()->hasPagePermission('slip_gaji', 'view')) {
             $crew->setGajiPokokValue($data['gaji_pokok']);
         }
         $crew->save();
 
-        AuditLog::record('create_crew', 'crew', 'Crew', (string) $crew->id, null, ['nik' => $crew->nik, 'nama' => $crew->nama]);
-        PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
+        AuditLog::record('create_crew', 'crew', 'Crew', (string) $crew->id, null, [
+            'nik' => $crew->nik,
+            'nama' => $crew->nama,
+            'approval_status' => 'pending',
+        ]);
 
-        return response()->json(['message' => 'Data crew berhasil ditambahkan.', 'id' => $crew->id], 201);
+        return response()->json([
+            'message' => 'Pengajuan crew baru berhasil disimpan (Menunggu ACC di menu Acc Crew).',
+            'id' => $crew->id,
+        ], 201);
     }
 
     public function import(Request $request): JsonResponse
@@ -370,7 +393,10 @@ class CrewController extends Controller
                 'nama_pemilik_rekening' => $pemilikRek !== '' ? $pemilikRek : $nama,
                 'tgl_hired' => $tglHired,
                 'pph' => ($canViewSensitive && isset($r['pph']) && $r['pph'] !== '') ? (float) $r['pph'] : 0,
-                'is_active' => true,
+                'is_active' => false,
+                'approval_status' => 'pending',
+                'approval_note' => null,
+                'submitted_by' => $request->user()?->id,
             ], $biodataFields));
             if ($canViewSensitive && isset($r['gaji_pokok']) && $r['gaji_pokok'] !== '') {
                 $crew->setGajiPokokValue((float) $r['gaji_pokok']);
@@ -399,6 +425,16 @@ class CrewController extends Controller
 
     public function update(Request $request, Crew $crew): JsonResponse
     {
+        $user = $request->user();
+        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
+        $currentStatus = $crew->approval_status ?: 'approved';
+
+        if ($currentStatus === 'approved' && ! $canApproveCrew) {
+            return response()->json([
+                'message' => 'Data crew ini sudah di-ACC dan terkunci. Hanya user dengan hak akses Acc Crew yang dapat mengubahnya.',
+            ], 403);
+        }
+
         $data = $request->validate([
             'nik' => ['required', 'string', 'max:40', Rule::unique('crews', 'nik')->ignore($crew->id)],
             'pin' => ['required', 'string', 'max:20', Rule::unique('crews', 'pin')->ignore($crew->id)],
@@ -475,16 +511,29 @@ class CrewController extends Controller
         if (array_key_exists('pph', $data) && $data['pph'] !== null && $request->user()->hasPagePermission('slip_gaji', 'view')) {
             $crew->pph = (float) $data['pph'];
         }
-        if (array_key_exists('is_active', $data)) {
+        if ($currentStatus === 'revision') {
+            $crew->approval_status = 'pending';
+            $crew->approval_note = null;
+            $crew->submitted_by = $user?->id;
+            $crew->is_active = false;
+        } elseif ($currentStatus === 'pending') {
+            $crew->is_active = false;
+        } elseif (array_key_exists('is_active', $data)) {
             $crew->is_active = (bool) $data['is_active'];
         }
         $crew->save();
 
-        AuditLog::record('update_crew', 'crew', 'Crew', (string) $crew->id, $old, $crew->only(['nik', 'nama', 'jabatan_id', 'nama_bank', 'no_rekening', 'nama_pemilik_rekening']));
+        AuditLog::record('update_crew', 'crew', 'Crew', (string) $crew->id, $old, $crew->only(['nik', 'nama', 'jabatan_id', 'nama_bank', 'no_rekening', 'nama_pemilik_rekening', 'approval_status']));
 
-        PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
+        if (($crew->approval_status ?: 'approved') === 'approved') {
+            PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
+        }
 
-        return response()->json(['message' => 'Data crew berhasil diperbarui.']);
+        $msg = $currentStatus === 'revision'
+            ? 'Revisi data crew berhasil disimpan dan diajukan ulang (Menunggu ACC).'
+            : 'Data crew berhasil diperbarui.';
+
+        return response()->json(['message' => $msg]);
     }
 
     public function tagihanHistory(Crew $crew): JsonResponse
@@ -756,8 +805,22 @@ class CrewController extends Controller
         ]);
     }
 
-    public function toggleActive(Crew $crew): JsonResponse
+    public function toggleActive(Request $request, Crew $crew): JsonResponse
     {
+        $user = $request->user();
+        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
+        $status = $crew->approval_status ?: 'approved';
+
+        if ($status !== 'approved') {
+            return response()->json([
+                'message' => "Crew {$crew->nama} belum di-ACC. Silakan proses di menu Acc Crew terlebih dahulu.",
+            ], 422);
+        }
+        if (! $canApproveCrew) {
+            return response()->json([
+                'message' => 'Data crew ini sudah di-ACC dan terkunci. Anda tidak memiliki hak akses untuk mengubah statusnya.',
+            ], 403);
+        }
         if (! $crew->is_active && $crew->tgl_resign) {
             return response()->json([
                 'message' => "Crew {$crew->nama} sudah berstatus Resign. Jika direkrut lagi, tambahkan sebagai crew baru dengan NIK/PIN dan Tanggal Join baru.",
@@ -807,8 +870,18 @@ class CrewController extends Controller
         ]);
     }
 
-    public function destroy(Crew $crew): JsonResponse
+    public function destroy(Request $request, Crew $crew): JsonResponse
     {
+        $user = $request->user();
+        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
+        $status = $crew->approval_status ?: 'approved';
+
+        if ($status === 'approved' && ! $canApproveCrew) {
+            return response()->json([
+                'message' => 'Data crew ini sudah di-ACC dan terkunci. Anda tidak memiliki hak akses untuk menghapusnya.',
+            ], 403);
+        }
+
         $nama = $crew->nama;
         $id = (string) $crew->id;
         $crew->delete();
@@ -816,6 +889,312 @@ class CrewController extends Controller
         AuditLog::record('delete_crew', 'crew', 'Crew', $id, ['nama' => $nama], null);
 
         return response()->json(['message' => "Crew {$nama} berhasil dihapus."]);
+    }
+
+    public function accList(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $canViewSensitive = $user->hasPagePermission('slip_gaji', 'view');
+        $status = $request->string('status', 'pending')->toString();
+        $search = trim($request->string('search', '')->toString());
+
+        $baseQuery = Crew::with(['jabatan', 'armada', 'proyekStatus', 'submittedUser:id,name', 'approvedUser:id,name']);
+
+        if ($search !== '') {
+            $baseQuery->where(function ($q) use ($search) {
+                $q->where('nama', 'like', "%{$search}%")
+                    ->orWhere('pin', 'like', "%{$search}%")
+                    ->orWhere('nik', 'like', "%{$search}%")
+                    ->orWhereHas('jabatan', fn ($j) => $j->where('nama', 'like', "%{$search}%"));
+            });
+        }
+
+        $pendingCount = (clone $baseQuery)->where('approval_status', 'pending')->count();
+        $revisionCount = (clone $baseQuery)->where('approval_status', 'revision')->count();
+        $approvedCount = (clone $baseQuery)->where(function ($q) {
+            $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+        })->count();
+
+        $listQuery = clone $baseQuery;
+        if ($status === 'pending') {
+            $listQuery->where('approval_status', 'pending');
+        } elseif ($status === 'revision') {
+            $listQuery->where('approval_status', 'revision');
+        } elseif ($status === 'approved') {
+            $listQuery->where(function ($q) {
+                $q->where('approval_status', 'approved')->orWhereNull('approval_status');
+            });
+        }
+
+        $records = $listQuery
+            ->orderByRaw("CASE approval_status WHEN 'pending' THEN 0 WHEN 'revision' THEN 1 ELSE 2 END ASC")
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (Crew $c) use ($canViewSensitive) {
+                $approvalStatus = $c->approval_status ?: 'approved';
+                $row = [
+                    'id' => $c->id,
+                    'pin' => $c->pin,
+                    'nik' => $c->nik,
+                    'nama' => $c->nama,
+                    'jabatan_id' => $c->jabatan_id,
+                    'jabatan' => $c->jabatan?->nama,
+                    'nama_bank' => $c->nama_bank,
+                    'no_rekening' => $c->no_rekening,
+                    'nama_pemilik_rekening' => $c->nama_pemilik_rekening,
+                    'tgl_hired' => $c->tgl_hired?->toDateString(),
+                    'tempat_lahir' => $c->tempat_lahir,
+                    'tgl_lahir' => $c->tgl_lahir?->toDateString(),
+                    'alamat' => $c->alamat,
+                    'no_hp' => $c->no_hp,
+                    'agama' => $c->agama,
+                    'pendidikan_terakhir' => $c->pendidikan_terakhir,
+                    'status_pernikahan' => $c->status_pernikahan,
+                    'nama_pasangan' => $c->nama_pasangan,
+                    'anak_1' => $c->anak_1,
+                    'anak_2' => $c->anak_2,
+                    'anak_3' => $c->anak_3,
+                    'anak_4' => $c->anak_4,
+                    'anak_5' => $c->anak_5,
+                    'jenis_kelamin' => $c->jenis_kelamin,
+                    'status_pajak' => $c->status_pajak,
+                    'kontak_emergency' => $c->kontak_emergency,
+                    'nama_kontak_emergency' => $c->nama_kontak_emergency,
+                    'hubungan_emergency' => $c->hubungan_emergency,
+                    'no_bpjs_tk' => $c->no_bpjs_tk,
+                    'no_bpjs_kes' => $c->no_bpjs_kes,
+                    'kode_bpjs_tk' => $c->kode_bpjs_tk,
+                    'is_active' => (bool) $c->is_active,
+                    'approval_status' => $approvalStatus,
+                    'approval_note' => $c->approval_note,
+                    'submitted_by_name' => $c->submittedUser?->name,
+                    'approved_by_name' => $c->approvedUser?->name,
+                    'approved_at' => $c->approved_at?->toDateTimeString(),
+                    'created_at' => $c->created_at?->toDateTimeString(),
+                ];
+                if ($canViewSensitive) {
+                    $row['gaji_pokok'] = $c->gaji_pokok;
+                    $row['pph'] = (float) ($c->pph ?? 0);
+                }
+                return $row;
+            })
+            ->values();
+
+        return response()->json([
+            'records' => $records,
+            'counts' => [
+                'pending' => $pendingCount,
+                'revision' => $revisionCount,
+                'approved' => $approvedCount,
+                'all' => $pendingCount + $revisionCount + $approvedCount,
+            ],
+            'can_view_sensitive' => $canViewSensitive,
+        ]);
+    }
+
+    public function approveCrew(Request $request, Crew $crew): JsonResponse
+    {
+        $crew->update([
+            'approval_status' => 'approved',
+            'approval_note' => null,
+            'is_active' => $crew->tgl_resign ? false : true,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        AuditLog::record('approve_crew', 'crew', 'Crew', (string) $crew->id, null, [
+            'nama' => $crew->nama,
+            'pin' => $crew->pin,
+        ]);
+
+        PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
+
+        return response()->json([
+            'message' => "Crew {$crew->nama} berhasil di-ACC, diaktifkan, dan dikunci.",
+        ]);
+    }
+
+    public function approveBulk(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:crews,id'],
+        ]);
+
+        $crews = Crew::whereIn('id', $data['ids'])
+            ->where('approval_status', '!=', 'approved')
+            ->get();
+
+        $approvedIds = [];
+        foreach ($crews as $crew) {
+            $crew->update([
+                'approval_status' => 'approved',
+                'approval_note' => null,
+                'is_active' => $crew->tgl_resign ? false : true,
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+            ]);
+            $approvedIds[] = (int) $crew->id;
+        }
+
+        if (! empty($approvedIds)) {
+            PayrollController::recalculateOpenGeneratedPeriodes($approvedIds);
+            AuditLog::record('approve_crew_bulk', 'crew', 'Crew', 'bulk', null, [
+                'approved_count' => count($approvedIds),
+                'crew_ids' => $approvedIds,
+            ]);
+        }
+
+        return response()->json([
+            'message' => count($approvedIds) . ' pengajuan crew berhasil di-ACC, diaktifkan, dan dikunci.',
+        ]);
+    }
+
+    public function reviseCrew(Request $request, Crew $crew): JsonResponse
+    {
+        $data = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ]);
+
+        $note = trim($data['note']);
+        $crew->update([
+            'approval_status' => 'revision',
+            'approval_note' => $note,
+            'is_active' => false,
+            'approved_by' => $request->user()->id,
+            'approved_at' => null,
+        ]);
+
+        PayrollController::removeDraftSlipsForCrew($crew->id);
+
+        AuditLog::record('revise_crew', 'crew', 'Crew', (string) $crew->id, null, [
+            'nama' => $crew->nama,
+            'note' => $note,
+        ]);
+
+        return response()->json([
+            'message' => "Crew {$crew->nama} dikembalikan untuk revisi.",
+        ]);
+    }
+
+    public function crewHistory(Request $request, Crew $crew): JsonResponse
+    {
+        $canViewSensitive = $request->user()->hasPagePermission('slip_gaji', 'view');
+        $crew->load(['jabatan', 'armada', 'proyekStatus', 'tunjanganTambahan', 'submittedUser:id,name', 'approvedUser:id,name']);
+
+        $slips = [];
+        $latestSlip = null;
+        if ($canViewSensitive) {
+            $slipRows = SlipGaji::with(['periode', 'details'])
+                ->where('crew_id', $crew->id)
+                ->orderByDesc('id')
+                ->get();
+
+            $slips = $slipRows->map(function (SlipGaji $s) {
+                return [
+                    'id' => $s->id,
+                    'periode_nama' => $s->periode?->nama ?? '-',
+                    'tanggal_mulai' => $s->periode?->tanggal_mulai?->toDateString(),
+                    'tanggal_selesai' => $s->periode?->tanggal_selesai?->toDateString(),
+                    'status' => $s->status,
+                    'total_pendapatan' => (float) $s->total_pendapatan,
+                    'total_pengurang' => (float) $s->total_pengurang,
+                    'gaji_bersih' => (float) $s->gaji_bersih,
+                    'details' => $s->details->map(fn ($d) => [
+                        'jenis' => $d->jenis,
+                        'komponen' => $d->komponen,
+                        'nominal' => (float) $d->nominal,
+                    ])->values(),
+                ];
+            })->values()->all();
+
+            $latestSlip = $slips[0] ?? null;
+        }
+
+        $mutasi = MutasiCrew::with(['dariArmada:id,kode,nama', 'keArmada:id,kode,nama'])
+            ->where('crew_id', $crew->id)
+            ->orderByDesc('tanggal_efektif')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (MutasiCrew $m) => [
+                'id' => $m->id,
+                'tanggal_efektif' => $m->tanggal_efektif?->toDateString(),
+                'dari_armada' => $m->dariArmada ? ($m->dariArmada->nama ?: $m->dariArmada->kode) : 'Rumah / HO',
+                'ke_armada' => $m->keArmada ? ($m->keArmada->nama ?: $m->keArmada->kode) : 'Rumah / HO',
+                'keterangan' => $m->keterangan,
+            ])
+            ->values();
+
+        $cutiDiuangkan = CutiDiuangkan::where('crew_id', $crew->id)
+            ->orderByDesc('tanggal_pengajuan')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (CutiDiuangkan $cd) => [
+                'id' => $cd->id,
+                'tanggal_pengajuan' => $cd->tanggal_pengajuan?->toDateString(),
+                'jatuh_tempo_cuti' => $cd->jatuh_tempo_cuti?->toDateString(),
+                'total_cuti' => (int) $cd->total_cuti,
+                'cuti_diuangkan' => $canViewSensitive ? (float) $cd->cuti_diuangkan : null,
+                'keterangan' => $cd->keterangan,
+            ])
+            ->values();
+
+        $resignSettlement = null;
+        if ($canViewSensitive) {
+            $rs = ResignSettlement::where('crew_id', $crew->id)->orderByDesc('id')->first();
+            if ($rs) {
+                $resignSettlement = [
+                    'tanggal_resign' => $rs->tanggal_resign?->toDateString(),
+                    'periode_mulai' => $rs->periode_mulai?->toDateString(),
+                    'periode_selesai' => $rs->periode_selesai?->toDateString(),
+                    'total_pendapatan' => (float) $rs->total_pendapatan,
+                    'total_pengurang' => (float) $rs->total_pengurang,
+                    'gaji_bersih' => (float) $rs->gaji_bersih,
+                    'status' => $rs->status,
+                ];
+            }
+        }
+
+        $sisaKasbon = (float) Kasbon::where('crew_id', $crew->id)->get()->sum(fn (Kasbon $k) => $k->remainingNominal());
+        $sisaKlaim = (float) Claim::where('crew_id', $crew->id)->get()->sum(fn (Claim $c) => $c->remainingNominal());
+
+        return response()->json([
+            'can_view_sensitive' => $canViewSensitive,
+            'crew' => [
+                'id' => $crew->id,
+                'pin' => $crew->pin,
+                'nik' => $crew->nik,
+                'nama' => $crew->nama,
+                'jabatan' => $crew->jabatan?->nama,
+                'armada' => $crew->armada ? ($crew->armada->nama ?: $crew->armada->kode) : 'Rumah / HO',
+                'proyek' => $crew->proyekStatus?->nama ?? '-',
+                'tgl_hired' => $crew->tgl_hired?->toDateString(),
+                'tgl_resign' => $crew->tgl_resign?->toDateString(),
+                'is_active' => (bool) $crew->is_active,
+                'approval_status' => $crew->approval_status ?: 'approved',
+                'approved_by_name' => $crew->approvedUser?->name,
+                'nama_bank' => $crew->nama_bank,
+                'no_rekening' => $crew->no_rekening,
+                'nama_pemilik_rekening' => $crew->nama_pemilik_rekening,
+                'gaji_pokok' => $canViewSensitive ? $crew->gaji_pokok : null,
+                'tunjangan_proyek' => $canViewSensitive ? (float) ($crew->tunjangan_proyek ?? 0) : null,
+                'tunjangan_opr' => $canViewSensitive ? (float) ($crew->tunjangan_opr ?? 0) : null,
+                'tunjangan_tambahan' => $canViewSensitive
+                    ? $crew->tunjanganTambahan->where('is_active', true)->map(fn ($t) => [
+                        'nama' => $t->nama,
+                        'nominal' => (float) $t->nominal,
+                    ])->values()
+                    : [],
+                'sisa_kasbon' => $sisaKasbon,
+                'sisa_klaim' => $sisaKlaim,
+                'cuti_quota' => $crew->leaveQuotaForDate(),
+            ],
+            'latest_slip' => $latestSlip,
+            'slips' => $slips,
+            'mutasi' => $mutasi,
+            'cuti_diuangkan' => $cutiDiuangkan,
+            'resign_settlement' => $resignSettlement,
+        ]);
     }
 
     public function storeArmada(Request $request): JsonResponse
