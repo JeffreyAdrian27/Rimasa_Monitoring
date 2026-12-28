@@ -24,7 +24,7 @@ class ResignSettlementController extends Controller
             ? $lastClosed->tanggal_selesai->copy()->addDay()->toDateString()
             : Carbon::today()->startOfMonth()->toDateString();
 
-        $settlements = ResignSettlement::with(['crew.jabatan', 'crew.armada', 'crew.tunjanganTambahan'])
+        $settlements = ResignSettlement::with(['crew.jabatan', 'crew.armada.jenisAset', 'crew.tunjanganTambahan'])
             ->orderByDesc('id')
             ->get()
             ->each(fn (ResignSettlement $s) => $s->crew?->append('gaji_pokok'));

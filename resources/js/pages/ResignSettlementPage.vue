@@ -795,7 +795,13 @@ function formatAngka(val) {
     return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.round(Number(val || 0)));
 }
 
-function buildSettlementCardHtml(s, logoUrl, logoIconUrl) {
+function formatPrintTimestamp() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function buildSettlementCardHtml(s, logoUrl, logoIconUrl, printedAt) {
     const details = s.details || {};
     const pend = details.pendapatan || [];
     const peng = (details.pengurang || []).filter((x) => Number(x.nominal) > 0);
@@ -804,83 +810,203 @@ function buildSettlementCardHtml(s, logoUrl, logoIconUrl) {
     const sisa = Math.max(0, Number(s.kurang_bayar_crew || 0) - terbayar);
 
     const pendRows = pend.length
-        ? pend.map((d) => `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${formatAngka(d.nominal)}</td></tr>`).join('')
+        ? pend.map((d) => `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`).join('')
         : `<tr><td colspan="2" class="muted">-</td></tr>`;
     const pengRows = peng.length
-        ? peng.map((d) => `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${formatAngka(d.nominal)}</td></tr>`).join('')
+        ? peng.map((d) => `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${escapeHtml(formatAngka(d.nominal))}</td></tr>`).join('')
         : `<tr><td colspan="2" class="muted">-</td></tr>`;
 
-    return `<div class="page">
-<div class="box">
-  <div class="head"><img src="${escapeHtml(logoUrl)}" alt="RIMASA" /><div class="title">SLIP FINAL SETTLEMENT (RESIGN)</div></div>
-  <div class="meta">
-    <table>
-      <tr><td style="width:95px">Nama Crew</td><td>: <strong>${escapeHtml((s.crew?.nama || '-').toUpperCase())}</strong></td></tr>
-      <tr><td>NIK</td><td>: ${escapeHtml(s.crew?.nik || '-')}</td></tr>
-      <tr><td>Jabatan</td><td>: ${escapeHtml(s.crew?.jabatan?.nama || '-')}</td></tr>
-    </table>
-    <table>
-      <tr><td style="width:110px">Tanggal Resign</td><td>: <strong>${escapeHtml(formatTanggalId(s.tanggal_resign))}</strong></td></tr>
-      <tr><td>Kerja Terakhir</td><td>: ${escapeHtml(formatTanggalId(s.periode_mulai))} s/d ${escapeHtml(formatTanggalId(s.periode_selesai))}</td></tr>
-      <tr><td>No. Rekening</td><td>: ${escapeHtml([s.crew?.nama_bank, s.crew?.no_rekening].filter(Boolean).join(' ') || '-')}</td></tr>
-    </table>
-  </div>
-  <div class="body-wrap">
-    <div class="watermark"><img src="${escapeHtml(logoIconUrl)}" alt="" class="watermark-img" /></div>
-    <div class="cols">
-      <div><div class="sec">Pendapatan Terakhir ( + )</div><table>${pendRows}<tr class="tot"><td>Total Pendapatan</td><td class="num">Rp ${formatAngka(s.total_pendapatan)}</td></tr></table></div>
-      <div><div class="sec">Pengurang &amp; Pelunasan ( - )</div><table>${pengRows}<tr class="tot"><td>Total Pengurang</td><td class="num">Rp ${formatAngka(s.total_pengurang)}</td></tr></table></div>
-    </div>
-    <div class="summary ${isKurang ? 'summary-kurang' : ''}">
-      <span>${isKurang ? 'KURANG BAYAR (KEWAJIBAN CREW KE PERUSAHAAN)' : 'TOTAL FINAL SETTLEMENT DIBAYARKAN KE CREW'}</span>
-      <span>Rp ${formatAngka(isKurang ? s.kurang_bayar_crew : s.gaji_bersih)}</span>
-    </div>
-    ${isKurang ? `<div style="position:relative;z-index:1;display:flex;justify-content:space-between;font-size:11px;margin:-10px 0 14px;padding:6px 12px;border:1px solid #fecdd3;background:#fff;"><span>Terbayar Langsung: <strong>Rp ${formatAngka(terbayar)}</strong></span><span style="color:${sisa > 0 ? '#be123c' : '#047857'}"><strong>${sisa > 0 ? `Sisa Belum Lunas: Rp ${formatAngka(sisa)}` : 'STATUS: LUNAS SETOR'}</strong></span></div>` : ''}
-    ${s.catatan ? `<div style="position:relative;z-index:1;font-size:10px;color:#475569;margin-bottom:10px">Catatan: ${escapeHtml(s.catatan)}</div>` : ''}
-  </div>
-  <div class="signs">
-    <div>Diserahkan / Disahkan oleh,<div class="space"></div>( .................................... )</div>
-    <div>Diterima &amp; Disetujui oleh,<div class="space"></div><strong>${escapeHtml((s.crew?.nama || '-').toUpperCase())}</strong></div>
-  </div>
-</div>
-</div>`;
+    const armadaNama = s.crew?.armada?.nama || s.crew?.armada?.kode || '';
+    const divisiNama = s.crew?.armada?.jenis_aset?.nama || '';
+    const armadaLabel = armadaNama ? (divisiNama ? `${armadaNama} / ${divisiNama}` : armadaNama) : 'HO';
+    const noRekLabel = [s.crew?.nama_bank, s.crew?.no_rekening].filter(Boolean).join(' ') || '-';
+    const atasNama = (s.crew?.nama_pemilik_rekening || s.crew?.nama || '-').toUpperCase();
+    const crewNama = (s.crew?.nama || '-').toUpperCase();
+    const jabatanNama = (s.crew?.jabatan?.nama || '-').toUpperCase();
+    const periodeLabel = `${formatTanggalId(s.periode_mulai)} s/d ${formatTanggalId(s.periode_selesai)}`;
+    const noTransaksi = `FS-${String(s.id ?? 0).padStart(5, '0')}`;
+    const netLabel = isKurang ? 'Kurang bayar crew:' : 'Gaji yang diterima:';
+    const netAmount = isKurang ? s.kurang_bayar_crew : s.gaji_bersih;
+    const ketText = `FINAL SETTLEMENT RESIGN ${formatTanggalId(s.tanggal_resign)}`;
+
+    const kurangNoteHtml = isKurang
+        ? `<div class="kurang-note"><span>Terbayar Langsung: <strong>Rp ${escapeHtml(formatAngka(terbayar))}</strong></span><span style="color:${sisa > 0 ? '#be123c' : '#047857'}"><strong>${sisa > 0 ? `Sisa Belum Lunas: Rp ${escapeHtml(formatAngka(sisa))}` : 'STATUS: LUNAS SETOR'}</strong></span></div>`
+        : '';
+
+    return `
+        <section class="slip-page">
+            <div class="slip-box">
+                <!-- Header -->
+                <div class="slip-head">
+                    <div class="brand">
+                        <img src="${escapeHtml(logoUrl)}" alt="RIMASA" class="brand-logo-full" />
+                    </div>
+                    <div class="doc-title">SLIP GAJI (RESIGN)</div>
+                </div>
+
+                <!-- Metadata 2 Kolom -->
+                <div class="meta-grid">
+                    <table class="meta-tbl">
+                        <tr><td class="lbl">Armada / Divisi</td><td class="sep">:</td><td>${escapeHtml(armadaLabel)}</td></tr>
+                        <tr><td class="lbl">Periode</td><td class="sep">:</td><td>${escapeHtml(periodeLabel)}</td></tr>
+                        <tr><td class="lbl">Jabatan</td><td class="sep">:</td><td>${escapeHtml(jabatanNama)}</td></tr>
+                        <tr><td class="lbl">No Rek</td><td class="sep">:</td><td>${escapeHtml(noRekLabel)}</td></tr>
+                    </table>
+                    <table class="meta-tbl">
+                        <tr><td class="lbl">NIK</td><td class="sep">:</td><td>${escapeHtml(s.crew?.nik || '-')}</td></tr>
+                        <tr><td class="lbl">Nama</td><td class="sep">:</td><td class="bold">${escapeHtml(crewNama)}</td></tr>
+                        <tr><td class="lbl">No Transaksi</td><td class="sep">:</td><td>${escapeHtml(noTransaksi)}</td></tr>
+                        <tr><td class="lbl">Atas Nama</td><td class="sep">:</td><td>${escapeHtml(atasNama)}</td></tr>
+                    </table>
+                </div>
+
+                <!-- Rincian Penerimaan & Potongan -->
+                <div class="body-wrap">
+                    <div class="watermark">
+                        <img src="${escapeHtml(logoIconUrl)}" alt="" class="watermark-img" />
+                    </div>
+                    <div class="columns">
+                        <div>
+                            <div class="sec-head">Penerimaan ( + )</div>
+                            <table class="item-tbl">
+                                <tbody>${pendRows}</tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td class="tot-lbl">Total Penerimaan</td>
+                                        <td class="num bold">${escapeHtml(formatAngka(s.total_pendapatan))}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        <div>
+                            <div class="sec-head">Potongan ( - )</div>
+                            <table class="item-tbl">
+                                <tbody>${pengRows}</tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td class="tot-lbl">Total Potongan</td>
+                                        <td class="num bold">${escapeHtml(formatAngka(s.total_pengurang))}</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Gaji Diterima & Keterangan -->
+                    <div class="net-row">
+                        <div class="net-left">
+                            <span class="net-underline">${escapeHtml(netLabel)}</span>
+                            <span class="net-underline num">Rp ${escapeHtml(formatAngka(netAmount))}</span>
+                        </div>
+                        <div class="net-right">
+                            <span>Ket: ${escapeHtml(ketText)}</span>
+                            <span>Tgl. Cetak : ${escapeHtml(printedAt)}</span>
+                        </div>
+                    </div>
+                    ${kurangNoteHtml}
+                </div>
+
+                <!-- Garis Potong -->
+                <div class="cut-line">
+                    <span class="scissors">&#9986;</span>
+                </div>
+
+                <!-- Bagian Bawah (Bukti Penyerahan / Tanda Tangan) -->
+                <div class="stub-grid">
+                    <table class="meta-tbl stub-meta">
+                        <tr><td class="lbl">Periode</td><td class="sep">:</td><td>${escapeHtml(periodeLabel)}</td></tr>
+                        <tr><td class="lbl">NIK</td><td class="sep">:</td><td>${escapeHtml(s.crew?.nik || '-')}</td></tr>
+                        <tr><td class="lbl">Nama</td><td class="sep">:</td><td class="bold">${escapeHtml(crewNama)}</td></tr>
+                        <tr><td class="lbl">Jabatan</td><td class="sep">:</td><td>${escapeHtml(jabatanNama)}</td></tr>
+                        <tr><td class="lbl">Armada</td><td class="sep">:</td><td>${escapeHtml(armadaLabel)}</td></tr>
+                    </table>
+
+                    <div class="stub-right">
+                        <div class="stub-net">
+                            <span class="net-underline">${escapeHtml(netLabel)}</span>
+                            <span class="net-underline num">Rp ${escapeHtml(formatAngka(netAmount))}</span>
+                        </div>
+                        <div class="sign-grid">
+                            <div class="sign-col">
+                                <div>Diserahkan oleh,</div>
+                                <div class="sign-space"></div>
+                                <div>( .................................... )</div>
+                            </div>
+                            <div class="sign-col">
+                                <div>Diterima oleh,</div>
+                                <div class="sign-space"></div>
+                                <div class="bold">${escapeHtml(crewNama)}</div>
+                                <div class="stamp">Tgl. Cetak : ${escapeHtml(printedAt)}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    `;
 }
 
 function printSettlements(list) {
     if (!list || !list.length) return;
+    const printedAt = formatPrintTimestamp();
     const logoUrl = `${window.location.origin}/images/rimasa-logo.png`;
     const logoIconUrl = `${window.location.origin}/images/rimasa-icon.png`;
-    const pagesHtml = list.map((s) => buildSettlementCardHtml(s, logoUrl, logoIconUrl)).join('');
+    const pagesHtml = list.map((s) => buildSettlementCardHtml(s, logoUrl, logoIconUrl, printedAt)).join('');
     const title = list.length === 1
-        ? `Slip Final Settlement — ${escapeHtml(list[0].crew?.nama)}`
-        : `Slip Final Settlement (${list.length} Crew)`;
+        ? `Slip Gaji Resign — ${escapeHtml(list[0].crew?.nama)}`
+        : `Slip Gaji Resign (${list.length} Crew)`;
 
-    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8" /><title>${title}</title>
+    const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>${title}</title>
 <style>
-@page { size: A4 portrait; margin: 14mm; }
-body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 11px; margin: 0; }
-.page { page-break-after: always; break-after: page; }
-.page:last-child { page-break-after: auto; break-after: auto; }
-.box { border: 1.5px solid #111827; padding: 14px; background: #ffffff; }
-.head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #111827; padding-bottom: 8px; margin-bottom: 10px; }
-.head img { height: 26px; }
-.title { font-size: 13px; font-weight: 700; text-transform: uppercase; }
-.meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 10px; }
-.body-wrap { position: relative; min-height: 170px; }
-.watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; user-select: none; }
-.watermark-img { width: 148px; height: 148px; object-fit: contain; opacity: 0.11; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-table { width: 100%; border-collapse: collapse; }
-td { padding: 2.5px 0; vertical-align: top; }
-.cols { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 14px; }
-.sec { font-weight: 700; border-bottom: 1px solid #111827; padding-bottom: 3px; margin-bottom: 5px; }
-.num { text-align: right; white-space: nowrap; }
-.tot td { border-top: 1px solid #111827; padding-top: 5px; font-weight: 700; }
-.summary { position: relative; z-index: 1; padding: 10px 12px; border: 1.5px solid #111827; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 18px; background: rgba(248, 250, 252, 0.85); }
-.summary-kurang { background: rgba(255, 241, 242, 0.88); }
-.signs { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; text-align: center; margin-top: 24px; }
-.space { height: 50px; }
-.muted { color: #94a3b8; }
-</style></head><body>${pagesHtml}</body></html>`;
+    @page { size: A4 portrait; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 11px; line-height: 1.35; }
+    .slip-page { page-break-after: always; break-after: page; }
+    .slip-page:last-child { page-break-after: auto; break-after: auto; }
+    .slip-box { border: 1.5px solid #111827; background: #ffffff; }
+    .slip-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1.5px solid #111827; }
+    .brand { display: flex; align-items: center; }
+    .brand-logo-full { height: 26px; width: auto; object-fit: contain; display: block; }
+    .doc-title { font-size: 13px; font-weight: 700; letter-spacing: 0.6px; }
+    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 8px 14px; border-bottom: 1.5px solid #111827; }
+    .meta-tbl { width: 100%; border-collapse: collapse; }
+    .meta-tbl td { padding: 1.5px 0; vertical-align: top; }
+    .meta-tbl .lbl { width: 92px; color: #374151; }
+    .meta-tbl .sep { width: 10px; text-align: center; }
+    .body-wrap { position: relative; padding: 10px 14px 28px; min-height: 210px; }
+    .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; user-select: none; }
+    .watermark-img { width: 148px; height: 148px; object-fit: contain; opacity: 0.11; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .columns { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .sec-head { font-weight: 700; font-style: italic; margin-bottom: 5px; }
+    .item-tbl { width: 100%; border-collapse: collapse; }
+    .item-tbl td { padding: 2px 0; vertical-align: top; }
+    .item-tbl tfoot td { border-top: 1px solid #111827; padding-top: 4px; }
+    .tot-lbl { font-weight: 700; font-style: italic; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .bold { font-weight: 700; }
+    .muted { color: #9ca3af; }
+    .net-row { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 22px; align-items: baseline; }
+    .net-left { display: flex; justify-content: space-between; align-items: baseline; }
+    .net-underline { font-size: 12px; font-weight: 700; font-style: italic; text-decoration: underline; }
+    .net-right { display: flex; justify-content: space-between; font-size: 9.5px; color: #374151; gap: 8px; }
+    .kurang-note { position: relative; z-index: 1; display: flex; justify-content: space-between; font-size: 10px; margin-top: 10px; padding: 5px 10px; border: 1px solid #fecdd3; background: rgba(255, 241, 242, 0.85); }
+    .cut-line { position: relative; border-top: 1px dashed #6b7280; margin: 4px 0 0; height: 1px; }
+    .scissors { position: absolute; left: 8px; top: -9px; background: #ffffff; padding: 0 3px; font-size: 13px; color: #111827; line-height: 1; }
+    .stub-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; padding: 12px 14px 10px; }
+    .stub-meta .lbl { width: 64px; }
+    .stub-right { display: flex; flex-direction: column; justify-content: space-between; }
+    .stub-net { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+    .sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: center; font-size: 10.5px; }
+    .sign-space { height: 42px; }
+    .stamp { font-size: 9px; color: #4b5563; margin-top: 2px; }
+</style>
+</head>
+<body>${pagesHtml}</body>
+</html>`;
 
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
