@@ -225,6 +225,26 @@
                     </button>
                     <button
                         type="button"
+                        @click="printSelectedOrAll"
+                        :disabled="filteredSettlements.length === 0"
+                        class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                        :class="
+                            selectedSettlements.length > 0
+                                ? 'bg-sky-600 hover:bg-sky-500 text-white'
+                                : 'border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-700'
+                        "
+                    >
+                        <Printer class="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                            {{
+                                selectedSettlements.length > 0
+                                    ? `Cetak Slip Terpilih (${selectedSettlements.length})`
+                                    : `Cetak Slip Semua (${filteredSettlements.length})`
+                            }}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
                         @click="exportSettlementExcel"
                         :disabled="filteredSettlements.length === 0"
                         class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
@@ -775,11 +795,10 @@ function formatAngka(val) {
     return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.round(Number(val || 0)));
 }
 
-function printSettlement(s) {
+function buildSettlementCardHtml(s, logoUrl, logoIconUrl) {
     const details = s.details || {};
     const pend = details.pendapatan || [];
     const peng = (details.pengurang || []).filter((x) => Number(x.nominal) > 0);
-    const logoUrl = `${window.location.origin}/images/rimasa-logo.png`;
     const isKurang = Number(s.kurang_bayar_crew || 0) > 0;
     const terbayar = Number(s.kurang_bayar_terbayar || 0);
     const sisa = Math.max(0, Number(s.kurang_bayar_crew || 0) - terbayar);
@@ -791,26 +810,7 @@ function printSettlement(s) {
         ? peng.map((d) => `<tr><td>${escapeHtml(d.komponen)}</td><td class="num">${formatAngka(d.nominal)}</td></tr>`).join('')
         : `<tr><td colspan="2" class="muted">-</td></tr>`;
 
-    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8" /><title>Slip Final Settlement — ${escapeHtml(s.crew?.nama)}</title>
-<style>
-@page { size: A4 portrait; margin: 14mm; }
-body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 11px; margin: 0; }
-.box { border: 1.5px solid #111827; padding: 14px; }
-.head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #111827; padding-bottom: 8px; margin-bottom: 10px; }
-.head img { height: 26px; }
-.title { font-size: 13px; font-weight: 700; text-transform: uppercase; }
-.meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 10px; }
-table { width: 100%; border-collapse: collapse; }
-td { padding: 2.5px 0; vertical-align: top; }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 14px; }
-.sec { font-weight: 700; border-bottom: 1px solid #111827; padding-bottom: 3px; margin-bottom: 5px; }
-.num { text-align: right; white-space: nowrap; }
-.tot td { border-top: 1px solid #111827; padding-top: 5px; font-weight: 700; }
-.summary { padding: 10px 12px; border: 1.5px solid #111827; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 18px; background: ${isKurang ? '#fff1f2' : '#f8fafc'}; }
-.signs { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; text-align: center; margin-top: 24px; }
-.space { height: 50px; }
-.muted { color: #94a3b8; }
-</style></head><body>
+    return `<div class="page">
 <div class="box">
   <div class="head"><img src="${escapeHtml(logoUrl)}" alt="RIMASA" /><div class="title">SLIP FINAL SETTLEMENT (RESIGN)</div></div>
   <div class="meta">
@@ -820,27 +820,67 @@ td { padding: 2.5px 0; vertical-align: top; }
       <tr><td>Jabatan</td><td>: ${escapeHtml(s.crew?.jabatan?.nama || '-')}</td></tr>
     </table>
     <table>
-      <tr><td style="width:110px">Tanggal Resign</td><td>: <strong>${escapeHtml(s.tanggal_resign)}</strong></td></tr>
-      <tr><td>Kerja Terakhir</td><td>: ${escapeHtml(s.periode_mulai)} s/d ${escapeHtml(s.periode_selesai)}</td></tr>
+      <tr><td style="width:110px">Tanggal Resign</td><td>: <strong>${escapeHtml(formatTanggalId(s.tanggal_resign))}</strong></td></tr>
+      <tr><td>Kerja Terakhir</td><td>: ${escapeHtml(formatTanggalId(s.periode_mulai))} s/d ${escapeHtml(formatTanggalId(s.periode_selesai))}</td></tr>
       <tr><td>No. Rekening</td><td>: ${escapeHtml([s.crew?.nama_bank, s.crew?.no_rekening].filter(Boolean).join(' ') || '-')}</td></tr>
     </table>
   </div>
-  <div class="cols">
-    <div><div class="sec">Pendapatan Terakhir ( + )</div><table>${pendRows}<tr class="tot"><td>Total Pendapatan</td><td class="num">Rp ${formatAngka(s.total_pendapatan)}</td></tr></table></div>
-    <div><div class="sec">Pengurang &amp; Pelunasan ( - )</div><table>${pengRows}<tr class="tot"><td>Total Pengurang</td><td class="num">Rp ${formatAngka(s.total_pengurang)}</td></tr></table></div>
+  <div class="body-wrap">
+    <div class="watermark"><img src="${escapeHtml(logoIconUrl)}" alt="" class="watermark-img" /></div>
+    <div class="cols">
+      <div><div class="sec">Pendapatan Terakhir ( + )</div><table>${pendRows}<tr class="tot"><td>Total Pendapatan</td><td class="num">Rp ${formatAngka(s.total_pendapatan)}</td></tr></table></div>
+      <div><div class="sec">Pengurang &amp; Pelunasan ( - )</div><table>${pengRows}<tr class="tot"><td>Total Pengurang</td><td class="num">Rp ${formatAngka(s.total_pengurang)}</td></tr></table></div>
+    </div>
+    <div class="summary ${isKurang ? 'summary-kurang' : ''}">
+      <span>${isKurang ? 'KURANG BAYAR (KEWAJIBAN CREW KE PERUSAHAAN)' : 'TOTAL FINAL SETTLEMENT DIBAYARKAN KE CREW'}</span>
+      <span>Rp ${formatAngka(isKurang ? s.kurang_bayar_crew : s.gaji_bersih)}</span>
+    </div>
+    ${isKurang ? `<div style="position:relative;z-index:1;display:flex;justify-content:space-between;font-size:11px;margin:-10px 0 14px;padding:6px 12px;border:1px solid #fecdd3;background:#fff;"><span>Terbayar Langsung: <strong>Rp ${formatAngka(terbayar)}</strong></span><span style="color:${sisa > 0 ? '#be123c' : '#047857'}"><strong>${sisa > 0 ? `Sisa Belum Lunas: Rp ${formatAngka(sisa)}` : 'STATUS: LUNAS SETOR'}</strong></span></div>` : ''}
+    ${s.catatan ? `<div style="position:relative;z-index:1;font-size:10px;color:#475569;margin-bottom:10px">Catatan: ${escapeHtml(s.catatan)}</div>` : ''}
   </div>
-  <div class="summary">
-    <span>${isKurang ? 'KURANG BAYAR (KEWAJIBAN CREW KE PERUSAHAAN)' : 'TOTAL FINAL SETTLEMENT DIBAYARKAN KE CREW'}</span>
-    <span>Rp ${formatAngka(isKurang ? s.kurang_bayar_crew : s.gaji_bersih)}</span>
-  </div>
-  ${isKurang ? `<div style="display:flex;justify-content:space-between;font-size:11px;margin:-10px 0 14px;padding:6px 12px;border:1px solid #fecdd3;background:#fff;"><span>Terbayar Langsung: <strong>Rp ${formatAngka(terbayar)}</strong></span><span style="color:${sisa > 0 ? '#be123c' : '#047857'}"><strong>${sisa > 0 ? `Sisa Belum Lunas: Rp ${formatAngka(sisa)}` : 'STATUS: LUNAS SETOR'}</strong></span></div>` : ''}
-  ${s.catatan ? `<div style="font-size:10px;color:#475569;margin-bottom:10px">Catatan: ${escapeHtml(s.catatan)}</div>` : ''}
   <div class="signs">
     <div>Diserahkan / Disahkan oleh,<div class="space"></div>( .................................... )</div>
     <div>Diterima &amp; Disetujui oleh,<div class="space"></div><strong>${escapeHtml((s.crew?.nama || '-').toUpperCase())}</strong></div>
   </div>
 </div>
-</body></html>`;
+</div>`;
+}
+
+function printSettlements(list) {
+    if (!list || !list.length) return;
+    const logoUrl = `${window.location.origin}/images/rimasa-logo.png`;
+    const logoIconUrl = `${window.location.origin}/images/rimasa-icon.png`;
+    const pagesHtml = list.map((s) => buildSettlementCardHtml(s, logoUrl, logoIconUrl)).join('');
+    const title = list.length === 1
+        ? `Slip Final Settlement — ${escapeHtml(list[0].crew?.nama)}`
+        : `Slip Final Settlement (${list.length} Crew)`;
+
+    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8" /><title>${title}</title>
+<style>
+@page { size: A4 portrait; margin: 14mm; }
+body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 11px; margin: 0; }
+.page { page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+.box { border: 1.5px solid #111827; padding: 14px; background: #ffffff; }
+.head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #111827; padding-bottom: 8px; margin-bottom: 10px; }
+.head img { height: 26px; }
+.title { font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-bottom: 1px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 10px; }
+.body-wrap { position: relative; min-height: 170px; }
+.watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; user-select: none; }
+.watermark-img { width: 148px; height: 148px; object-fit: contain; opacity: 0.11; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 2.5px 0; vertical-align: top; }
+.cols { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 14px; }
+.sec { font-weight: 700; border-bottom: 1px solid #111827; padding-bottom: 3px; margin-bottom: 5px; }
+.num { text-align: right; white-space: nowrap; }
+.tot td { border-top: 1px solid #111827; padding-top: 5px; font-weight: 700; }
+.summary { position: relative; z-index: 1; padding: 10px 12px; border: 1.5px solid #111827; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 18px; background: rgba(248, 250, 252, 0.85); }
+.summary-kurang { background: rgba(255, 241, 242, 0.88); }
+.signs { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; text-align: center; margin-top: 24px; }
+.space { height: 50px; }
+.muted { color: #94a3b8; }
+</style></head><body>${pagesHtml}</body></html>`;
 
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
@@ -852,11 +892,44 @@ td { padding: 2.5px 0; vertical-align: top; }
     doc.open();
     doc.write(html);
     doc.close();
-    setTimeout(() => {
+
+    const triggerPrint = () => {
+        if (iframe.dataset.printed) return;
+        iframe.dataset.printed = '1';
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
-        setTimeout(() => document.body.removeChild(iframe), 1200);
-    }, 250);
+        setTimeout(() => {
+            if (iframe.parentNode) document.body.removeChild(iframe);
+        }, 1200);
+    };
+
+    const imgs = Array.from(doc.images || []);
+    if (imgs.length === 0) {
+        setTimeout(triggerPrint, 150);
+    } else {
+        let loaded = 0;
+        const done = () => {
+            loaded++;
+            if (loaded >= imgs.length) setTimeout(triggerPrint, 80);
+        };
+        imgs.forEach((img) => {
+            if (img.complete) done();
+            else {
+                img.onload = done;
+                img.onerror = done;
+            }
+        });
+        setTimeout(triggerPrint, 1500);
+    }
+}
+
+function printSettlement(s) {
+    printSettlements([s]);
+}
+
+function printSelectedOrAll() {
+    const target = selectedSettlements.value.length > 0 ? selectedSettlements.value : filteredSettlements.value;
+    printSettlements(target);
 }
 
 onMounted(load);
