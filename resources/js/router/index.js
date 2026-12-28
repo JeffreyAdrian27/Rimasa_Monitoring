@@ -14,6 +14,7 @@ import PayrollPage from '@/pages/PayrollPage.vue';
 import TunjanganAccPage from '@/pages/TunjanganAccPage.vue';
 import CutiDiuangkanPage from '@/pages/CutiDiuangkanPage.vue';
 import ResignSettlementPage from '@/pages/ResignSettlementPage.vue';
+import ResignTunjanganPage from '@/pages/ResignTunjanganPage.vue';
 import DokumenPage from '@/pages/DokumenPage.vue';
 import AsuransiPage from '@/pages/AsuransiPage.vue';
 import AccessControlPage from '@/pages/AccessControlPage.vue';
@@ -42,7 +43,8 @@ const routes = [
     { path: '/penggajian/rekap', name: 'penggajian-rekap', component: PayrollPage, props: { section: 'rekap' }, meta: { pageKey: 'rekap_gaji' } },
     { path: '/penggajian/tunjangan-rekap', name: 'penggajian-rekap-tunjangan', component: PayrollPage, props: { section: 'rekap_tunjangan' }, meta: { pageKey: 'rekap_tunjangan' } },
     { path: '/penggajian/cuti-diuangkan', name: 'penggajian-cuti-diuangkan', component: CutiDiuangkanPage, meta: { pageKey: 'cuti_diuangkan', title: 'Cuti Diuangkan' } },
-    { path: '/penggajian/resign', name: 'penggajian-resign', component: ResignSettlementPage, meta: { pageKey: 'resign_settlement', title: 'Final Settlement (Resign)' } },
+    { path: '/penggajian/resign', name: 'penggajian-resign', component: ResignSettlementPage, meta: { pageKey: 'resign_settlement', title: 'Final Settlement' } },
+    { path: '/penggajian/resign-tunjangan', name: 'penggajian-resign-tunjangan', component: ResignTunjanganPage, meta: { pageKey: 'rekap_tunjangan_resign', title: 'Rekap Tunjangan Resign' } },
     { path: '/dokumen', name: 'dokumen', component: DokumenPage, props: { section: 'list' }, meta: { pageKey: 'master_dokumen', title: 'Daftar Dokumen' } },
     { path: '/dokumen/kelengkapan', name: 'dokumen-kelengkapan', component: DokumenPage, props: { section: 'checklist' }, meta: { pageKey: 'master_dokumen', title: 'Sertifikat Wajib per Kapal' } },
     { path: '/dokumen/matriks', name: 'dokumen-matriks', component: DokumenPage, props: { section: 'matrix' }, meta: { pageKey: 'master_dokumen', title: 'Matriks Lintas Kapal' } },

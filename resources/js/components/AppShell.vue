@@ -928,6 +928,7 @@ function iconFor(key) {
         rekap_tunjangan: Coins,
         cuti_diuangkan: Banknote,
         resign_settlement: UserMinus,
+        rekap_tunjangan_resign: Coins,
         master_dokumen: FileText,
         master_asuransi: ShieldAlert,
         hak_akses: UserCog,

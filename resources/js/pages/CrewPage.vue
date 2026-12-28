@@ -11,7 +11,7 @@
         <div v-if="section === 'crew'" class="space-y-4">
             <form
                 ref="crewFormRef"
-                v-if="authStore.can(pageKey, editingCrewId ? 'edit' : 'create')"
+                v-if="!authStore.user?.is_admin && authStore.can(pageKey, editingCrewId ? 'edit' : 'create')"
                 @submit.prevent="saveCrew"
                 class="bg-white border rounded-xl p-4 space-y-3.5 scroll-mt-20"
                 :class="editingCrewId ? 'border-sky-400 ring-1 ring-sky-200' : 'border-slate-200'"
@@ -64,7 +64,7 @@
                             :empty-value="''"
                             :clearable="false"
                             :creatable="authStore.can('master_crew', 'create')"
-                            create-label="+ Tambah Jabatan"
+                            create-label="Tambah Jabatan"
                             @create="createJabatanInline"
                         />
                     </div>
@@ -297,7 +297,7 @@
                         type="submit"
                         class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold transition-colors cursor-pointer"
                     >
-                        {{ editingCrewId ? 'Simpan Perubahan' : '+ Tambah Crew' }}
+                        {{ editingCrewId ? 'Simpan Perubahan' : 'Tambah Crew' }}
                     </button>
                 </div>
             </form>
@@ -389,7 +389,7 @@
                                 <th class="px-4 py-2.5 text-center">Detail Cuti</th>
                                 <th class="px-4 py-2.5 text-center">History Tagihan</th>
                                 <th class="px-4 py-2.5 text-center">Status</th>
-                                <th v-if="canEditOrDelete" class="px-4 py-2.5 text-right">Aksi</th>
+                                <th v-if="!authStore.user?.is_admin && canEditOrDelete" class="px-4 py-2.5 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -476,10 +476,10 @@
                                         Not Recruited
                                     </span>
                                 </td>
-                                <td v-if="canEditOrDelete" class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1">
+                                <td v-if="!authStore.user?.is_admin && canEditOrDelete" class="px-4 py-2.5 text-right whitespace-nowrap">
+                                    <div v-if="c.approval_status === 'revision'" class="inline-flex items-center gap-1">
                                         <button
-                                            v-if="c.is_active && c.approval_status === 'approved' && authStore.can(pageKey, 'edit')"
+                                            v-if="c.is_active && authStore.can(pageKey, 'edit')"
                                             @click="openResignModal(c)"
                                             title="Proses Resign Crew"
                                             aria-label="Proses Resign crew"
@@ -488,7 +488,7 @@
                                             <UserMinus class="w-4 h-4" />
                                         </button>
                                         <button
-                                            v-if="c.approval_status === 'approved' && authStore.can(pageKey, 'edit') && (c.is_active || !c.tgl_resign)"
+                                            v-if="authStore.can(pageKey, 'edit') && (c.is_active || !c.tgl_resign)"
                                             @click="toggleCrewActive(c)"
                                             :title="c.is_active ? 'Nonaktifkan (Not Recruited)' : 'Aktifkan kembali (Recruit)'"
                                             :aria-label="c.is_active ? 'Nonaktifkan crew' : 'Aktifkan crew'"
@@ -499,16 +499,16 @@
                                             <UserCheck v-else class="w-4 h-4" />
                                         </button>
                                         <button
-                                            v-if="authStore.can(pageKey, 'edit') && (canApproveCrew || c.approval_status === 'revision')"
+                                            v-if="authStore.can(pageKey, 'edit')"
                                             @click="editCrew(c)"
-                                            :title="c.approval_status === 'revision' ? 'Edit & Ajukan Ulang' : 'Edit'"
+                                            title="Edit & Ajukan Ulang"
                                             aria-label="Edit crew"
                                             class="p-1.5 rounded-lg text-sky-600 hover:bg-sky-50 transition-colors cursor-pointer"
                                         >
                                             <Pencil class="w-4 h-4" />
                                         </button>
                                         <button
-                                            v-if="authStore.can(pageKey, 'delete') && (canApproveCrew || c.approval_status === 'revision')"
+                                            v-if="authStore.can(pageKey, 'delete')"
                                             @click="deleteCrew(c)"
                                             title="Hapus"
                                             aria-label="Hapus crew"
@@ -517,6 +517,7 @@
                                             <Trash2 class="w-4 h-4" />
                                         </button>
                                     </div>
+                                    <span v-else class="text-[11px] text-slate-300">-</span>
                                 </td>
                             </tr>
                             <tr v-if="!filteredCrews.length">
@@ -607,7 +608,7 @@
                             type="submit"
                             class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
                         >
-                            {{ editingArmadaId ? 'Simpan Perubahan' : '+ Tambah Armada' }}
+                            {{ editingArmadaId ? 'Simpan Perubahan' : 'Tambah Armada' }}
                         </button>
                     </div>
                 </div>
@@ -772,7 +773,7 @@
                         Batal
                     </button>
                     <button type="submit" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
-                        {{ editingProyekId ? 'Simpan Perubahan' : '+ Tambah Proyek' }}
+                        {{ editingProyekId ? 'Simpan Perubahan' : 'Tambah Proyek' }}
                     </button>
                 </div>
             </form>

@@ -680,7 +680,7 @@ export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = 
     URL.revokeObjectURL(url);
 }
 
-export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePeriode = '', armadaTitle = '') {
+export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePeriode = '', armadaTitle = '', customTitle = 'REKAP TUNJANGAN CREW PROYEK') {
     if (!slipList || !slipList.length) return;
 
     const parsed = slipList.map(parseSlipRow);
@@ -834,7 +834,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     // Row 1: Title (center & font besar)
     ws.mergeCells(1, 1, 1, totalColCount);
     const titleCell = ws.getCell(1, 1);
-    titleCell.value = 'REKAP TUNJANGAN CREW PROYEK';
+    titleCell.value = customTitle || 'REKAP TUNJANGAN CREW PROYEK';
     titleCell.font = { name: FONT_NAME, size: 18, bold: true, color: { argb: BLACK } };
     titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
     ws.getRow(1).height = 34;

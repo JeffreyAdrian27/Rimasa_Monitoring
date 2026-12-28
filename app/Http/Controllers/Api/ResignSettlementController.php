@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AbsensiHarian;
+use App\Models\Armada;
 use App\Models\AuditLog;
 use App\Models\Claim;
 use App\Models\Crew;
@@ -23,7 +24,7 @@ class ResignSettlementController extends Controller
             ? $lastClosed->tanggal_selesai->copy()->addDay()->toDateString()
             : Carbon::today()->startOfMonth()->toDateString();
 
-        $settlements = ResignSettlement::with(['crew.jabatan', 'crew.armada'])
+        $settlements = ResignSettlement::with(['crew.jabatan', 'crew.armada', 'crew.tunjanganTambahan'])
             ->orderByDesc('id')
             ->get()
             ->each(fn (ResignSettlement $s) => $s->crew?->append('gaji_pokok'));
@@ -49,6 +50,9 @@ class ResignSettlementController extends Controller
         return response()->json([
             'settlements' => $settlements,
             'crews' => $crews,
+            'armada' => Armada::whereHas('jenisAset', fn ($q) => $q->where('kategori', 'kapal'))
+                ->orderBy('kode')
+                ->get(['id', 'kode', 'nama', 'lokasi']),
             'default_periode_mulai' => $defaultMulai,
         ]);
     }

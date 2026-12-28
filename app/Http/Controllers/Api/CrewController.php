@@ -114,6 +114,12 @@ class CrewController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if ($request->user()->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat menambah data crew secara langsung. Input data crew dilakukan oleh Pegawai.',
+            ], 403);
+        }
+
         $data = $request->validate([
             'nik' => ['required', 'string', 'max:40', 'unique:crews,nik'],
             'pin' => ['required', 'string', 'max:20', 'unique:crews,pin'],
@@ -206,6 +212,12 @@ class CrewController extends Controller
 
     public function import(Request $request): JsonResponse
     {
+        if ($request->user()->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat mengimpor data crew secara langsung. Import data crew dilakukan oleh Pegawai.',
+            ], 403);
+        }
+
         $payload = $request->validate([
             'update_existing' => ['sometimes', 'boolean'],
             'rows' => ['required', 'array', 'min:1', 'max:2000'],
@@ -426,14 +438,18 @@ class CrewController extends Controller
     public function update(Request $request, Crew $crew): JsonResponse
     {
         $user = $request->user();
-        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
-        $currentStatus = $crew->approval_status ?: 'approved';
+        if ($user->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat mengedit data crew secara langsung. Klik Revisi di menu Acc Crew agar Pegawai melakukan perbaikan.',
+            ], 403);
+        }
 
-        if ($currentStatus !== 'revision' && ! $canApproveCrew) {
+        $currentStatus = $crew->approval_status ?: 'approved';
+        if ($currentStatus !== 'revision') {
             return response()->json([
                 'message' => $currentStatus === 'pending'
                     ? 'Pengajuan crew sedang menunggu ACC dan tidak dapat diubah sebelum ada permintaan revisi.'
-                    : 'Data crew ini sudah di-ACC dan terkunci. Edit hanya tersedia jika Admin meminta revisi.',
+                    : 'Data crew ini sudah di-ACC dan terkunci. Edit hanya tersedia jika Admin memilih Perlu Revisi.',
             ], 403);
         }
 
@@ -809,12 +825,17 @@ class CrewController extends Controller
 
     public function toggleActive(Request $request, Crew $crew): JsonResponse
     {
-        $status = $crew->approval_status ?: 'approved';
-
-        if ($status !== 'approved') {
+        if ($request->user()->isAdmin()) {
             return response()->json([
-                'message' => "Crew {$crew->nama} belum di-ACC. Silakan proses di menu Acc Crew terlebih dahulu.",
-            ], 422);
+                'message' => 'Admin tidak dapat mengubah status Not Recruited / Recruit secara langsung. Klik Revisi di menu Acc Crew agar Pegawai yang memproses.',
+            ], 403);
+        }
+
+        $status = $crew->approval_status ?: 'approved';
+        if ($status !== 'revision') {
+            return response()->json([
+                'message' => 'Status Not Recruited / Recruit hanya dapat diubah jika Admin memilih Perlu Revisi di menu Acc Crew.',
+            ], 403);
         }
         if (! $crew->is_active && $crew->tgl_resign) {
             return response()->json([
@@ -824,7 +845,11 @@ class CrewController extends Controller
 
         $old = ['is_active' => (bool) $crew->is_active];
         $newStatus = ! $crew->is_active;
-        $crew->update(['is_active' => $newStatus]);
+        $crew->update([
+            'is_active' => $newStatus,
+            'approval_status' => 'approved',
+            'approval_note' => null,
+        ]);
 
         AuditLog::record('toggle_crew_active', 'crew', 'Crew', (string) $crew->id, $old, ['is_active' => $newStatus]);
         if ($newStatus) {
@@ -842,6 +867,19 @@ class CrewController extends Controller
 
     public function markResign(Request $request, Crew $crew): JsonResponse
     {
+        if ($request->user()->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat memproses Resign secara langsung. Klik Revisi di menu Acc Crew agar Pegawai yang memproses.',
+            ], 403);
+        }
+
+        $status = $crew->approval_status ?: 'approved';
+        if ($status !== 'revision') {
+            return response()->json([
+                'message' => 'Proses Resign hanya dapat dilakukan jika Admin memilih Perlu Revisi di menu Acc Crew.',
+            ], 403);
+        }
+
         $data = $request->validate([
             'tgl_resign' => ['required', 'date'],
             'catatan_resign' => ['nullable', 'string', 'max:255'],
@@ -852,6 +890,8 @@ class CrewController extends Controller
             'is_active' => false,
             'tgl_resign' => $data['tgl_resign'],
             'catatan_resign' => isset($data['catatan_resign']) ? trim((string) $data['catatan_resign']) : null,
+            'approval_status' => 'approved',
+            'approval_note' => null,
         ]);
 
         AuditLog::record('resign_crew', 'crew', 'Crew', (string) $crew->id, $old, [
@@ -868,14 +908,18 @@ class CrewController extends Controller
     public function destroy(Request $request, Crew $crew): JsonResponse
     {
         $user = $request->user();
-        $canApproveCrew = $user->isAdmin() || $user->hasPagePermission('acc_crew', 'approve');
-        $status = $crew->approval_status ?: 'approved';
+        if ($user->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat menghapus data crew secara langsung. Klik Revisi di menu Acc Crew agar Pegawai yang memproses.',
+            ], 403);
+        }
 
-        if ($status !== 'revision' && ! $canApproveCrew) {
+        $status = $crew->approval_status ?: 'approved';
+        if ($status !== 'revision') {
             return response()->json([
                 'message' => $status === 'pending'
                     ? 'Pengajuan crew sedang menunggu ACC dan tidak dapat dihapus sebelum ada permintaan revisi.'
-                    : 'Data crew ini sudah di-ACC dan terkunci. Hapus hanya tersedia jika Admin meminta revisi.',
+                    : 'Data crew ini sudah di-ACC dan terkunci. Hapus hanya tersedia jika Admin memilih Perlu Revisi.',
             ], 403);
         }
 
@@ -1059,10 +1103,11 @@ class CrewController extends Controller
         ]);
 
         $note = trim($data['note']);
+        $wasPending = $crew->approval_status === 'pending';
         $crew->update([
             'approval_status' => 'revision',
             'approval_note' => $note,
-            'is_active' => false,
+            'is_active' => $wasPending ? false : (bool) $crew->is_active,
             'approved_by' => $request->user()->id,
             'approved_at' => null,
         ]);

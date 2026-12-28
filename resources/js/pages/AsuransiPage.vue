@@ -510,7 +510,7 @@
                                         @click="openCreatePolis(u.armada_id)"
                                         class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold cursor-pointer"
                                     >
-                                        + Input Polis
+                                        Input Polis
                                     </button>
                                 </td>
                             </tr>
@@ -639,7 +639,7 @@
                             Batal
                         </button>
                         <button type="submit" class="px-4 h-[36px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer whitespace-nowrap">
-                            {{ editingPerusahaanId ? 'Simpan Perubahan' : '+ Tambah Perusahaan' }}
+                            {{ editingPerusahaanId ? 'Simpan Perubahan' : 'Tambah Perusahaan' }}
                         </button>
                     </div>
                 </form>

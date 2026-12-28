@@ -303,7 +303,7 @@
                                 </tr>
                                 <tr v-if="!group.docs.length">
                                     <td colspan="7" class="px-4 py-6 text-center text-xs text-slate-400">
-                                        Belum ada dokumen tersimpan untuk kapal ini. Klik <strong>+ Tambah Dokumen</strong> di kanan atas.
+                                        Belum ada dokumen tersimpan untuk kapal ini. Klik <strong>Tambah Dokumen</strong> di kanan atas.
                                     </td>
                                 </tr>
                             </tbody>
@@ -473,7 +473,7 @@
                                 @click="openCreateModal(v.armada_id, item.jenis_dokumen_id)"
                                 class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold cursor-pointer"
                             >
-                                + Input
+                                Input
                             </button>
                             <button
                                 v-else-if="item.dokumen_id && authStore.can('master_dokumen', 'edit')"
@@ -888,7 +888,7 @@
                         :disabled="!newTemplateCatNama.trim() || savingNewTemplateCat"
                         class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer shrink-0"
                     >
-                        {{ savingNewTemplateCat ? '...' : '+ Tambah Template' }}
+                        {{ savingNewTemplateCat ? '...' : 'Tambah Template' }}
                     </button>
                 </div>
 

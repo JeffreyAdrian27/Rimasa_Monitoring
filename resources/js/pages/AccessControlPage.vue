@@ -37,7 +37,7 @@
             </div>
             <div class="flex justify-end pt-1 border-t border-slate-100">
                 <button type="submit" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer whitespace-nowrap">
-                    + Tambah User
+                    Tambah User
                 </button>
             </div>
         </form>

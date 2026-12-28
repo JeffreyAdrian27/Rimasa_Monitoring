@@ -55,7 +55,7 @@
                         :disabled="Boolean(duplicatePeriode) || !periodeForm.tanggal_mulai || !periodeForm.tanggal_selesai"
                         class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
                     >
-                        {{ editingPeriodeId ? 'Simpan Perubahan' : '+ Buat Periode' }}
+                        {{ editingPeriodeId ? 'Simpan Perubahan' : 'Buat Periode' }}
                     </button>
                 </div>
             </form>
@@ -721,7 +721,7 @@
                                 Export Excel
                             </button>
                             <button
-                                v-if="authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit')"
+                                v-if="!authStore.user?.is_admin && (authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit'))"
                                 type="button"
                                 @click="openImportTunjanganModal"
                                 class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-semibold cursor-pointer"
@@ -795,11 +795,19 @@
                             </button>
                         </template>
                         <button
-                            v-if="!isPendingTunjanganLock && (authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit'))"
+                            v-else-if="canApproveTunjangan && selectedCrewSetting.tunjangan_approval_status === 'approved'"
+                            type="button"
+                            @click="reviseCrewTunjangan(selectedCrewSetting)"
+                            class="px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold cursor-pointer"
+                        >
+                            Minta Revisi
+                        </button>
+                        <button
+                            v-if="!authStore.user?.is_admin && !isPendingTunjanganLock && (authStore.can('master_tunjangan', 'create') || authStore.can('master_tunjangan', 'edit') || authStore.can('slip_gaji', 'edit'))"
                             @click="saveCrewMaster"
                             class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                         >
-                            {{ canApproveTunjangan ? 'Simpan Tunjangan' : 'Ajukan Tunjangan' }}
+                            Ajukan Tunjangan
                         </button>
                         <span
                             v-else-if="isPendingTunjanganLock"
@@ -811,10 +819,16 @@
                 </div>
 
                 <div
-                    v-if="!canApproveTunjangan && selectedCrewSetting.tunjangan_approval_status === 'approved' && (isProyekLocked || isOprLocked || hasLockedTambahan)"
+                    v-if="authStore.user?.is_admin"
                     class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-xs"
                 >
-                    <strong>Info Kunci Tunjangan:</strong> Tunjangan yang sudah terisi &amp; di-ACC terkunci (tidak dapat diubah kecuali diminta revisi oleh Admin). Kolom yang masih kosong atau <strong>+ Tambah Tunjangan Lain</strong> tetap dapat diisi lalu klik <strong>Ajukan Tunjangan</strong>.
+                    <strong>Mode Review Admin:</strong> Admin hanya dapat melakukan <strong>ACC &amp; Simpan</strong> atau <strong>Minta Revisi</strong>. Penambahan &amp; perubahan tunjangan dilakukan oleh Pegawai.
+                </div>
+                <div
+                    v-else-if="!canApproveTunjangan && selectedCrewSetting.tunjangan_approval_status === 'approved' && (isProyekLocked || isOprLocked || hasLockedTambahan)"
+                    class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-xs"
+                >
+                    <strong>Info Kunci Tunjangan:</strong> Tunjangan yang sudah terisi &amp; di-ACC terkunci (tidak dapat diubah kecuali diminta revisi oleh Admin). Kolom yang masih kosong atau <strong>Tambah Tunjangan Lain</strong> tetap dapat diisi lalu klik <strong>Ajukan Tunjangan</strong>.
                 </div>
                 <div
                     v-else-if="selectedCrewSetting.tunjangan_approval_status === 'pending'"
@@ -930,12 +944,12 @@
                             <p class="text-[11px] text-slate-500">Masukkan nominal 1 bulan — otomatis dihitung <strong>÷ 30 × hari kerja</strong> (hanya didapat saat bekerja; cuti/tidak hadir tidak mendapat tunjangan).</p>
                         </div>
                         <button
-                            v-if="!isPendingTunjanganLock"
+                            v-if="!authStore.user?.is_admin && !isPendingTunjanganLock"
                             type="button"
                             @click="addCustomTunjangan"
                             class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
                         >
-                            + Tambah Tunjangan Lain
+                            Tambah Tunjangan Lain
                         </button>
                     </div>
 
@@ -986,7 +1000,7 @@
                             </div>
                         </div>
                         <div v-if="!masterForm.tunjangan_tambahan.length" class="p-4 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-lg">
-                            Belum ada tunjangan tambahan. Klik <strong>+ Tambah Tunjangan Lain</strong>.
+                            Belum ada tunjangan tambahan. Klik <strong>Tambah Tunjangan Lain</strong>.
                         </div>
                     </div>
                 </div>
@@ -1187,7 +1201,7 @@
                                 :disabled="!uangMakanForm.tanggal_mulai || !uangMakanForm.tanggal_selesai || uangMakanForm.crew_ids.length === 0 || !uangMakanForm.proyek_status_id || selectedUangMakanTarif <= 0"
                                 class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                             >
-                                {{ editingUangMakanId ? 'Simpan Perubahan' : `+ Simpan Uang Makan (${uangMakanForm.crew_ids.length} Crew)` }}
+                                {{ editingUangMakanId ? 'Simpan Perubahan' : `Simpan Uang Makan (${uangMakanForm.crew_ids.length} Crew)` }}
                             </button>
                         </div>
                     </div>
@@ -1533,7 +1547,7 @@
                         :disabled="!kasbonForm.crew_id || Number(kasbonForm.nominal || 0) <= 0 || ((kasbonForm.jumlah_cicilan || 1) > 1 && kasbonJadwalDiff !== 0)"
                         class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
                     >
-                        {{ editingKasbonId ? 'Simpan Perubahan' : '+ Simpan Kasbon' }}
+                        {{ editingKasbonId ? 'Simpan Perubahan' : 'Simpan Kasbon' }}
                     </button>
                 </div>
             </form>
@@ -2011,7 +2025,7 @@
                         :disabled="!claimForm.crew_id || Number(claimForm.nominal || 0) <= 0 || ((claimForm.jumlah_cicilan || 1) > 1 && claimJadwalDiff !== 0)"
                         class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
                     >
-                        {{ editingClaimId ? 'Simpan Perubahan' : '+ Simpan Klaim' }}
+                        {{ editingClaimId ? 'Simpan Perubahan' : 'Simpan Klaim' }}
                     </button>
                 </div>
             </form>
@@ -2172,7 +2186,7 @@
                 </div>
                 <div class="flex justify-end pt-1 border-t border-slate-100">
                     <button type="submit" :disabled="!cutiForm.crew_id" class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold cursor-pointer whitespace-nowrap">
-                        + Simpan Potongan Cuti
+                        Simpan Potongan Cuti
                     </button>
                 </div>
             </form>
@@ -3122,12 +3136,14 @@ const isPendingTunjanganLock = computed(
     () => !canApproveTunjangan.value && selectedCrewSetting.value?.tunjangan_approval_status === 'pending'
 );
 const isProyekLocked = computed(() => {
+    if (authStore.user?.is_admin) return true;
     if (canApproveTunjangan.value || !selectedCrewSetting.value) return false;
     if (selectedCrewSetting.value.tunjangan_approval_status === 'pending') return true;
     if (selectedCrewSetting.value.tunjangan_approval_status === 'revision') return false;
     return Number(selectedCrewSetting.value.tunjangan_proyek || 0) > 0;
 });
 const isOprLocked = computed(() => {
+    if (authStore.user?.is_admin) return true;
     if (canApproveTunjangan.value || !selectedCrewSetting.value) return false;
     if (selectedCrewSetting.value.tunjangan_approval_status === 'pending') return true;
     if (selectedCrewSetting.value.tunjangan_approval_status === 'revision') return false;
@@ -3139,6 +3155,7 @@ const hasLockedTambahan = computed(() =>
     masterForm.tunjangan_tambahan.some((tt) => tt._locked)
 );
 function isTambahanItemLocked(tt) {
+    if (authStore.user?.is_admin) return true;
     if (canApproveTunjangan.value || !selectedCrewSetting.value) return false;
     if (selectedCrewSetting.value.tunjangan_approval_status === 'pending') return true;
     if (selectedCrewSetting.value.tunjangan_approval_status === 'revision') return false;

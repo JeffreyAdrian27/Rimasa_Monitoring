@@ -89,7 +89,7 @@
                         :disabled="submitting || selectedPickerIds.length === 0 || !tanggalRef"
                         class="w-full px-4 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
-                        {{ submitting ? 'Menyimpan...' : `+ Ajukan Cuti Diuangkan (${selectedPickerIds.length} Crew)` }}
+                        {{ submitting ? 'Menyimpan...' : `Ajukan Cuti Diuangkan (${selectedPickerIds.length} Crew)` }}
                     </button>
                 </div>
             </div>

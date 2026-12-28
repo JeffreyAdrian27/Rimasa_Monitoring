@@ -170,9 +170,9 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
     Route::post('/payroll/periode/{periode}/reopen', [PayrollController::class, 'reopenPeriode'])
         ->middleware('permission:slip_gaji,edit');
 
-    // Final Settlement (Crew Resign — terpisah dari Slip Gaji crew aktif)
+    // Final Settlement & Rekap Tunjangan Resign (Crew Resign — terpisah dari Slip Gaji crew aktif)
     Route::get('/payroll/resign', [ResignSettlementController::class, 'index'])
-        ->middleware('permission:resign_settlement|slip_gaji,view');
+        ->middleware('permission:resign_settlement|rekap_tunjangan_resign|slip_gaji,view');
     Route::post('/payroll/resign/preview', [ResignSettlementController::class, 'preview'])
         ->middleware('permission:resign_settlement|slip_gaji,view');
     Route::post('/payroll/resign', [ResignSettlementController::class, 'store'])

@@ -94,7 +94,7 @@ const props = defineProps({
     clearable: { type: Boolean, default: true },
     emptyValue: { type: [String, Number, null], default: null },
     creatable: { type: Boolean, default: false },
-    createLabel: { type: String, default: '+ Tambah' },
+    createLabel: { type: String, default: 'Tambah' },
 });
 
 const emit = defineEmits(['update:modelValue', 'change', 'create']);

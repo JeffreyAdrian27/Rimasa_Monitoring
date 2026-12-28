@@ -192,8 +192,13 @@ class PayrollController extends Controller
     public function saveCrewMaster(Request $request, Crew $crew): JsonResponse
     {
         $user = $request->user();
-        $canApprove = $user->isAdmin()
-            || $user->hasPagePermission('acc_tunjangan', 'approve');
+        if ($user->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat menambah atau mengubah tunjangan secara langsung. Gunakan menu Acc Tunjangan untuk ACC atau Revisi.',
+            ], 403);
+        }
+
+        $canApprove = $user->hasPagePermission('acc_tunjangan', 'approve');
 
         $currentStatus = $crew->tunjangan_approval_status ?: 'approved';
         $hasApprovedData = (float) ($crew->tunjangan_proyek ?? 0) > 0
@@ -561,6 +566,12 @@ class PayrollController extends Controller
 
     public function importTunjangan(Request $request): JsonResponse
     {
+        if ($request->user()->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat mengimpor tunjangan secara langsung. Import tunjangan dilakukan oleh Pegawai.',
+            ], 403);
+        }
+
         $payload = $request->validate([
             'replace_existing' => ['sometimes', 'boolean'],
             'rows' => ['required', 'array', 'min:1', 'max:2000'],
@@ -597,8 +608,13 @@ class PayrollController extends Controller
         }
 
         $user = $request->user();
-        $canApprove = $user->isAdmin()
-            || $user->hasPagePermission('acc_tunjangan', 'approve');
+        if ($user->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak dapat menambah atau mengubah tunjangan secara langsung. Gunakan menu Acc Tunjangan untuk ACC atau Revisi.',
+            ], 403);
+        }
+
+        $canApprove = $user->hasPagePermission('acc_tunjangan', 'approve');
         $updated = 0;
         $skipped = 0;
         $errors = [];
