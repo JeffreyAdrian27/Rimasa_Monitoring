@@ -73,8 +73,8 @@
         <!-- Table -->
         <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <table class="w-full text-xs text-left">
+                    <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                         <tr>
                             <th v-if="authStore.can('acc_crew', 'approve')" class="px-3 py-2.5 w-10 text-center">
                                 <input
@@ -85,15 +85,15 @@
                                     class="rounded"
                                 />
                             </th>
-                            <th class="px-4 py-2.5 whitespace-nowrap">PIN</th>
-                            <th class="px-4 py-2.5">Crew &amp; Jabatan</th>
-                            <th class="px-4 py-2.5 whitespace-nowrap">NIK</th>
-                            <th class="px-4 py-2.5 whitespace-nowrap">Tgl Join</th>
-                            <th class="px-4 py-2.5">Rekening</th>
-                            <th v-if="canViewSensitive" class="px-4 py-2.5 text-right whitespace-nowrap">Gaji Pokok</th>
-                            <th class="px-4 py-2.5">Diinput Oleh</th>
-                            <th class="px-4 py-2.5">Status</th>
-                            <th class="px-4 py-2.5 text-right">Aksi</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">PIN</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">Crew &amp; Jabatan</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">NIK</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">Tgl Join</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">Rekening</th>
+                            <th v-if="canViewSensitive" class="px-3 py-2.5 text-right whitespace-nowrap">Gaji Pokok</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">Diinput Oleh</th>
+                            <th class="px-3 py-2.5 whitespace-nowrap">Status</th>
+                            <th class="px-3 py-2.5 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -107,37 +107,39 @@
                                     class="rounded"
                                 />
                             </td>
-                            <td class="px-4 py-2.5 font-mono font-bold text-xs text-sky-700 whitespace-nowrap">{{ r.pin || '-' }}</td>
-                            <td class="px-4 py-2.5">
-                                <div class="font-semibold text-slate-900">{{ r.nama }}</div>
+                            <td class="px-3 py-2.5 font-mono font-bold text-xs text-sky-700 whitespace-nowrap">{{ r.pin || '-' }}</td>
+                            <td class="px-3 py-2.5 whitespace-nowrap">
+                                <div class="font-semibold text-sm text-slate-900">{{ r.nama }}</div>
                                 <div class="text-[11px] text-slate-400">{{ r.jabatan || '-' }}</div>
                             </td>
-                            <td class="px-4 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap">{{ r.nik || '-' }}</td>
-                            <td class="px-4 py-2.5 tabular-nums text-xs text-slate-700 whitespace-nowrap">{{ formatTanggalId(r.tgl_hired) }}</td>
-                            <td class="px-4 py-2.5 text-xs">
-                                <div class="font-medium text-slate-800">{{ r.nama_bank || '-' }} · {{ r.no_rekening || '-' }}</div>
+                            <td class="px-3 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap">{{ r.nik || '-' }}</td>
+                            <td class="px-3 py-2.5 tabular-nums text-xs text-slate-700 whitespace-nowrap">{{ formatTanggalId(r.tgl_hired) }}</td>
+                            <td class="px-3 py-2.5 text-xs whitespace-nowrap">
+                                <div class="font-medium text-slate-800">{{ (r.nama_bank || '-').toUpperCase() }} · {{ r.no_rekening || '-' }}</div>
                                 <div class="text-[11px] text-slate-400">a.n. {{ r.nama_pemilik_rekening || '-' }}</div>
                             </td>
-                            <td v-if="canViewSensitive" class="px-4 py-2.5 text-right tabular-nums text-xs font-semibold text-slate-800 whitespace-nowrap">
+                            <td v-if="canViewSensitive" class="px-3 py-2.5 text-right tabular-nums text-xs font-semibold text-slate-800 whitespace-nowrap">
                                 {{ formatRupiah(r.gaji_pokok) }}
                             </td>
-                            <td class="px-4 py-2.5 text-xs text-slate-600">{{ r.submitted_by_name || '-' }}</td>
-                            <td class="px-4 py-2.5">
+                            <td class="px-3 py-2.5 text-xs text-slate-600 whitespace-nowrap">{{ r.submitted_by_name || '-' }}</td>
+                            <td class="px-3 py-2.5 whitespace-nowrap">
                                 <div v-if="r.approval_status === 'approved'">
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
-                                        <Lock class="w-3 h-3" /> Approved
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 whitespace-nowrap">
+                                        <Lock class="w-3 h-3 shrink-0" /> Approved
                                     </span>
                                     <div v-if="r.approved_by_name" class="text-[10px] text-slate-400 mt-0.5">{{ r.approved_by_name }}</div>
                                 </div>
                                 <div v-else-if="r.approval_status === 'revision'">
-                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">Perlu Revisi</span>
-                                    <div v-if="r.approval_note" class="text-[11px] text-rose-600 mt-0.5 max-w-[220px]">{{ r.approval_note }}</div>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">
+                                        Perlu Revisi
+                                    </span>
+                                    <div v-if="r.approval_note" class="text-[11px] text-rose-600 mt-0.5 max-w-[200px] whitespace-normal">{{ r.approval_note }}</div>
                                 </div>
-                                <span v-else class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700">
+                                <span v-else class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 whitespace-nowrap">
                                     Menunggu ACC
                                 </span>
                             </td>
-                            <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                            <td class="px-3 py-2.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     <button
                                         type="button"
