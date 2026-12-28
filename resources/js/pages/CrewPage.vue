@@ -324,11 +324,11 @@
                     />
                 </div>
                 <div class="min-w-[170px]">
-                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Armada</label>
+                    <label class="block text-[11px] font-medium text-slate-500 mb-1">Armada / HO</label>
                     <SearchableSelect
                         v-model="crewFilter.armada_id"
                         :options="armadaFilterOptions"
-                        placeholder="Semua Armada"
+                        placeholder="Semua Armada / HO"
                         :empty-value="0"
                         compact
                     />
@@ -2291,9 +2291,10 @@ const masters = reactive({ jabatan: [], armada: [], jenis_aset: [], proyek_statu
 const canEditOrDelete = computed(() => authStore.can(pageKey.value, 'edit') || authStore.can(pageKey.value, 'delete'));
 const lokasiOptions = computed(() => masters.lokasi.map((l) => ({ value: l.nama, label: l.nama, badge: l.kode })));
 const jabatanOptions = computed(() => masters.jabatan.map((j) => ({ value: j.id, label: j.nama })));
-const armadaFilterOptions = computed(() =>
-    masters.armada.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' }))
-);
+const armadaFilterOptions = computed(() => [
+    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
+    ...masters.armada.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' })),
+]);
 
 const crewFilter = reactive({
     search: '',
@@ -2320,7 +2321,8 @@ const filteredCrews = computed(() => {
             return false;
         }
         if (crewFilter.jabatan_id && c.jabatan_id !== crewFilter.jabatan_id) return false;
-        if (crewFilter.armada_id && c.armada_id !== crewFilter.armada_id) return false;
+        if (crewFilter.armada_id === -1 && c.armada_id) return false;
+        if (crewFilter.armada_id > 0 && c.armada_id !== crewFilter.armada_id) return false;
         if (crewFilter.status === 'active' && !c.is_active) return false;
         if (crewFilter.status === 'inactive' && c.is_active) return false;
         return true;

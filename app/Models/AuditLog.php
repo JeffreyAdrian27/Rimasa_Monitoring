@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 class AuditLog extends Model
 {
@@ -49,8 +50,8 @@ class AuditLog extends Model
             'user_id' => $userId ?? auth()->id(),
             'action' => $action,
             'module' => $module,
-            'target_type' => $targetType,
-            'target_id' => $targetId,
+            'target_type' => $targetType !== null ? Str::limit($targetType, 60, '') : null,
+            'target_id' => $targetId !== null ? Str::limit($targetId, 60, '') : null,
             'old_values' => $oldValues,
             'new_values' => $newValues,
             'ip_address' => $ipAddress ?? request()?->ip(),

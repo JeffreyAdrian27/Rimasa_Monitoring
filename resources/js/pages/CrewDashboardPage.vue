@@ -33,11 +33,11 @@
                 <button @click="applyPresetMonth()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium cursor-pointer">Bulan Ini</button>
             </div>
             <div class="min-w-[170px]">
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">Armada</label>
+                <label class="block text-[11px] font-medium text-slate-500 mb-1">Armada / HO</label>
                 <SearchableSelect
                     v-model="filters.armada_id"
                     :options="armadaFilterOptions"
-                    placeholder="Semua Armada"
+                    placeholder="Semua Armada / HO"
                     :empty-value="0"
                     compact
                     @change="load"
@@ -176,9 +176,10 @@ const dates = ref([]);
 const rows = ref([]);
 const masters = reactive({ armada: [], lokasi_list: [], lokasi_master: [] });
 
-const armadaFilterOptions = computed(() =>
-    masters.armada.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' }))
-);
+const armadaFilterOptions = computed(() => [
+    { value: -1, label: 'HO (Head Office)', badge: 'HO' },
+    ...masters.armada.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' })),
+]);
 
 const lokasiFilterOptions = computed(() =>
     masters.lokasi_master.map((l) => ({ value: l.nama, label: l.nama, badge: l.kode }))

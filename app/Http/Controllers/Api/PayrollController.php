@@ -937,7 +937,8 @@ class PayrollController extends Controller
             ]);
         }
 
-        AuditLog::record('create_uang_makan', 'penggajian', 'UangMakanCrew', implode(',', $crewIds), null, [
+        AuditLog::record('create_uang_makan', 'penggajian', 'UangMakanCrew', 'bulk:' . count($crewIds), null, [
+            'crew_ids' => $crewIds,
             'tanggal_mulai' => $tglMulai->toDateString(),
             'tanggal_selesai' => $tglSelesai->toDateString(),
             'crew_count' => count($crewIds),

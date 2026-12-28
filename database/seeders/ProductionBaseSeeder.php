@@ -78,27 +78,30 @@ class ProductionBaseSeeder extends Seeder
         JenisAset::firstOrCreate(['kode' => 'TK'], ['nama' => 'Tongkang', 'kategori' => 'kapal']);
         JenisAset::firstOrCreate(['kode' => 'CRN'], ['nama' => 'Crane', 'kategori' => 'crane']);
 
-        foreach ([
-            'Nakhoda',
-            'Mualim',
-            'KKM',
-            'Masinis',
-            'AB Jurumudi',
-            'Oiler',
-            'BM (Barge Master)',
-            'Operator Crane',
-            'Rigger',
-            'Opt. Winchi',
-            'Helper',
-            'Sopir',
-            'HSE',
-            'Co Pelaksana',
-            'Site Manager',
-            'Site Engineer',
-            'Mekanik',
-            'Welder',
-        ] as $jab) {
-            Jabatan::firstOrCreate(['nama' => $jab]);
+        // Seed default jabatan hanya saat tabel masih kosong (agar jabatan yang dihapus user tidak muncul lagi saat redeploy)
+        if (Jabatan::count() === 0) {
+            foreach ([
+                'Nakhoda',
+                'Mualim',
+                'KKM',
+                'Masinis',
+                'Juru Mudi',
+                'Oiler',
+                'Barge Master',
+                'Operator Crane',
+                'Rigger',
+                'Opt. Winchi',
+                'Helper',
+                'Sopir',
+                'HSE',
+                'Co Pelaksana',
+                'Site Manager',
+                'Site Engineer',
+                'Mekanik',
+                'Welder',
+            ] as $jab) {
+                Jabatan::firstOrCreate(['nama' => $jab]);
+            }
         }
 
         $jenisAsuransi = [

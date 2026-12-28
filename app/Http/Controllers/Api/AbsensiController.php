@@ -50,7 +50,9 @@ class AbsensiController extends Controller
             ->where('is_active', true)
             ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC");
 
-        if ($armadaId > 0) {
+        if ($armadaId === -1) {
+            $crewQuery->whereNull('armada_id');
+        } elseif ($armadaId > 0) {
             $crewQuery->where('armada_id', $armadaId);
         }
         if ($search !== '') {
@@ -341,7 +343,9 @@ class AbsensiController extends Controller
         if (! empty($savedCrewIds)) {
             $crewQuery->whereNotIn('id', $savedCrewIds);
         }
-        if ($armadaId > 0) {
+        if ($armadaId === -1) {
+            $crewQuery->whereNull('armada_id');
+        } elseif ($armadaId > 0) {
             $crewQuery->where('armada_id', $armadaId);
         }
 
