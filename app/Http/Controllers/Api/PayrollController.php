@@ -185,8 +185,7 @@ class PayrollController extends Controller
             'proyek_master' => $proyekMaster,
             'crew_settings' => $crewSettings,
             'can_approve_tunjangan' => $request->user()->isAdmin()
-                || $request->user()->hasPagePermission('acc_tunjangan', 'approve')
-                || $request->user()->hasPagePermission('master_tunjangan', 'approve'),
+                || $request->user()->hasPagePermission('acc_tunjangan', 'approve'),
         ]);
     }
 
@@ -194,8 +193,7 @@ class PayrollController extends Controller
     {
         $user = $request->user();
         $canApprove = $user->isAdmin()
-            || $user->hasPagePermission('acc_tunjangan', 'approve')
-            || $user->hasPagePermission('master_tunjangan', 'approve');
+            || $user->hasPagePermission('acc_tunjangan', 'approve');
 
         $currentStatus = $crew->tunjangan_approval_status ?: 'approved';
         $hasApprovedData = (float) ($crew->tunjangan_proyek ?? 0) > 0
@@ -558,8 +556,7 @@ class PayrollController extends Controller
 
         $user = $request->user();
         $canApprove = $user->isAdmin()
-            || $user->hasPagePermission('acc_tunjangan', 'approve')
-            || $user->hasPagePermission('master_tunjangan', 'approve');
+            || $user->hasPagePermission('acc_tunjangan', 'approve');
         $updated = 0;
         $skipped = 0;
         $errors = [];

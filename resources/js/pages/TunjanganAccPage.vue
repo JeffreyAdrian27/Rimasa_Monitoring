@@ -279,9 +279,7 @@ function formatRupiah(val) {
     return 'Rp ' + Math.round(Number(val || 0)).toLocaleString('id-ID');
 }
 
-const canApprove = computed(
-    () => authStore.can('acc_tunjangan', 'approve') || authStore.can('master_tunjangan', 'approve')
-);
+const canApprove = computed(() => authStore.can('acc_tunjangan', 'approve'));
 
 const filters = reactive({
     status: 'pending',

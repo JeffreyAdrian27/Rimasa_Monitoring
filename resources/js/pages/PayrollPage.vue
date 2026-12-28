@@ -799,7 +799,7 @@
                             @click="saveCrewMaster"
                             class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer"
                         >
-                            {{ canApproveTunjangan ? 'Simpan Tunjangan' : 'Ajukan ke Admin' }}
+                            {{ canApproveTunjangan ? 'Simpan Tunjangan' : 'Ajukan Tunjangan' }}
                         </button>
                         <span
                             v-else-if="isSelectedTunjanganLocked"
