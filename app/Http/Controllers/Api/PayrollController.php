@@ -165,7 +165,7 @@ class PayrollController extends Controller
             'cuti_absensi' => $cutiAbsensi,
             'uang_makan' => UangMakanCrew::with([
                 'periode:id,nama',
-                'crew:id,nik,nama,jabatan_id,armada_id,nama_bank,no_rekening,nama_pemilik_rekening',
+                'crew:id,pin,nik,nama,jabatan_id,armada_id,nama_bank,no_rekening,nama_pemilik_rekening',
                 'crew.jabatan:id,nama',
                 'crew.armada:id,kode,nama',
                 'proyekStatus:id,kode,nama,uang_makan_darat,uang_makan_laut',

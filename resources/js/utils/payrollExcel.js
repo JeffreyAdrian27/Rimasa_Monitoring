@@ -1047,26 +1047,26 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
     if (!items || !items.length) return;
 
     const infoCols = [
-        { header: 'No', key: 'no', width: 5, align: 'center', type: 'int' },
-        { header: 'Periode', key: 'rentang', width: 24, align: 'center', type: 'text' },
-        { header: 'NIK', key: 'nik', width: 15, align: 'left', type: 'text' },
-        { header: 'Nama Crew', key: 'nama', width: 24, align: 'left', type: 'text' },
-        { header: 'Jabatan', key: 'jabatan', width: 18, align: 'left', type: 'text' },
-        { header: 'Armada', key: 'armada', width: 20, align: 'left', type: 'text' },
+        { header: 'No', key: 'no', width: 6, align: 'center', type: 'int' },
+        { header: 'Periode', key: 'rentang', width: 32, minWidth: 32, align: 'center', type: 'text' },
+        { header: 'NIK', key: 'nik', width: 12, minWidth: 12, align: 'center', type: 'text' },
+        { header: 'Nama Crew', key: 'nama', width: 28, minWidth: 24, align: 'left', type: 'text' },
+        { header: 'Jabatan', key: 'jabatan', width: 24, minWidth: 22, align: 'left', type: 'text' },
+        { header: 'Armada', key: 'armada', width: 18, minWidth: 14, align: 'left', type: 'text' },
     ];
 
     const detailCols = [
-        { header: 'Jenis', key: 'jenis', width: 11, align: 'center', type: 'text' },
-        { header: 'Lokasi', key: 'lokasi', width: 18, align: 'left', type: 'text' },
-        { header: 'Tarif / Hari (Rp)', key: 'tarif', width: 16, align: 'right', type: 'currency' },
-        { header: 'Jumlah Hari', key: 'hari', width: 13, align: 'center', type: 'int' },
-        { header: 'Total Uang Makan (Rp)', key: 'total', width: 20, align: 'right', type: 'currency', isTotal: true },
+        { header: 'Jenis', key: 'jenis', width: 11, minWidth: 10, align: 'center', type: 'text' },
+        { header: 'Lokasi', key: 'lokasi', width: 18, minWidth: 16, align: 'left', type: 'text' },
+        { header: 'Tarif / Hari (Rp)', key: 'tarif', width: 18, minWidth: 16, align: 'right', type: 'currency' },
+        { header: 'Jumlah Hari', key: 'hari', width: 14, minWidth: 13, align: 'center', type: 'int' },
+        { header: 'Total Uang Makan (Rp)', key: 'total', width: 22, minWidth: 20, align: 'right', type: 'currency', isTotal: true },
     ];
 
     const bankCols = [
-        { header: 'Bank', key: 'bank', width: 13, align: 'left', type: 'text', isBank: true },
-        { header: 'No. Rekening', key: 'norek', width: 19, align: 'left', type: 'text', isBank: true },
-        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 24, align: 'left', type: 'text', isBank: true },
+        { header: 'Bank', key: 'bank', width: 14, minWidth: 12, align: 'left', type: 'text', isBank: true },
+        { header: 'No. Rekening', key: 'norek', width: 24, minWidth: 22, align: 'left', type: 'text', isBank: true },
+        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 28, minWidth: 24, align: 'left', type: 'text', isBank: true },
     ];
 
     const allCols = [...infoCols, ...detailCols, ...bankCols];
@@ -1161,7 +1161,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
         const excelRow = ws.addRow({
             no: idx + 1,
             rentang,
-            nik: String(um.crew?.nik || '-'),
+            nik: String(um.crew?.pin || '-'),
             nama: um.crew?.nama || '-',
             jabatan: String(um.crew?.jabatan?.nama || '-').toUpperCase(),
             armada: armadaLabel,
@@ -1178,7 +1178,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
             },
             keterangan: um.keterangan || '-',
         });
-        excelRow.height = 26;
+        excelRow.height = 30;
 
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
