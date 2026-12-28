@@ -1606,7 +1606,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
         { header: 'Jatuh Tempo Cuti', key: 'jatuh_tempo_cuti', width: 16, align: 'center', type: 'text' },
         { header: 'Jatuh Tempo Cuti Terakhir', key: 'jatuh_tempo_cuti_terakhir', width: 17, align: 'center', type: 'text' },
         { header: 'Lama Layar\n(Bulan)', key: 'lama_layar', width: 14, align: 'center', type: 'text' },
-        { header: 'Lama Standby', key: 'lama_standby', width: 15, align: 'center', type: 'text' },
+        { header: 'Lama Standby', key: 'lama_standby', width: 18, minWidth: 16, align: 'center', type: 'text' },
         { header: 'Hak Cuti', key: 'hak_cuti', width: 11, align: 'center', type: 'int', inGroup: true },
         { header: 'Extra Cuti', key: 'extra_cuti_hari', width: 11, align: 'center', type: 'int', inGroup: true },
         { header: 'Total\n(A)', key: 'total_cuti', width: 11, align: 'center', type: 'int' },
@@ -1712,6 +1712,14 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
         }
     });
 
+    const formatLamaStandby = (totalHari) => {
+        const h = Math.max(0, Math.round(Number(totalHari || 0)));
+        if (h < 30) return `${h} Hari`;
+        const bulan = Math.floor(h / 30);
+        const sisaHari = h % 30;
+        return sisaHari > 0 ? `${bulan} Bulan ${sisaHari} Hari` : `${bulan} Bulan`;
+    };
+
     const dataStartRow = 7;
 
     sortedItems.forEach((item, idx) => {
@@ -1740,7 +1748,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
                     ? formatTanggalId(item.jatuh_tempo_cuti_terakhir)
                     : '-',
             lama_layar: `${Number(item.lama_layar_bulan || 0)} Bulan`,
-            lama_standby: `${standbyHari} Hari`,
+            lama_standby: formatLamaStandby(standbyHari),
             hak_cuti: hak,
             extra_cuti_hari: extraHari,
             total_cuti: {
