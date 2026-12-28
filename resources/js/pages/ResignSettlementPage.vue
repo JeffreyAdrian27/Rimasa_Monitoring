@@ -803,8 +803,33 @@ function formatPrintTimestamp() {
 
 function buildSettlementCardHtml(s, logoUrl, logoIconUrl, printedAt) {
     const details = s.details || {};
-    const pend = details.pendapatan || [];
-    const peng = (details.pengurang || []).filter((x) => Number(x.nominal) > 0);
+    const rawPend = Array.isArray(details.pendapatan) ? details.pendapatan : [];
+    const rawPeng = (Array.isArray(details.pengurang) ? details.pengurang : []).filter((x) => Number(x.nominal) > 0);
+
+    // Normalisasi record lama yang masih memakai "Upah Harian (...)" agar tampil seragam: Basic + Potongan Absensi
+    const hasBasicRow = rawPend.some((d) => String(d.komponen || '').toLowerCase() === 'basic');
+    const upahHarianRows = rawPend.filter((d) => /^upah harian/i.test(String(d.komponen || '')));
+    const basicFull = Math.round(Number(s.crew?.gaji_pokok || 0));
+
+    let pend = rawPend;
+    let peng = rawPeng;
+    let displayTotalPendapatan = Number(s.total_pendapatan || 0);
+    let displayTotalPengurang = Number(s.total_pengurang || 0);
+
+    if (!hasBasicRow && upahHarianRows.length > 0 && basicFull > 0) {
+        const upahSum = upahHarianRows.reduce((sum, d) => sum + Number(d.nominal || 0), 0);
+        const potAbsensi = Math.max(0, basicFull - upahSum);
+        pend = [
+            { komponen: 'Basic', nominal: basicFull },
+            ...rawPend.filter((d) => !/^upah harian/i.test(String(d.komponen || ''))),
+        ];
+        peng = potAbsensi > 0
+            ? [...rawPeng, { komponen: 'Potongan Absensi', nominal: potAbsensi }]
+            : rawPeng;
+        displayTotalPendapatan = pend.reduce((sum, d) => sum + Number(d.nominal || 0), 0);
+        displayTotalPengurang = peng.reduce((sum, d) => sum + Number(d.nominal || 0), 0);
+    }
+
     const isKurang = Number(s.kurang_bayar_crew || 0) > 0;
     const terbayar = Number(s.kurang_bayar_terbayar || 0);
     const sisa = Math.max(0, Number(s.kurang_bayar_crew || 0) - terbayar);
@@ -873,7 +898,7 @@ function buildSettlementCardHtml(s, logoUrl, logoIconUrl, printedAt) {
                                 <tfoot>
                                     <tr>
                                         <td class="tot-lbl">Total Penerimaan</td>
-                                        <td class="num bold">${escapeHtml(formatAngka(s.total_pendapatan))}</td>
+                                        <td class="num bold">${escapeHtml(formatAngka(displayTotalPendapatan))}</td>
                                     </tr>
                                 </tfoot>
                             </table>
@@ -885,7 +910,7 @@ function buildSettlementCardHtml(s, logoUrl, logoIconUrl, printedAt) {
                                 <tfoot>
                                     <tr>
                                         <td class="tot-lbl">Total Potongan</td>
-                                        <td class="num bold">${escapeHtml(formatAngka(s.total_pengurang))}</td>
+                                        <td class="num bold">${escapeHtml(formatAngka(displayTotalPengurang))}</td>
                                     </tr>
                                 </tfoot>
                             </table>

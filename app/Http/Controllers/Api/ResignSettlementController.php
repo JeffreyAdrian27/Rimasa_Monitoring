@@ -421,28 +421,16 @@ class ResignSettlementController extends Controller
 
         $upahDibayarProyek = round($upahHarian * $hariKerjaProyek);
         $upahDibayarHo = round(($gajiPokok / 25) * $hariKerjaHo);
+        $basicFull = round($gajiPokok);
+        $potonganAbsensi = max(0.0, $basicFull - ($upahDibayarProyek + $upahDibayarHo));
 
-        $pendapatanItems = [];
-        if ($hariKerjaHo > 0 && $hariKerjaProyek === 0) {
-            $pendapatanItems[] = [
+        $pendapatanItems = [
+            [
                 'jenis' => 'pendapatan',
-                'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
-                'nominal' => $upahDibayarHo,
-            ];
-        } else {
-            $pendapatanItems[] = [
-                'jenis' => 'pendapatan',
-                'komponen' => "Upah Harian ({$hariKerjaProyek}/30 hr)",
-                'nominal' => $upahDibayarProyek,
-            ];
-            if ($hariKerjaHo > 0) {
-                $pendapatanItems[] = [
-                    'jenis' => 'pendapatan',
-                    'komponen' => "Upah Harian HO ({$hariKerjaHo}/25 hr)",
-                    'nominal' => $upahDibayarHo,
-                ];
-            }
-        }
+                'komponen' => 'Basic',
+                'nominal' => $basicFull,
+            ],
+        ];
 
         // Tunjangan Proyek per crew (nominal 1 bulan ÷ 30 × hari kerja sebelum resign)
         $tunjProyekBulanan = (float) ($crew->tunjangan_proyek ?? 0);
@@ -503,6 +491,14 @@ class ResignSettlementController extends Controller
             ['jenis' => 'pengurang', 'komponen' => 'BPJS Kesehatan', 'nominal' => $bpjsKes],
             ['jenis' => 'pengurang', 'komponen' => 'PPh', 'nominal' => $pph],
         ];
+
+        if ($potonganAbsensi > 0) {
+            $pengurangItems[] = [
+                'jenis' => 'pengurang',
+                'komponen' => 'Potongan Absensi',
+                'nominal' => $potonganAbsensi,
+            ];
+        }
 
         if ($totalMenitTerlambatHo > 0 && $gajiPokok > 0) {
             $potonganTerlambatHo = round($totalMenitTerlambatHo * ($gajiPokok / 25 / 480));
