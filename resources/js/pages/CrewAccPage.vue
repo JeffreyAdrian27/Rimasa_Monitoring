@@ -28,14 +28,26 @@
 
         <!-- Filter Bar -->
         <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="w-full sm:w-64">
-                <input
-                    v-model="filters.search"
-                    @input="debouncedLoad"
-                    type="text"
-                    placeholder="Cari PIN, NIK, nama, atau jabatan..."
-                    class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
-                />
+            <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <div class="w-full sm:w-56">
+                    <input
+                        v-model="filters.search"
+                        @input="debouncedLoad"
+                        type="text"
+                        placeholder="Cari PIN, NIK, atau nama..."
+                        class="w-full px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                    />
+                </div>
+                <div class="w-full sm:w-52">
+                    <SearchableSelect
+                        v-model="filters.jabatan_id"
+                        :options="jabatanOptions"
+                        placeholder="Semua Jabatan"
+                        :empty-value="0"
+                        compact
+                        @change="load"
+                    />
+                </div>
             </div>
 
             <div class="flex flex-wrap gap-1.5">
@@ -280,6 +292,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { CheckCircle2, Lock, RotateCcw } from 'lucide-vue-next';
+import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
 
@@ -297,10 +310,16 @@ function formatRupiah(val) {
 const filters = reactive({
     status: 'pending',
     search: '',
+    jabatan_id: 0,
 });
 
 const records = ref([]);
+const jabatanList = ref([]);
 const counts = reactive({ pending: 0, revision: 0, approved: 0, all: 0 });
+
+const jabatanOptions = computed(() =>
+    jabatanList.value.map((j) => ({ value: j.id, label: j.nama }))
+);
 const canViewSensitive = ref(false);
 const selectedIds = ref([]);
 const notice = ref('');
@@ -334,8 +353,10 @@ async function load() {
     selectedIds.value = [];
     const params = new URLSearchParams({ status: filters.status });
     if (filters.search.trim()) params.set('search', filters.search.trim());
+    if (filters.jabatan_id) params.set('jabatan_id', String(filters.jabatan_id));
     const res = await apiRequest(`/api/crews/acc-list?${params.toString()}`);
     records.value = res.records || [];
+    jabatanList.value = res.jabatan || [];
     Object.assign(counts, res.counts || { pending: 0, revision: 0, approved: 0, all: 0 });
     canViewSensitive.value = Boolean(res.can_view_sensitive);
 }

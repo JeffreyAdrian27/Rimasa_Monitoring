@@ -897,15 +897,19 @@ class CrewController extends Controller
         $canViewSensitive = $user->hasPagePermission('slip_gaji', 'view');
         $status = $request->string('status', 'pending')->toString();
         $search = trim($request->string('search', '')->toString());
+        $jabatanId = $request->integer('jabatan_id');
 
         $baseQuery = Crew::with(['jabatan', 'armada', 'proyekStatus', 'submittedUser:id,name', 'approvedUser:id,name']);
+
+        if ($jabatanId > 0) {
+            $baseQuery->where('jabatan_id', $jabatanId);
+        }
 
         if ($search !== '') {
             $baseQuery->where(function ($q) use ($search) {
                 $q->where('nama', 'like', "%{$search}%")
                     ->orWhere('pin', 'like', "%{$search}%")
-                    ->orWhere('nik', 'like', "%{$search}%")
-                    ->orWhereHas('jabatan', fn ($j) => $j->where('nama', 'like', "%{$search}%"));
+                    ->orWhere('nik', 'like', "%{$search}%");
             });
         }
 
@@ -988,6 +992,7 @@ class CrewController extends Controller
                 'approved' => $approvedCount,
                 'all' => $pendingCount + $revisionCount + $approvedCount,
             ],
+            'jabatan' => Jabatan::orderBy('nama')->get(['id', 'nama']),
             'can_view_sensitive' => $canViewSensitive,
         ]);
     }
