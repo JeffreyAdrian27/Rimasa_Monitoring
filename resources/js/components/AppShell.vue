@@ -750,7 +750,14 @@ const asuransiSubmenus = [
 
 const isAsuransiActive = computed(() => asuransiSubmenus.some((s) => s.route_path === route.path));
 
-const potonganItems = computed(() => groupedNav.value['Potongan'] || []);
+const potonganOrder = ['potongan_kasbon', 'potongan_klaim', 'potongan_bpjs'];
+const potonganItems = computed(() =>
+    (groupedNav.value['Potongan'] || []).slice().sort((a, b) => {
+        const ia = potonganOrder.indexOf(a.key);
+        const ib = potonganOrder.indexOf(b.key);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    })
+);
 
 const masterGroupKeys = ['Master Crew', 'Master Armada', 'Standalone', 'Master Tunjangan & Potongan'];
 const menuSearchQuery = computed(() => menuSearch.value.trim().toLowerCase());

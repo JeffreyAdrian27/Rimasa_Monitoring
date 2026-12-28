@@ -23,20 +23,21 @@ function getCsrfToken() {
 }
 
 export async function apiRequest(url, options = {}) {
-    startLoading();
+    const { silent = false, ...fetchOptions } = options;
+    if (!silent) startLoading();
     try {
-        const isFormData = options.body instanceof FormData;
+        const isFormData = fetchOptions.body instanceof FormData;
         const headers = {
             Accept: 'application/json',
             'X-Requested-With': 'XMLHttpRequest',
             'X-CSRF-TOKEN': getCsrfToken(),
             ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-            ...(options.headers || {}),
+            ...(fetchOptions.headers || {}),
         };
 
         const response = await fetch(url, {
             credentials: 'same-origin',
-            ...options,
+            ...fetchOptions,
             headers,
         });
 
@@ -59,7 +60,7 @@ export async function apiRequest(url, options = {}) {
 
         return data;
     } finally {
-        stopLoading();
+        if (!silent) stopLoading();
     }
 }
 

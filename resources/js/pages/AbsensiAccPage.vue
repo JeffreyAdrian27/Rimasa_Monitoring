@@ -195,6 +195,7 @@ import { CheckCircle2, Unlock, XCircle } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
+import { useAutoRefresh } from '@/composables/useAutoRefresh';
 
 function formatTanggalId(val) {
     if (!val) return '-';
@@ -242,15 +243,15 @@ function clearDates() {
     load();
 }
 
-async function load() {
-    selectedIds.value = [];
+async function load({ silent = false } = {}) {
+    if (!silent) selectedIds.value = [];
     const params = new URLSearchParams({
         armada_id: String(filters.armada_id || 0),
         status: filters.status,
     });
     if (filters.start_date) params.set('start_date', filters.start_date);
     if (filters.end_date) params.set('end_date', filters.end_date);
-    const res = await apiRequest(`/api/absensi/acc-list?${params.toString()}`);
+    const res = await apiRequest(`/api/absensi/acc-list?${params.toString()}`, { silent });
     records.value = res.records || [];
     armadaList.value = res.armada || [];
     Object.assign(counts, res.counts || { pending: 0, approved: 0, all: 0 });
@@ -307,4 +308,7 @@ async function rejectOrUnlock(r) {
 }
 
 onMounted(load);
+useAutoRefresh(load, {
+    pauseWhen: () => selectedIds.value.length > 0,
+});
 </script>

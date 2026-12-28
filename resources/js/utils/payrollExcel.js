@@ -336,7 +336,15 @@ function formatPeriodeRangeLabel(periode) {
 export async function exportRekapGajiXlsx(slipList, filename, subtitlePeriode = '', armadaTitle = '') {
     if (!slipList || !slipList.length) return;
 
-    const parsed = slipList.map(parseSlipRow);
+    const parsed = slipList.map(parseSlipRow).sort((a, b) => {
+        const armA = a.slip.crew?.armada ? a.slip.crew.armada.nama || a.slip.crew.armada.kode : 'ZZZ_HO';
+        const armB = b.slip.crew?.armada ? b.slip.crew.armada.nama || b.slip.crew.armada.kode : 'ZZZ_HO';
+        const cmpArm = String(armA).localeCompare(String(armB), 'id', { numeric: true, sensitivity: 'base' });
+        if (cmpArm !== 0) return cmpArm;
+        const pinA = String(a.slip.crew?.pin || '');
+        const pinB = String(b.slip.crew?.pin || '');
+        return pinA.localeCompare(pinB, undefined, { numeric: true, sensitivity: 'base' });
+    });
 
     let hasPengurangLain = false;
     let hasAbsensi = false;
@@ -1046,6 +1054,16 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
 export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Semua Bulan') {
     if (!items || !items.length) return;
 
+    const sortedItems = items.slice().sort((a, b) => {
+        const armA = a.crew?.armada ? a.crew.armada.nama || a.crew.armada.kode : 'ZZZ_HO';
+        const armB = b.crew?.armada ? b.crew.armada.nama || b.crew.armada.kode : 'ZZZ_HO';
+        const cmpArm = String(armA).localeCompare(String(armB), 'id', { numeric: true, sensitivity: 'base' });
+        if (cmpArm !== 0) return cmpArm;
+        const pinA = String(a.crew?.pin || '');
+        const pinB = String(b.crew?.pin || '');
+        return pinA.localeCompare(pinB, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
     const infoCols = [
         { header: 'No', key: 'no', width: 6, align: 'center', type: 'int' },
         { header: 'Periode', key: 'rentang', width: 32, minWidth: 32, align: 'center', type: 'text' },
@@ -1146,7 +1164,7 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
 
     const dataStartRow = 6;
 
-    items.forEach((um, idx) => {
+    sortedItems.forEach((um, idx) => {
         const rowNum = dataStartRow + idx;
         const armadaLabel = um.crew?.armada ? (um.crew.armada.nama || um.crew.armada.kode) : 'Rumah / HO';
         const fmtDmy = (v) => {
@@ -1563,6 +1581,14 @@ export async function exportResignSettlementXlsx(items, filename, subtitleInfo =
 export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'ALL SITE PROJECT', tanggalRef = '') {
     if (!items || !items.length) return;
 
+    const sortedItems = items.slice().sort((a, b) => {
+        const kapalA = a.nama_kapal && a.nama_kapal !== '-' ? a.nama_kapal : 'ZZZ';
+        const kapalB = b.nama_kapal && b.nama_kapal !== '-' ? b.nama_kapal : 'ZZZ';
+        const cmpKapal = String(kapalA).localeCompare(String(kapalB), 'id', { numeric: true, sensitivity: 'base' });
+        if (cmpKapal !== 0) return cmpKapal;
+        return String(a.pin || '').localeCompare(String(b.pin || ''), undefined, { numeric: true, sensitivity: 'base' });
+    });
+
     const formatTanggalId = (dateStr) => {
         if (!dateStr) return '-';
         const m = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -1573,23 +1599,25 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     const allCols = [
         { header: 'NO', key: 'no', width: 6, align: 'center', type: 'int' },
         { header: 'PIN', key: 'pin', width: 12, align: 'center', type: 'text' },
-        { header: 'Nama Lengkap', key: 'nama', width: 28, align: 'left', type: 'text' },
+        { header: 'Nama Lengkap', key: 'nama', width: 30, minWidth: 28, align: 'left', type: 'text' },
         { header: 'Jabatan', key: 'jabatan', width: 22, align: 'left', type: 'text' },
         { header: 'Nama Kapal', key: 'nama_kapal', width: 18, align: 'left', type: 'text' },
         { header: 'Tgl Join', key: 'tgl_join', width: 15, align: 'center', type: 'text' },
-        { header: 'Jatuh Tempo Cuti', key: 'jatuh_tempo_cuti', width: 15, align: 'center', type: 'text' },
-        { header: 'Jatuh Tempo Cuti Terakhir', key: 'jatuh_tempo_cuti_terakhir', width: 16, align: 'center', type: 'text' },
-        { header: 'Lama Layar (Bulan)', key: 'lama_layar', width: 14, align: 'center', type: 'text' },
+        { header: 'Jatuh Tempo Cuti', key: 'jatuh_tempo_cuti', width: 16, align: 'center', type: 'text' },
+        { header: 'Jatuh Tempo Cuti Terakhir', key: 'jatuh_tempo_cuti_terakhir', width: 17, align: 'center', type: 'text' },
+        { header: 'Lama Layar\n(Bulan)', key: 'lama_layar', width: 14, align: 'center', type: 'text' },
+        { header: 'Lama Standby', key: 'lama_standby', width: 15, align: 'center', type: 'text' },
         { header: 'Hak Cuti', key: 'hak_cuti', width: 11, align: 'center', type: 'int', inGroup: true },
         { header: 'Extra Cuti', key: 'extra_cuti_hari', width: 11, align: 'center', type: 'int', inGroup: true },
-        { header: 'Total', key: 'total_cuti', width: 10, align: 'center', type: 'int' },
+        { header: 'Total\n(A)', key: 'total_cuti', width: 11, align: 'center', type: 'int' },
         { header: 'Upah Basic', key: 'upah_basic', width: 18, align: 'right', type: 'currency', sumGrandTotal: true },
-        { header: 'Upah Harian', key: 'upah_harian', width: 16, align: 'right', type: 'currency', skipGrandTotal: true },
-        { header: 'Extra Cuti', key: 'extra_cuti_nominal', width: 17, align: 'right', type: 'currency', sumGrandTotal: true },
-        { header: 'Cuti yang Diuangkan', key: 'cuti_diuangkan', width: 20, align: 'right', type: 'currency', isTotal: true, sumGrandTotal: true },
+        { header: 'Upah Harian\n(B)', key: 'upah_harian', width: 16, align: 'right', type: 'currency', skipGrandTotal: true },
+        { header: 'Cuti yang\nDiuangkan\n(BxA)', key: 'cuti_diuangkan_bxa', width: 19, align: 'right', type: 'currency', isBold: true, sumGrandTotal: true },
+        { header: 'Extra Cuti\n(C)', key: 'extra_cuti_nominal', width: 17, align: 'right', type: 'currency', sumGrandTotal: true },
+        { header: 'Total\nTransfer\n(BxA)+(C)', key: 'total_transfer', width: 20, align: 'right', type: 'currency', isTotal: true, sumGrandTotal: true },
         { header: 'No Rekening', key: 'no_rekening', width: 22, align: 'left', type: 'text' },
         { header: 'Bank', key: 'bank', width: 13, align: 'center', type: 'text' },
-        { header: 'Nama Rekening', key: 'nama_rekening', width: 28, align: 'left', type: 'text' },
+        { header: 'Nama Rekening', key: 'nama_rekening', width: 30, minWidth: 28, align: 'left', type: 'text' },
     ];
 
     const totalColCount = allCols.length;
@@ -1598,6 +1626,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     const totalCutiColNum = allCols.findIndex((c) => c.key === 'total_cuti') + 1;
     const basicColNum = allCols.findIndex((c) => c.key === 'upah_basic') + 1;
     const harianColNum = allCols.findIndex((c) => c.key === 'upah_harian') + 1;
+    const cutiBxaColNum = allCols.findIndex((c) => c.key === 'cuti_diuangkan_bxa') + 1;
     const extraNomColNum = allCols.findIndex((c) => c.key === 'extra_cuti_nominal') + 1;
 
     const hakL = colLetter(hakCutiColNum);
@@ -1605,6 +1634,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     const totalCutiL = colLetter(totalCutiColNum);
     const basicL = colLetter(basicColNum);
     const harianL = colLetter(harianColNum);
+    const cutiBxaL = colLetter(cutiBxaColNum);
     const extraNomL = colLetter(extraNomColNum);
 
     const wb = new ExcelJS.Workbook();
@@ -1652,8 +1682,8 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
     ws.getRow(4).height = 8;
 
     // Row 5 & Row 6: Two-row header (Hak Cuti per 6 bulan merged horizontally; all others merged vertically)
-    ws.getRow(5).height = 30;
-    ws.getRow(6).height = 30;
+    ws.getRow(5).height = 38;
+    ws.getRow(6).height = 28;
 
     ws.mergeCells(5, hakCutiColNum, 5, extraHariColNum);
     const grpCell = ws.getCell(5, hakCutiColNum);
@@ -1684,15 +1714,17 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
 
     const dataStartRow = 7;
 
-    items.forEach((item, idx) => {
+    sortedItems.forEach((item, idx) => {
         const rowNum = dataStartRow + idx;
         const hak = Number(item.hak_cuti ?? 6);
         const extraHari = Number(item.extra_cuti_hari ?? 0);
         const totalHari = hak + extraHari;
         const basicVal = Number(item.upah_basic || 0);
         const harianVal = basicVal / 30;
+        const cutiBxaVal = Math.round(harianVal * totalHari);
         const extraNom = Number(item.extra_cuti_nominal || 0);
-        const diuangkanVal = Math.round(totalHari * harianVal + extraNom);
+        const totalTransferVal = cutiBxaVal + extraNom;
+        const standbyHari = Number(item.lama_standby_hari || 0);
 
         const excelRow = ws.addRow({
             no: idx + 1,
@@ -1708,6 +1740,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
                     ? formatTanggalId(item.jatuh_tempo_cuti_terakhir)
                     : '-',
             lama_layar: `${Number(item.lama_layar_bulan || 0)} Bulan`,
+            lama_standby: `${standbyHari} Hari`,
             hak_cuti: hak,
             extra_cuti_hari: extraHari,
             total_cuti: {
@@ -1719,21 +1752,25 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
                 formula: `${basicL}${rowNum}/30`,
                 result: harianVal,
             },
+            cuti_diuangkan_bxa: {
+                formula: `ROUND(${harianL}${rowNum}*${totalCutiL}${rowNum},0)`,
+                result: cutiBxaVal,
+            },
             extra_cuti_nominal: extraNom,
-            cuti_diuangkan: {
-                formula: `ROUND(${totalCutiL}${rowNum}*${harianL}${rowNum}+${extraNomL}${rowNum},0)`,
-                result: diuangkanVal,
+            total_transfer: {
+                formula: `${cutiBxaL}${rowNum}+${extraNomL}${rowNum}`,
+                result: totalTransferVal,
             },
             no_rekening: String(item.no_rekening || '-'),
             bank: item.nama_bank || '-',
             nama_rekening: item.nama_pemilik_rekening || item.nama || '-',
         });
-        excelRow.height = 26;
+        excelRow.height = 32;
 
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
             cell.border = THIN_BORDER;
-            const bold = Boolean(col.key === 'nama' || col.key === 'total_cuti' || col.isTotal);
+            const bold = Boolean(col.key === 'nama' || col.key === 'total_cuti' || col.isBold || col.isTotal);
             cell.font = { name: FONT_NAME, size: TABLE_FONT_SIZE, bold, color: { argb: BLACK } };
             cell.alignment = { vertical: 'middle', horizontal: col.align || 'left', wrapText: col.type === 'text' };
             if (col.type === 'currency') cell.numFmt = CURRENCY_FMT;
@@ -1741,7 +1778,7 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
         });
     });
 
-    const dataEndRow = dataStartRow + items.length - 1;
+    const dataEndRow = dataStartRow + sortedItems.length - 1;
     const totalRowNum = dataEndRow + 1;
     const totalRow = ws.getRow(totalRowNum);
     totalRow.height = 30;
@@ -1789,6 +1826,14 @@ export async function exportCutiDiuangkanXlsx(items, filename, lokasiLabel = 'AL
 
 export async function exportMasterCrewXlsx(crewList, filename = 'master-data-crew.xlsx', includeSensitive = false) {
     if (!crewList || !crewList.length) return;
+
+    const sortedCrews = crewList.slice().sort((a, b) => {
+        const armA = a.armada_nama || a.armada_kode || 'ZZZ_HO';
+        const armB = b.armada_nama || b.armada_kode || 'ZZZ_HO';
+        const cmpArm = String(armA).localeCompare(String(armB), 'id', { numeric: true, sensitivity: 'base' });
+        if (cmpArm !== 0) return cmpArm;
+        return String(a.pin || '').localeCompare(String(b.pin || ''), undefined, { numeric: true, sensitivity: 'base' });
+    });
 
     const formatTanggalId = (dateStr) => {
         if (!dateStr) return '-';
@@ -1887,7 +1932,7 @@ export async function exportMasterCrewXlsx(crewList, filename = 'master-data-cre
 
     const dataStartRow = 5;
 
-    crewList.forEach((c, idx) => {
+    sortedCrews.forEach((c, idx) => {
         const statusText = c.is_active
             ? 'Aktif'
             : c.tgl_resign

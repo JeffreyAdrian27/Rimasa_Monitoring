@@ -295,6 +295,7 @@ import { CheckCircle2, Lock, RotateCcw } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
+import { useAutoRefresh } from '@/composables/useAutoRefresh';
 
 function formatTanggalId(val) {
     if (!val) return '-';
@@ -349,12 +350,12 @@ function debouncedLoad() {
     searchTimer = setTimeout(() => load(), 300);
 }
 
-async function load() {
-    selectedIds.value = [];
+async function load({ silent = false } = {}) {
+    if (!silent) selectedIds.value = [];
     const params = new URLSearchParams({ status: filters.status });
     if (filters.search.trim()) params.set('search', filters.search.trim());
     if (filters.jabatan_id) params.set('jabatan_id', String(filters.jabatan_id));
-    const res = await apiRequest(`/api/crews/acc-list?${params.toString()}`);
+    const res = await apiRequest(`/api/crews/acc-list?${params.toString()}`, { silent });
     records.value = res.records || [];
     jabatanList.value = res.jabatan || [];
     Object.assign(counts, res.counts || { pending: 0, revision: 0, approved: 0, all: 0 });
@@ -428,4 +429,7 @@ onBeforeUnmount(() => {
 });
 
 onMounted(load);
+useAutoRefresh(load, {
+    pauseWhen: () => Boolean(processing.value || detailCrew.value || reviseTarget.value || selectedIds.value.length > 0),
+});
 </script>

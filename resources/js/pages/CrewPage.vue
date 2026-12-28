@@ -1877,6 +1877,7 @@ import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
+import { useAutoRefresh } from '@/composables/useAutoRefresh';
 
 const props = defineProps({
     section: { type: String, default: 'crew' },
@@ -2692,8 +2693,8 @@ function switchTab(k) {
     errorMsg.value = '';
 }
 
-async function load() {
-    const res = await apiRequest('/api/crews');
+async function load({ silent = false } = {}) {
+    const res = await apiRequest('/api/crews', { silent });
     crews.value = res.crews;
     canViewSensitive.value = res.can_view_sensitive;
     canApproveCrew.value = Boolean(res.can_approve_crew);
@@ -2999,4 +3000,17 @@ async function deleteLokasi(l) {
 }
 
 onMounted(load);
+useAutoRefresh(load, {
+    pauseWhen: () =>
+        Boolean(
+            editingCrewId.value ||
+                editingArmadaId.value ||
+                editingProyekId.value ||
+                editingLokasiId.value ||
+                importModalOpen.value ||
+                leaveModalOpen.value ||
+                jabatanRulesModalOpen.value ||
+                resignModalCrew.value
+        ),
+});
 </script>

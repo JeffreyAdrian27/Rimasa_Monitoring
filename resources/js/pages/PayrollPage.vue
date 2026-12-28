@@ -2415,6 +2415,7 @@ import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 import { authStore } from '@/stores/auth';
+import { useAutoRefresh } from '@/composables/useAutoRefresh';
 
 const props = defineProps({
     section: { type: String, default: 'slip' },
@@ -3449,14 +3450,14 @@ function cancelEditBpjs() {
     editingBpjsCrewName.value = '';
 }
 
-async function load() {
+async function load({ silent = false } = {}) {
     const q = selectedPeriodeId.value ? `?periode_id=${selectedPeriodeId.value}` : '';
-    const res = await apiRequest(`/api/payroll${q}`);
+    const res = await apiRequest(`/api/payroll${q}`, { silent });
     periodes.value = res.periodes || [];
     if (!selectedPeriodeId.value && res.active_periode_id) {
         selectedPeriodeId.value = res.active_periode_id;
     }
-    syncUangMakanDays();
+    if (!silent) syncUangMakanDays();
     slips.value = res.slips || [];
     kasbonList.value = res.kasbon || [];
     claimList.value = res.claim || [];
@@ -3472,8 +3473,25 @@ async function load() {
     if (!selectedCrewSetting.value && crewSettings.value.length > 0) {
         selectCrewSetting(crewSettings.value[0]);
     } else if (selectedCrewSetting.value) {
-        const refreshed = crewSettings.value.find((x) => x.id === selectedCrewSetting.value.id);
-        if (refreshed) selectCrewSetting(refreshed);
+        const prev = selectedCrewSetting.value;
+        const refreshed = crewSettings.value.find((x) => x.id === prev.id);
+        if (refreshed) {
+            if (!silent) {
+                selectCrewSetting(refreshed);
+            } else {
+                const statusChanged =
+                    prev.tunjangan_approval_status !== refreshed.tunjangan_approval_status ||
+                    prev.tunjangan_approval_note !== refreshed.tunjangan_approval_note ||
+                    Number(prev.tunjangan_proyek || 0) !== Number(refreshed.tunjangan_proyek || 0) ||
+                    Number(prev.tunjangan_opr || 0) !== Number(refreshed.tunjangan_opr || 0) ||
+                    JSON.stringify(prev.tunjangan_tambahan || []) !== JSON.stringify(refreshed.tunjangan_tambahan || []);
+                if (statusChanged) {
+                    selectCrewSetting(refreshed);
+                } else {
+                    selectedCrewSetting.value = refreshed;
+                }
+            }
+        }
     }
 }
 
@@ -4140,4 +4158,16 @@ function printAllSlips() {
 }
 
 onMounted(load);
+useAutoRefresh(load, {
+    pauseWhen: () =>
+        Boolean(
+            importTunjOpen.value ||
+                selectedSlip.value ||
+                editingPeriodeId.value ||
+                editingKasbonId.value ||
+                editingClaimId.value ||
+                editingUangMakanId.value ||
+                selectedRekapSlipIds.value.length > 0
+        ),
+});
 </script>

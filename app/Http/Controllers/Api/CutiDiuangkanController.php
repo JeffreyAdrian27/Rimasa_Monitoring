@@ -42,6 +42,17 @@ class CutiDiuangkanController extends Controller
             ->orderByDesc('id')
             ->get()
             ->map(function (CutiDiuangkan $s) {
+                $standbyHari = 0;
+                if ($s->crew_id && $s->tgl_join) {
+                    $endStandby = $s->tanggal_pengajuan?->toDateString() ?? Carbon::today()->toDateString();
+                    $standbyHari = AbsensiHarian::where('crew_id', $s->crew_id)
+                        ->where('status_kehadiran', 'standby')
+                        ->where('is_approved', true)
+                        ->whereDate('tanggal', '>=', $s->tgl_join->toDateString())
+                        ->whereDate('tanggal', '<=', $endStandby)
+                        ->count();
+                }
+
                 return [
                     'id' => $s->id,
                     'tanggal_pengajuan' => $s->tanggal_pengajuan?->toDateString(),
@@ -56,6 +67,7 @@ class CutiDiuangkanController extends Controller
                     'jatuh_tempo_cuti' => $s->jatuh_tempo_cuti?->toDateString(),
                     'jatuh_tempo_cuti_terakhir' => $s->jatuh_tempo_cuti_terakhir?->toDateString(),
                     'lama_layar_bulan' => (int) $s->lama_layar_bulan,
+                    'lama_standby_hari' => $standbyHari,
                     'hak_cuti' => (int) $s->hak_cuti,
                     'extra_cuti_hari' => (int) $s->extra_cuti_hari,
                     'total_cuti' => (int) $s->total_cuti,
@@ -294,6 +306,16 @@ class CutiDiuangkanController extends Controller
             ? round(($totalHariCuti * $upahHarian) + $extraCutiNominal)
             : 0.0;
 
+        $lamaStandbyHari = 0;
+        if ($tglJoin) {
+            $lamaStandbyHari = AbsensiHarian::where('crew_id', $crew->id)
+                ->where('status_kehadiran', 'standby')
+                ->where('is_approved', true)
+                ->whereDate('tanggal', '>=', $tglJoin->toDateString())
+                ->whereDate('tanggal', '<=', $refDate->toDateString())
+                ->count();
+        }
+
         return [
             'crew_id' => $crew->id,
             'pin' => $crew->pin,
@@ -307,6 +329,7 @@ class CutiDiuangkanController extends Controller
             'jatuh_tempo_cuti' => $jatuhTempoCuti,
             'jatuh_tempo_cuti_terakhir' => $jatuhTempoCutiTerakhir,
             'lama_layar_bulan' => $lamaLayarBulan,
+            'lama_standby_hari' => $lamaStandbyHari,
             'hak_cuti' => $hakCuti,
             'extra_cuti_hari' => $extraCutiHari,
             'extra_cuti_aturan' => $extraCutiAturan,

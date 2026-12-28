@@ -258,6 +258,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
+import { useAutoRefresh } from '@/composables/useAutoRefresh';
 
 const today = new Date();
 const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -454,8 +455,8 @@ function syncFormArmadaFromLokasi() {
     form.armada_id = matchedArmada ? matchedArmada.id : null;
 }
 
-async function load() {
-    const res = await apiRequest(`/api/absensi?tanggal=${tanggal.value}`);
+async function load({ silent = false } = {}) {
+    const res = await apiRequest(`/api/absensi?tanggal=${tanggal.value}`, { silent });
     armadaList.value = res.armada || [];
     proyekList.value = res.proyek_status || [];
     lokasiMaster.value = res.lokasi_master || [];
@@ -544,4 +545,7 @@ async function submitAbsensi() {
 }
 
 onMounted(load);
+useAutoRefresh(load, {
+    pauseWhen: () => Boolean(saving.value || formTouched.value || selectedCrewIds.value.length > 0),
+});
 </script>

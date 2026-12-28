@@ -274,6 +274,7 @@ import { CheckCircle2, Lock, RotateCcw } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';
+import { useAutoRefresh } from '@/composables/useAutoRefresh';
 
 function formatRupiah(val) {
     return 'Rp ' + Math.round(Number(val || 0)).toLocaleString('id-ID');
@@ -322,12 +323,12 @@ function debouncedLoad() {
     searchTimer = setTimeout(() => load(), 300);
 }
 
-async function load() {
-    selectedIds.value = [];
+async function load({ silent = false } = {}) {
+    if (!silent) selectedIds.value = [];
     const params = new URLSearchParams({ status: filters.status });
     if (filters.search.trim()) params.set('search', filters.search.trim());
     if (filters.armada_id) params.set('armada_id', String(filters.armada_id));
-    const res = await apiRequest(`/api/payroll/tunjangan/acc-list?${params.toString()}`);
+    const res = await apiRequest(`/api/payroll/tunjangan/acc-list?${params.toString()}`, { silent });
     records.value = res.records || [];
     armadaList.value = res.armada || [];
     Object.assign(counts, res.counts || { pending: 0, revision: 0, approved: 0, all: 0 });
@@ -400,4 +401,7 @@ onBeforeUnmount(() => {
 });
 
 onMounted(load);
+useAutoRefresh(load, {
+    pauseWhen: () => Boolean(processing.value || reviseTarget.value || selectedIds.value.length > 0),
+});
 </script>
