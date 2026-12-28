@@ -372,9 +372,18 @@ class AsuransiController extends Controller
             'file_original_name' => $stored['original_name'],
         ]);
 
-        AuditLog::record('upload_polis_file', 'asuransi', 'PolisAsuransi', (string) $polis->id, null, ['original_name' => $polis->file_original_name]);
+        AuditLog::record('upload_polis_file', 'asuransi', 'PolisAsuransi', (string) $polis->id, null, [
+            'original_name' => $polis->file_original_name,
+            'size_bytes' => $stored['size'],
+        ]);
 
-        return response()->json(['message' => 'Softcopy polis tersimpan permanen di database.']);
+        $sizeMb = number_format($stored['size'] / 1048576, 2);
+        $origMb = number_format($stored['original_size'] / 1048576, 2);
+        $msg = $stored['size'] < $stored['original_size']
+            ? "Softcopy polis dikompres ({$origMb} MB → {$sizeMb} MB) dan tersimpan permanen di database."
+            : "Softcopy polis ({$sizeMb} MB) tersimpan permanen di database.";
+
+        return response()->json(['message' => $msg]);
     }
 
     public function downloadPolisFile(PolisAsuransi $polis): Response

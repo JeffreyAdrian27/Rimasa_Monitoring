@@ -535,9 +535,52 @@ class DokumenController extends Controller
             'file_original_name' => $stored['original_name'],
         ]);
 
-        AuditLog::record('upload_dokumen_file', 'dokumen', 'DokumenArmada', (string) $dokumen->id, null, ['original_name' => $dokumen->file_original_name]);
+        AuditLog::record('upload_dokumen_file', 'dokumen', 'DokumenArmada', (string) $dokumen->id, null, [
+            'original_name' => $dokumen->file_original_name,
+            'size_bytes' => $stored['size'],
+        ]);
 
-        return response()->json(['message' => 'File scan dokumen tersimpan permanen di database.']);
+        $sizeMb = number_format($stored['size'] / 1048576, 2);
+        $origMb = number_format($stored['original_size'] / 1048576, 2);
+        $msg = $stored['size'] < $stored['original_size']
+            ? "File scan dokumen dikompres ({$origMb} MB → {$sizeMb} MB) dan tersimpan permanen di database."
+            : "File scan dokumen ({$sizeMb} MB) tersimpan permanen di database.";
+
+        return response()->json(['message' => $msg]);
+    }
+
+    public function compressStoredFiles(): JsonResponse
+    {
+        $stats = StoredFile::compressAllExisting();
+
+        AuditLog::record('compress_stored_files', 'dokumen', 'StoredFile', 'bulk', null, $stats);
+
+        $beforeMb = number_format($stats['before_bytes'] / 1048576, 2);
+        $afterMb = number_format($stats['after_bytes'] / 1048576, 2);
+        $savedMb = number_format($stats['saved_bytes'] / 1048576, 2);
+
+        if ($stats['processed'] === 0) {
+            return response()->json([
+                'message' => 'Belum ada file tersimpan di database untuk dikompres.',
+                'stats' => $stats,
+            ]);
+        }
+
+        if ($stats['compressed'] === 0) {
+            $extra = ! $stats['gs_available']
+                ? ' (Ghostscript tidak terpasang di lingkungan lokal Windows ini; kompresi PDF otomatis aktif di server Render/Linux.)'
+                : '';
+
+            return response()->json([
+                'message' => "Diperiksa {$stats['processed']} file ({$beforeMb} MB). Semua file sudah optimal.{$extra}",
+                'stats' => $stats,
+            ]);
+        }
+
+        return response()->json([
+            'message' => "Kompresi selesai: {$stats['compressed']} dari {$stats['processed']} file berhasil diperkecil ({$beforeMb} MB → {$afterMb} MB, hemat {$savedMb} MB).",
+            'stats' => $stats,
+        ]);
     }
 
     public function downloadFile(DokumenArmada $dokumen): Response

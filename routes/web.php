@@ -193,6 +193,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_dokumen,view');
     Route::get('/dokumen/export-csv', [DokumenController::class, 'exportCsv'])
         ->middleware('permission:master_dokumen,view');
+    Route::post('/dokumen/compress-files', [DokumenController::class, 'compressStoredFiles'])
+        ->middleware('permission:master_dokumen,edit');
     Route::post('/dokumen', [DokumenController::class, 'store'])
         ->middleware('permission:master_dokumen,create');
     Route::post('/dokumen/jenis', [DokumenController::class, 'storeJenisDokumen'])

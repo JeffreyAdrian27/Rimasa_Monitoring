@@ -63,6 +63,16 @@
                 <p class="text-xs text-slate-500">{{ currentTabMeta.desc }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                <button
+                    v-if="authStore.can('master_dokumen', 'edit')"
+                    type="button"
+                    :disabled="compressingFiles"
+                    @click="compressAllUploadedFiles"
+                    title="Kompres semua file PDF & gambar yang sudah tersimpan di database agar hemat penyimpanan"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-50 text-amber-800 text-xs font-semibold cursor-pointer"
+                >
+                    {{ compressingFiles ? 'Mengompres...' : 'Kompres File' }}
+                </button>
                 <a
                     :href="exportCsvUrl"
                     class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
@@ -1185,6 +1195,22 @@ const summary = reactive({ total_aktif: 0, valid: 0, expiring_soon: 0, expired: 
 
 const notice = ref('');
 const errorMsg = ref('');
+const compressingFiles = ref(false);
+
+async function compressAllUploadedFiles() {
+    if (!window.confirm('Kompres semua file PDF & gambar yang sudah tersimpan di database? Proses ini aman dan hanya mengganti file jika ukurannya berhasil diperkecil.')) return;
+    notice.value = '';
+    errorMsg.value = '';
+    compressingFiles.value = true;
+    try {
+        const res = await apiRequest('/api/dokumen/compress-files', { method: 'POST' });
+        notice.value = res.message;
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal mengompres file.';
+    } finally {
+        compressingFiles.value = false;
+    }
+}
 const filterArmadaId = ref(0);
 const checklistArmadaFilter = ref(0);
 const checklistCertSearch = ref('');
