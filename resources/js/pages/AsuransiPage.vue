@@ -138,6 +138,7 @@
                                 <th class="px-3.5 py-2.5">Aset & Unit Sejenis</th>
                                 <th class="px-3.5 py-2.5">Coverage</th>
                                 <th class="px-3.5 py-2.5">No Polis · Asuransi / Agen</th>
+                                <th class="px-3.5 py-2.5">QS</th>
                                 <th class="px-3.5 py-2.5 text-right">Nilai</th>
                                 <th class="px-3.5 py-2.5">Masa Berlaku</th>
                                 <th class="px-3.5 py-2.5">Softcopy</th>
@@ -190,6 +191,9 @@
                                     <div v-if="p.status_polis === 'dibatalkan' && p.alasan_batal" class="text-[10px] text-rose-700 mt-0.5">
                                         Alasan batal: {{ p.alasan_batal }}
                                     </div>
+                                </td>
+                                <td class="px-3.5 py-2.5 whitespace-nowrap">
+                                    <span class="font-medium text-slate-700">{{ p.qs || '-' }}</span>
                                 </td>
                                 <td class="px-3.5 py-2.5 text-right tabular-nums whitespace-nowrap">
                                     <template v-if="p.status_polis === 'not_covered'">
@@ -830,6 +834,10 @@
                             <input v-model="polisForm.no_polis" placeholder="mis. POL-CPM-K19-2026" class="w-full px-3 h-[34px] rounded-lg border border-slate-300 font-mono" />
                         </div>
                         <div>
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">QS</label>
+                            <input v-model="polisForm.qs" placeholder="Masukkan QS..." class="w-full px-3 h-[34px] rounded-lg border border-slate-300" />
+                        </div>
+                        <div class="sm:col-span-2">
                             <label class="block text-[11px] font-medium text-slate-600 mb-1">Nilai (Rp)</label>
                             <input v-model.number="polisForm.nilai_pertanggungan" type="number" min="0" placeholder="0" class="w-full px-3 h-[34px] rounded-lg border border-slate-300 tabular-nums" />
                         </div>
@@ -1828,6 +1836,7 @@ function resetPolisForm() {
         perusahaan_asuransi_id: '',
         agen_asuransi_id: '',
         no_polis: '',
+        qs: '',
         nilai_pertanggungan: 0,
         nilai_premi: 0,
         berlaku_on: '',
@@ -1972,6 +1981,7 @@ function openEditPolis(p) {
         perusahaan_asuransi_id: p.perusahaan_asuransi_id || '',
         agen_asuransi_id: p.agen_asuransi_id || '',
         no_polis: p.no_polis || '',
+        qs: p.qs || '',
         nilai_pertanggungan: Number(p.nilai_pertanggungan || 0),
         nilai_premi: Number(p.nilai_premi || 0),
         berlaku_on: p.berlaku_on || '',

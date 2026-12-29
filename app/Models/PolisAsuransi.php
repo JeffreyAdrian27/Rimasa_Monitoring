@@ -22,6 +22,7 @@ class PolisAsuransi extends Model
         'perusahaan_asuransi_id',
         'agen_asuransi_id',
         'no_polis',
+        'qs',
         'nilai_pertanggungan',
         'nilai_premi',
         'berlaku_on',
