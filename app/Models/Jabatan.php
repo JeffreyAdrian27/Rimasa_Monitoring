@@ -24,6 +24,27 @@ class Jabatan extends Model
         );
     }
 
+    public const EXCLUDED_EXTRA_CUTI_DIUANGKAN = [
+        'ADMINISTRASI UMUM',
+        'CREWING STAFF',
+        'DOCUMENT CONTROL',
+        'MARKETING ENGGINEER',
+        'MARKETING ENGINEER',
+        'SITE ENGINEER',
+        'SITE ENGINEER MANAGER',
+        'SITE MANAGER',
+        'SPV COST CONTROL',
+        'STAFF ACCOUNTING & TAX',
+        'STAFF MINERA',
+    ];
+
+    public static function isExcludedFromExtraCutiDiuangkan(?string $nama): bool
+    {
+        $normalized = mb_strtoupper(preg_replace('/\s+/', ' ', trim((string) $nama)), 'UTF-8');
+
+        return in_array($normalized, self::EXCLUDED_EXTRA_CUTI_DIUANGKAN, true);
+    }
+
     /**
      * Aturan Hak Cuti Diuangkan per 6 bulan berdasarkan Lampiran Cuti TB & Tongkang.
      *
@@ -32,6 +53,17 @@ class Jabatan extends Model
     public function cutiDiuangkanRule(): array
     {
         $name = mb_strtoupper(trim((string) $this->nama), 'UTF-8');
+
+        if (self::isExcludedFromExtraCutiDiuangkan($name)) {
+            return [
+                'hak_cuti' => 6,
+                'extra_cuti_hari' => 0,
+                'default_extra_cuti_hari' => 0,
+                'total_cuti' => 6,
+                'extra_cuti_nominal' => 0.0,
+                'default_extra_cuti_nominal' => 0.0,
+            ];
+        }
 
         // Tier 1: Extra 2 hari + Rp 2.000.000 (Nakhoda, KKM, Barge Master, Operator Crane)
         if (

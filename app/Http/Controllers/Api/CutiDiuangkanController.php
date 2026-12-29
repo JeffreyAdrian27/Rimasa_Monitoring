@@ -87,11 +87,15 @@ class CutiDiuangkanController extends Controller
             ->orderBy('nama')
             ->get(['id', 'kode', 'nama']);
 
-        $jabatanRules = Jabatan::orderBy('nama')->get()->map(fn (Jabatan $j) => [
-            'id' => $j->id,
-            'nama' => $j->nama,
-            ...$j->cutiDiuangkanRule(),
-        ])->values();
+        $jabatanRules = Jabatan::orderBy('nama')
+            ->get()
+            ->reject(fn (Jabatan $j) => Jabatan::isExcludedFromExtraCutiDiuangkan($j->nama))
+            ->map(fn (Jabatan $j) => [
+                'id' => $j->id,
+                'nama' => $j->nama,
+                ...$j->cutiDiuangkanRule(),
+            ])
+            ->values();
 
         return response()->json([
             'tanggal_ref' => $refDate->toDateString(),
