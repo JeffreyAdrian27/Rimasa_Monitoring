@@ -1289,13 +1289,14 @@ export async function exportUangMakanXlsx(
     const dataStartRow = 6;
     const dataEndRow = dataStartRow + sortedItems.length - 1;
 
-    // Precompute total pooled uang makan from all non-recipient crews when split mode is active
+    // Precompute total pooled uang makan (tarif - splitPerHari) * hari from all non-recipient crews
     let totalTitipanPool = 0;
     const nonRecipientRowNums = [];
     if (isSplitTransfer) {
         sortedItems.forEach((um, idx) => {
             if (Number(um.crew_id) !== recipientCrewId) {
-                totalTitipanPool += Number(um.total || 0);
+                const sisaTarif = Math.max(0, Number(um.tarif || 0) - splitPerHari);
+                totalTitipanPool += Math.round(sisaTarif * Number(um.jumlah_hari || 0));
                 nonRecipientRowNums.push(dataStartRow + idx);
             }
         });
@@ -1312,6 +1313,14 @@ export async function exportUangMakanXlsx(
             ? (transferRecipient.nama_pemilik_rekening || transferRecipient.nama || '-')
             : (um.crew?.nama_pemilik_rekening || um.crew?.nama || '-');
 
+        const isNonRecipientSplit = isSplitTransfer && Number(um.crew_id) !== recipientCrewId;
+        const displayTarif = isNonRecipientSplit
+            ? Math.max(0, Number(um.tarif || 0) - splitPerHari)
+            : Number(um.tarif || 0);
+        const displayTotal = isNonRecipientSplit
+            ? Math.round(displayTarif * Number(um.jumlah_hari || 0))
+            : Number(um.total || 0);
+
         const rowObj = {
             no: idx + 1,
             rentang: um.rentang,
@@ -1324,23 +1333,24 @@ export async function exportUangMakanXlsx(
             atas_nama: atasNamaVal,
             jenis: um.jenis === 'laut' ? 'Laut' : 'Darat',
             lokasi: um.lokasi,
-            tarif: Number(um.tarif || 0),
+            tarif: displayTarif,
             hari: Number(um.jumlah_hari || 0),
-            total: um.sameTarif
+            total: um.sameTarif || isNonRecipientSplit
                 ? {
                       formula: `${tarifColL}${rowNum}*${hariColL}${rowNum}`,
-                      result: Number(um.total || 0),
+                      result: displayTotal,
                   }
-                : Number(um.total || 0),
+                : displayTotal,
             keterangan: um.keterangan || '-',
         };
 
         if (isSplitTransfer) {
-            if (Number(um.crew_id) !== recipientCrewId) {
-                const crewTransferAmt = Math.round(splitPerHari * Number(um.jumlah_hari || 0));
+            if (isNonRecipientSplit) {
+                const effCashPerHari = Math.min(Number(um.tarif || 0), splitPerHari);
+                const crewTransferAmt = Math.round(effCashPerHari * Number(um.jumlah_hari || 0));
                 rowObj.titipan = '';
                 rowObj.total_transfer = {
-                    formula: `${splitPerHari}*${hariColL}${rowNum}`,
+                    formula: `${effCashPerHari}*${hariColL}${rowNum}`,
                     result: crewTransferAmt,
                 };
             } else if (idx === recipientPrimaryIdx) {
@@ -1353,13 +1363,13 @@ export async function exportUangMakanXlsx(
                     : 0;
                 rowObj.total_transfer = {
                     formula: `${totalColL}${rowNum}+${titipanColL}${rowNum}`,
-                    result: Number(um.total || 0) + totalTitipanPool,
+                    result: displayTotal + totalTitipanPool,
                 };
             } else {
                 rowObj.titipan = '';
                 rowObj.total_transfer = {
                     formula: `${totalColL}${rowNum}`,
-                    result: Number(um.total || 0),
+                    result: displayTotal,
                 };
             }
         }
