@@ -832,10 +832,10 @@ class CrewController extends Controller
         }
 
         $status = $crew->approval_status ?: 'approved';
-        if ($status !== 'revision') {
+        if (! in_array($status, ['approved', 'revision'], true)) {
             return response()->json([
-                'message' => 'Status Not Recruited / Recruit hanya dapat diubah jika Admin memilih Perlu Revisi di menu Acc Crew.',
-            ], 403);
+                'message' => "Crew {$crew->nama} masih menunggu ACC. Silakan proses ACC terlebih dahulu.",
+            ], 422);
         }
         if (! $crew->is_active && $crew->tgl_resign) {
             return response()->json([
@@ -874,10 +874,10 @@ class CrewController extends Controller
         }
 
         $status = $crew->approval_status ?: 'approved';
-        if ($status !== 'revision') {
+        if (! in_array($status, ['approved', 'revision'], true)) {
             return response()->json([
-                'message' => 'Proses Resign hanya dapat dilakukan jika Admin memilih Perlu Revisi di menu Acc Crew.',
-            ], 403);
+                'message' => "Crew {$crew->nama} masih menunggu ACC dan belum dapat diproses Resign.",
+            ], 422);
         }
 
         $data = $request->validate([
