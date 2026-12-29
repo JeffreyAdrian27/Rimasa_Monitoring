@@ -1268,30 +1268,54 @@
             </form>
 
             <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="px-5 py-3.5 border-b border-slate-200 space-y-3">
                     <div>
                         <h3 class="text-sm font-semibold text-slate-900">Daftar Uang Makan Crew</h3>
                         <p class="text-xs text-slate-500">Pembayaran terpisah dari Cut Off Penggajian (2 mingguan atau 1 bulan penuh).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <input
+                            v-model="uangMakanListSearch"
+                            type="text"
+                            placeholder="Cari PIN / nama / NIK..."
+                            class="w-full sm:w-52 h-[34px] px-3 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                        />
+                        <div class="w-full sm:w-52">
+                            <SearchableSelect
+                                v-model="uangMakanListArmadaFilter"
+                                :options="armadaFilterOptions"
+                                placeholder="Semua Armada / HO"
+                                :empty-value="0"
+                                compact
+                            />
+                        </div>
+                        <div class="w-full sm:w-48">
+                            <SearchableSelect
+                                v-model="uangMakanListJabatanFilter"
+                                :options="uangMakanJabatanOptions"
+                                placeholder="Semua Jabatan"
+                                empty-value=""
+                                compact
+                            />
+                        </div>
+                        <input
                             v-model="uangMakanBulanFilter"
                             type="month"
-                            class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-700"
+                            class="h-[34px] px-3 rounded-lg border border-slate-300 text-xs bg-white text-slate-700"
                         />
                         <button
-                            v-if="uangMakanBulanFilter"
+                            v-if="uangMakanBulanFilter || uangMakanListArmadaFilter || uangMakanListJabatanFilter || uangMakanListSearch.trim()"
                             type="button"
-                            @click="uangMakanBulanFilter = ''"
-                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanListJabatanFilter = ''; uangMakanListSearch = ''"
+                            class="h-[34px] px-2.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
-                            Semua Bulan
+                            Reset Filter
                         </button>
                         <button
                             v-if="selectedUangMakanList.length > 0"
                             type="button"
                             @click="selectedUangMakanIds = []"
-                            class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            class="h-[34px] px-2.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Kosongkan ({{ selectedUangMakanList.length }})
                         </button>
@@ -1299,7 +1323,7 @@
                             type="button"
                             @click="exportUangMakanExcel"
                             :disabled="filteredUangMakanList.length === 0"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
+                            class="inline-flex items-center gap-1.5 px-3 h-[34px] rounded-lg disabled:opacity-50 text-xs font-semibold cursor-pointer transition-colors"
                             :class="
                                 selectedUangMakanList.length > 0
                                     ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
@@ -1315,6 +1339,9 @@
                                 }}
                             </span>
                         </button>
+                        <span class="text-xs text-slate-500 tabular-nums">
+                            {{ filteredUangMakanList.length }}/{{ uangMakanList.length }} data
+                        </span>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -1343,7 +1370,7 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             <tr
-                                v-for="um in filteredUangMakanList"
+                                v-for="um in paginatedUangMakanList"
                                 :key="um.id"
                                 class="transition-colors"
                                 :class="selectedUangMakanIds.includes(um.id) ? 'bg-emerald-50/40' : 'hover:bg-slate-50'"
@@ -1359,7 +1386,13 @@
                                 <td class="px-4 py-2.5 text-xs tabular-nums whitespace-nowrap">
                                     <div class="font-medium text-slate-800">{{ formatTanggalId(um.tanggal_mulai) }} s/d {{ formatTanggalId(um.tanggal_selesai) }}</div>
                                 </td>
-                                <td class="px-4 py-2.5 font-medium text-slate-900">{{ um.crew?.nama || '-' }}</td>
+                                <td class="px-4 py-2.5">
+                                    <div class="font-medium text-slate-900">{{ um.crew?.nama || '-' }}</div>
+                                    <div class="text-[11px] text-slate-500">
+                                        <span class="font-mono text-sky-700">{{ um.crew?.pin || '-' }}</span>
+                                        · {{ um.crew?.armada ? (um.crew.armada.nama || um.crew.armada.kode) : 'Rumah / HO' }}
+                                    </div>
+                                </td>
                                 <td class="px-4 py-2.5">
                                     <span
                                         class="px-2 py-0.5 rounded-full text-[11px] font-semibold"
@@ -1400,6 +1433,7 @@
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar v-model:page="uangMakanPage" :total="filteredUangMakanList.length" :per-page="uangMakanPerPage" />
             </div>
         </div>
 
@@ -2706,7 +2740,21 @@ function toggleAllFilteredUangMakanList() {
 async function exportUangMakanExcel() {
     const targetList = selectedUangMakanList.value.length > 0 ? selectedUangMakanList.value : filteredUangMakanList.value;
     if (!targetList.length) return;
-    const baseLabel = uangMakanBulanFilter.value ? `Bulan ${uangMakanBulanFilter.value}` : 'Semua Bulan';
+    const parts = [];
+    parts.push(uangMakanBulanFilter.value ? `Bulan ${uangMakanBulanFilter.value}` : 'Semua Bulan');
+    if (Number(uangMakanListArmadaFilter.value) === -1) {
+        parts.push('Armada: HO');
+    } else if (uangMakanListArmadaFilter.value) {
+        const arm = armadaList.value.find((a) => Number(a.id) === Number(uangMakanListArmadaFilter.value));
+        if (arm) parts.push(`Armada: ${arm.nama || arm.kode}`);
+    }
+    if (uangMakanListJabatanFilter.value) {
+        parts.push(`Jabatan: ${uangMakanListJabatanFilter.value}`);
+    }
+    if (uangMakanListSearch.value.trim()) {
+        parts.push(`Cari: "${uangMakanListSearch.value.trim()}"`);
+    }
+    const baseLabel = parts.join(' | ');
     const filterLabel = selectedUangMakanList.value.length > 0 ? `${baseLabel} — ${targetList.length} Data Terpilih` : baseLabel;
     const slug = `${uangMakanBulanFilter.value || 'semua-bulan'}${selectedUangMakanList.value.length > 0 ? '-terpilih' : ''}`;
     const { exportUangMakanXlsx } = await import('@/utils/payrollExcel');
@@ -2786,6 +2834,11 @@ const uangMakanList = ref([]);
 const proyekMaster = ref([]);
 const armadaList = ref([]);
 const uangMakanBulanFilter = ref('');
+const uangMakanListArmadaFilter = ref(0);
+const uangMakanListJabatanFilter = ref('');
+const uangMakanListSearch = ref('');
+const uangMakanPage = ref(1);
+const uangMakanPerPage = 10;
 const uangMakanArmadaFilter = ref(0);
 const uangMakanCrewSearch = ref('');
 const uangMakanOnlySelected = ref(false);
@@ -3374,12 +3427,67 @@ const uangMakanTotalPreview = computed(() =>
     Math.round(selectedUangMakanTarif.value * Math.max(1, Number(uangMakanForm.jumlah_hari || 1)))
 );
 
-const filteredUangMakanList = computed(() => {
-    if (!uangMakanBulanFilter.value) return uangMakanList.value;
-    return uangMakanList.value.filter(
-        (um) => (um.bulan || um.tanggal_mulai?.slice(0, 7) || '') === uangMakanBulanFilter.value
-    );
+const uangMakanJabatanOptions = computed(() => {
+    const names = new Set();
+    for (const um of uangMakanList.value) {
+        const nm = String(um.crew?.jabatan?.nama || '').trim();
+        if (nm) names.add(nm);
+    }
+    for (const c of crewSettings.value) {
+        const nm = String(c.jabatan || '').trim();
+        if (nm) names.add(nm);
+    }
+    return Array.from(names)
+        .sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }))
+        .map((nm) => ({ value: nm, label: nm }));
 });
+
+const filteredUangMakanList = computed(() => {
+    const q = uangMakanListSearch.value.trim().toLowerCase();
+    const armId = Number(uangMakanListArmadaFilter.value || 0);
+    const jabFilter = uangMakanListJabatanFilter.value.trim().toLowerCase();
+    return uangMakanList.value.filter((um) => {
+        if (uangMakanBulanFilter.value) {
+            if ((um.bulan || um.tanggal_mulai?.slice(0, 7) || '') !== uangMakanBulanFilter.value) return false;
+        }
+        if (armId === -1) {
+            if (um.crew?.armada_id) return false;
+        } else if (armId > 0) {
+            if (Number(um.crew?.armada_id || 0) !== armId) return false;
+        }
+        if (jabFilter && String(um.crew?.jabatan?.nama || '').trim().toLowerCase() !== jabFilter) {
+            return false;
+        }
+        if (q) {
+            const match =
+                String(um.crew?.nama || '').toLowerCase().includes(q) ||
+                String(um.crew?.pin || '').toLowerCase().includes(q) ||
+                String(um.crew?.nik || '').toLowerCase().includes(q) ||
+                String(um.crew?.jabatan?.nama || '').toLowerCase().includes(q) ||
+                String(um.crew?.armada?.nama || '').toLowerCase().includes(q) ||
+                String(um.crew?.armada?.kode || '').toLowerCase().includes(q);
+            if (!match) return false;
+        }
+        return true;
+    });
+});
+
+const paginatedUangMakanList = computed(() => {
+    const start = (uangMakanPage.value - 1) * uangMakanPerPage;
+    return filteredUangMakanList.value.slice(start, start + uangMakanPerPage);
+});
+
+watch([uangMakanBulanFilter, uangMakanListArmadaFilter, uangMakanListJabatanFilter, uangMakanListSearch], () => {
+    uangMakanPage.value = 1;
+});
+
+watch(
+    () => filteredUangMakanList.value.length,
+    (len) => {
+        const maxPage = Math.max(1, Math.ceil(len / uangMakanPerPage));
+        if (uangMakanPage.value > maxPage) uangMakanPage.value = maxPage;
+    }
+);
 
 const bpjsFormRef = ref(null);
 const bpjsPickerSearch = ref('');
