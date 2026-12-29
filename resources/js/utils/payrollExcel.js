@@ -1051,7 +1051,7 @@ export async function exportRekapTunjanganXlsx(slipList, filename, subtitlePerio
     URL.revokeObjectURL(url);
 }
 
-export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Semua Bulan') {
+export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Semua Bulan', transferRecipient = null) {
     if (!items || !items.length) return;
 
     const sortedItems = items.slice().sort((a, b) => {
@@ -1176,6 +1176,12 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
             ? `${fmtDmy(um.tanggal_mulai)} s/d ${fmtDmy(um.tanggal_selesai)}`
             : um.periode?.nama || '-';
 
+        const bankVal = transferRecipient ? (transferRecipient.nama_bank || '-') : (um.crew?.nama_bank || '-');
+        const norekVal = transferRecipient ? String(transferRecipient.no_rekening || '-') : String(um.crew?.no_rekening || '-');
+        const atasNamaVal = transferRecipient
+            ? (transferRecipient.nama_pemilik_rekening || transferRecipient.nama || '-')
+            : (um.crew?.nama_pemilik_rekening || um.crew?.nama || '-');
+
         const excelRow = ws.addRow({
             no: idx + 1,
             rentang,
@@ -1183,9 +1189,9 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
             nama: um.crew?.nama || '-',
             jabatan: String(um.crew?.jabatan?.nama || '-').toUpperCase(),
             armada: armadaLabel,
-            bank: um.crew?.nama_bank || '-',
-            norek: String(um.crew?.no_rekening || '-'),
-            atas_nama: um.crew?.nama_pemilik_rekening || um.crew?.nama || '-',
+            bank: bankVal,
+            norek: norekVal,
+            atas_nama: atasNamaVal,
             jenis: um.jenis === 'laut' ? 'Laut' : 'Darat',
             lokasi: um.proyek_status?.nama || '-',
             tarif: Number(um.tarif || 0),
@@ -1214,7 +1220,19 @@ export async function exportUangMakanXlsx(items, filename, subtitleFilter = 'Sem
         });
     });
 
-    const dataEndRow = dataStartRow + items.length - 1;
+    const dataEndRow = dataStartRow + sortedItems.length - 1;
+    if (transferRecipient && sortedItems.length > 1) {
+        const bankColIdx = allCols.findIndex((c) => c.key === 'bank') + 1;
+        const norekColIdx = allCols.findIndex((c) => c.key === 'norek') + 1;
+        const atasNamaColIdx = allCols.findIndex((c) => c.key === 'atas_nama') + 1;
+        [bankColIdx, norekColIdx, atasNamaColIdx].forEach((colNum) => {
+            if (colNum > 0) {
+                ws.mergeCells(dataStartRow, colNum, dataEndRow, colNum);
+                const topCell = ws.getCell(dataStartRow, colNum);
+                topCell.alignment = { vertical: 'middle', horizontal: colNum === bankColIdx ? 'center' : 'left', wrapText: true };
+            }
+        });
+    }
     const totalRowNum = dataEndRow + 1;
     const totalRow = ws.getRow(totalRowNum);
     totalRow.height = 30;

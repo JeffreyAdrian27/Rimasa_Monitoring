@@ -1289,12 +1289,12 @@
                                 compact
                             />
                         </div>
-                        <div class="w-full sm:w-48">
+                        <div class="w-full sm:w-56">
                             <SearchableSelect
-                                v-model="uangMakanListJabatanFilter"
-                                :options="uangMakanJabatanOptions"
-                                placeholder="Semua Jabatan"
-                                empty-value=""
+                                v-model="uangMakanTransferToCrewId"
+                                :options="uangMakanTransferOptions"
+                                placeholder="Ditransfer ke (Masing-masing)"
+                                :empty-value="0"
                                 compact
                             />
                         </div>
@@ -1304,9 +1304,9 @@
                             class="h-[34px] px-3 rounded-lg border border-slate-300 text-xs bg-white text-slate-700"
                         />
                         <button
-                            v-if="uangMakanBulanFilter || uangMakanListArmadaFilter || uangMakanListJabatanFilter || uangMakanListSearch.trim()"
+                            v-if="uangMakanBulanFilter || uangMakanListArmadaFilter || uangMakanTransferToCrewId || uangMakanListSearch.trim()"
                             type="button"
-                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanListJabatanFilter = ''; uangMakanListSearch = ''"
+                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanTransferToCrewId = 0; uangMakanListSearch = ''"
                             class="h-[34px] px-2.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Reset Filter
@@ -2748,8 +2748,10 @@ async function exportUangMakanExcel() {
         const arm = armadaList.value.find((a) => Number(a.id) === Number(uangMakanListArmadaFilter.value));
         if (arm) parts.push(`Armada: ${arm.nama || arm.kode}`);
     }
-    if (uangMakanListJabatanFilter.value) {
-        parts.push(`Jabatan: ${uangMakanListJabatanFilter.value}`);
+    const transferRecipient = selectedUangMakanTransferCrew.value;
+    if (transferRecipient) {
+        const atasNama = transferRecipient.nama_pemilik_rekening || transferRecipient.nama || '-';
+        parts.push(`Ditransfer ke: ${atasNama} (${transferRecipient.nama_bank || '-'} ${transferRecipient.no_rekening || '-'})`);
     }
     if (uangMakanListSearch.value.trim()) {
         parts.push(`Cari: "${uangMakanListSearch.value.trim()}"`);
@@ -2758,7 +2760,7 @@ async function exportUangMakanExcel() {
     const filterLabel = selectedUangMakanList.value.length > 0 ? `${baseLabel} — ${targetList.length} Data Terpilih` : baseLabel;
     const slug = `${uangMakanBulanFilter.value || 'semua-bulan'}${selectedUangMakanList.value.length > 0 ? '-terpilih' : ''}`;
     const { exportUangMakanXlsx } = await import('@/utils/payrollExcel');
-    await exportUangMakanXlsx(targetList, `rekap-uang-makan-${slug}.xlsx`, filterLabel);
+    await exportUangMakanXlsx(targetList, `rekap-uang-makan-${slug}.xlsx`, filterLabel, transferRecipient);
 }
 
 const slipCrewSearch = ref('');
@@ -2835,10 +2837,10 @@ const proyekMaster = ref([]);
 const armadaList = ref([]);
 const uangMakanBulanFilter = ref('');
 const uangMakanListArmadaFilter = ref(0);
-const uangMakanListJabatanFilter = ref('');
+const uangMakanTransferToCrewId = ref(0);
 const uangMakanListSearch = ref('');
 const uangMakanPage = ref(1);
-const uangMakanPerPage = 10;
+const uangMakanPerPage = 20;
 const uangMakanArmadaFilter = ref(0);
 const uangMakanCrewSearch = ref('');
 const uangMakanOnlySelected = ref(false);
@@ -3434,25 +3436,9 @@ const uangMakanTotalPreview = computed(() =>
     Math.round(selectedUangMakanTarif.value * Math.max(1, Number(uangMakanForm.jumlah_hari || 1)))
 );
 
-const uangMakanJabatanOptions = computed(() => {
-    const names = new Set();
-    for (const um of uangMakanList.value) {
-        const nm = String(um.crew?.jabatan?.nama || '').trim();
-        if (nm) names.add(nm);
-    }
-    for (const c of crewSettings.value) {
-        const nm = String(c.jabatan || '').trim();
-        if (nm) names.add(nm);
-    }
-    return Array.from(names)
-        .sort((a, b) => a.localeCompare(b, 'id', { sensitivity: 'base' }))
-        .map((nm) => ({ value: nm, label: nm }));
-});
-
 const filteredUangMakanList = computed(() => {
     const q = uangMakanListSearch.value.trim().toLowerCase();
     const armId = Number(uangMakanListArmadaFilter.value || 0);
-    const jabFilter = uangMakanListJabatanFilter.value.trim().toLowerCase();
     return uangMakanList.value.filter((um) => {
         if (uangMakanBulanFilter.value) {
             if ((um.bulan || um.tanggal_mulai?.slice(0, 7) || '') !== uangMakanBulanFilter.value) return false;
@@ -3461,9 +3447,6 @@ const filteredUangMakanList = computed(() => {
             if (um.crew?.armada_id) return false;
         } else if (armId > 0) {
             if (Number(um.crew?.armada_id || 0) !== armId) return false;
-        }
-        if (jabFilter && String(um.crew?.jabatan?.nama || '').trim().toLowerCase() !== jabFilter) {
-            return false;
         }
         if (q) {
             const match =
@@ -3479,12 +3462,46 @@ const filteredUangMakanList = computed(() => {
     });
 });
 
+const uangMakanTransferCrewPool = computed(() => {
+    const source = selectedUangMakanList.value.length > 0 ? selectedUangMakanList.value : filteredUangMakanList.value;
+    const map = new Map();
+    for (const um of source) {
+        if (um.crew?.id && !map.has(um.crew.id)) {
+            map.set(um.crew.id, um.crew);
+        }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+        String(a.nama || '').localeCompare(String(b.nama || ''), 'id', { sensitivity: 'base' })
+    );
+});
+
+const uangMakanTransferOptions = computed(() =>
+    uangMakanTransferCrewPool.value.map((c) => ({
+        value: c.id,
+        label: c.nama || '-',
+        badge: c.nama_bank || c.jabatan?.nama || '',
+    }))
+);
+
+const selectedUangMakanTransferCrew = computed(() => {
+    const id = Number(uangMakanTransferToCrewId.value || 0);
+    if (!id) return null;
+    return uangMakanTransferCrewPool.value.find((c) => Number(c.id) === id) || null;
+});
+
+watch(uangMakanTransferCrewPool, (pool) => {
+    const id = Number(uangMakanTransferToCrewId.value || 0);
+    if (id && !pool.some((c) => Number(c.id) === id)) {
+        uangMakanTransferToCrewId.value = 0;
+    }
+});
+
 const paginatedUangMakanList = computed(() => {
     const start = (uangMakanPage.value - 1) * uangMakanPerPage;
     return filteredUangMakanList.value.slice(start, start + uangMakanPerPage);
 });
 
-watch([uangMakanBulanFilter, uangMakanListArmadaFilter, uangMakanListJabatanFilter, uangMakanListSearch], () => {
+watch([uangMakanBulanFilter, uangMakanListArmadaFilter, uangMakanListSearch], () => {
     uangMakanPage.value = 1;
 });
 
