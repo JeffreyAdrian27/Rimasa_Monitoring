@@ -1418,7 +1418,7 @@ const props = defineProps({
 const router = useRouter();
 
 const sections = [
-    { key: 'polis', route: '/asuransi', label: 'Daftar Polis & Coverage', desc: 'Kelola polis CPM/Marine/WOB (Crane) dan MHL/P&I (Kapal), sharing unit sejenis, serta softcopy polis.' },
+    { key: 'polis', route: '/asuransi', label: 'Daftar Polis & Coverage', desc: 'Kelola polis CPM/Marine/WOB (Crane) dan MHL/PNI (Kapal), sharing unit sejenis, serta softcopy polis.' },
     { key: 'peringatan', route: '/asuransi/peringatan', label: 'Peringatan & Gap Asuransi', desc: 'Pantau polis akan expired (≤ 30 hari / 1 bulan) dan deteksi armada yang belum memiliki proteksi asuransi.' },
     { key: 'klaim', route: '/asuransi/klaim', label: 'Klaim Asuransi', desc: 'Catat insiden, nomor laporan ke agen/broker, estimasi klaim, hingga status pencairan.' },
     { key: 'master', route: '/asuransi/master', label: 'Perusahaan Asuransi & Agen / Broker', desc: 'Daftar perusahaan asuransi (Aswata, MSIG, dll.) dan agen/broker (KBRU, dll.) beserta kontak PIC.' },
