@@ -152,6 +152,9 @@ class CrewController extends Controller
             'no_bpjs_tk' => ['nullable', 'string', 'max:50'],
             'no_bpjs_kes' => ['nullable', 'string', 'max:50'],
             'kode_bpjs_tk' => ['nullable', 'string', 'max:50'],
+        ], [
+            'nik.unique' => 'NIK sudah terdaftar pada crew yang masih aktif / belum resign.',
+            'pin.unique' => 'PIN sudah digunakan oleh crew lain.',
         ]);
 
         $tglHired = $data['tgl_hired'] ?? now()->toDateString();
@@ -486,6 +489,9 @@ class CrewController extends Controller
             'no_bpjs_kes' => ['nullable', 'string', 'max:50'],
             'kode_bpjs_tk' => ['nullable', 'string', 'max:50'],
             'is_active' => ['sometimes', 'boolean'],
+        ], [
+            'nik.unique' => 'NIK sudah terdaftar pada crew yang masih aktif / belum resign.',
+            'pin.unique' => 'PIN sudah digunakan oleh crew lain.',
         ]);
 
         $old = $crew->only(['nik', 'pin', 'nama', 'jabatan_id', 'nama_bank', 'no_rekening', 'nama_pemilik_rekening', 'tgl_hired']);
