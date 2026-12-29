@@ -71,14 +71,6 @@
                     Export Excel (CSV)
                 </a>
                 <button
-                    v-if="authStore.can('master_asuransi', 'edit') && activeSection === 'polis'"
-                    type="button"
-                    @click="openExcludedModal"
-                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
-                >
-                    Unit Tidak Perlu Asuransi ({{ excludedArmada.length }})
-                </button>
-                <button
                     v-if="authStore.can('master_asuransi', 'create') && activeSection !== 'klaim' && activeSection !== 'master'"
                     type="button"
                     @click="openCreatePolis()"

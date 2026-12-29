@@ -79,25 +79,10 @@ class AsuransiController extends Controller
             }
         }
 
-        // Uninsured Gap Detection across active armada units that require insurance (perlu_asuransi = true)
+        // Uninsured Gap Detection across all active armada units
         $uninsuredGaps = [];
         $excludedArmada = [];
         foreach ($armadaList as $unit) {
-            $perluAsuransi = array_key_exists('perlu_asuransi', $unit) ? (bool) $unit['perlu_asuransi'] : true;
-            if (! $perluAsuransi) {
-                $excludedArmada[] = [
-                    'armada_id' => $unit['id'],
-                    'kode' => $unit['kode'],
-                    'nama' => $unit['nama'],
-                    'is_crane' => $unit['is_crane'],
-                    'tipe_label' => $unit['is_crane'] ? 'Crane' : ('Kapal (' . ($unit['jenis_aset']['kode'] ?? '-') . ')'),
-                    'merk_tipe' => trim(implode(' ', array_filter([$unit['merk'] ?? null, $unit['tipe_unit'] ?? null]))) ?: '-',
-                    'serial_number' => $unit['serial_number'] ?: '-',
-                    'lokasi' => $unit['lokasi'] ?: '-',
-                ];
-                continue;
-            }
-
             $kodeUpper = strtoupper((string) $unit['kode']);
             $expected = $unit['is_crane'] ? ['CPM', 'MARINE', 'WOB'] : ['MHL', 'PNI'];
             $activeSet = array_keys($coveredByUnitCode[$kodeUpper] ?? []);

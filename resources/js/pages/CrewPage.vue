@@ -586,31 +586,21 @@
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
-                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
-                        <input
-                            v-model="armadaForm.perlu_asuransi"
-                            type="checkbox"
-                            class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
-                        />
-                        <span>Perlu Asuransi <span class="text-slate-400">(hilangkan centang jika unit lama / tidak perlu diasuransikan)</span></span>
-                    </label>
-                    <div class="flex flex-wrap items-center gap-2 ml-auto">
-                        <button
-                            v-if="editingArmadaId"
-                            type="button"
-                            @click="resetArmadaForm"
-                            class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
-                        >
-                            {{ editingArmadaId ? 'Simpan Perubahan' : 'Tambah Armada' }}
-                        </button>
-                    </div>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                    <button
+                        v-if="editingArmadaId"
+                        type="button"
+                        @click="resetArmadaForm"
+                        class="px-4 h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="submit"
+                        class="px-5 h-[38px] rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                        {{ editingArmadaId ? 'Simpan Perubahan' : 'Tambah Armada' }}
+                    </button>
                 </div>
             </form>
 
@@ -662,15 +652,7 @@
                             <tr v-for="a in paginatedArmada" :key="a.id" class="hover:bg-slate-50">
                                 <td class="px-4 py-2.5 font-semibold text-slate-900">{{ a.kode }}</td>
                                 <td class="px-4 py-2.5">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="font-medium text-slate-900">{{ a.nama }}</span>
-                                        <span
-                                            v-if="a.perlu_asuransi === false"
-                                            class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold"
-                                        >
-                                            Tidak Perlu Asuransi
-                                        </span>
-                                    </div>
+                                    <div class="font-medium text-slate-900">{{ a.nama }}</div>
                                     <div v-if="a.merk || a.tipe_unit || a.serial_number" class="text-[11px] text-slate-500 mt-0.5 space-x-2">
                                         <span v-if="a.merk || a.tipe_unit">{{ [a.merk, a.tipe_unit].filter(Boolean).join(' ') }}</span>
                                         <span v-if="a.serial_number" class="font-mono">SN: {{ a.serial_number }}</span>
