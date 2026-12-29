@@ -163,6 +163,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:uang_makan|slip_gaji,edit');
     Route::delete('/payroll/uang-makan/{uangMakan}', [PayrollController::class, 'destroyUangMakan'])
         ->middleware('permission:uang_makan|slip_gaji,delete');
+    Route::post('/payroll/uang-makan/bulk-delete', [PayrollController::class, 'bulkDeleteUangMakan'])
+        ->middleware('permission:uang_makan|slip_gaji,delete');
     Route::post('/payroll/periode/{periode}/generate', [PayrollController::class, 'generateSlips'])
         ->middleware('permission:slip_gaji,create');
     Route::post('/payroll/periode/{periode}/close', [PayrollController::class, 'closePeriode'])

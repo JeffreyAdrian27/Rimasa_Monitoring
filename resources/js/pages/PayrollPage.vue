@@ -1230,20 +1230,37 @@
                                     <tr
                                         v-for="c in filteredUangMakanPickerCrews"
                                         :key="c.id"
-                                        @click="toggleUangMakanCrew(c.id)"
-                                        class="cursor-pointer transition-colors"
-                                        :class="uangMakanForm.crew_ids.includes(c.id) ? 'bg-sky-50/80' : 'hover:bg-slate-50'"
+                                        @click="!uangMakanUsedCrewIdsForCurrentRange.has(c.id) && toggleUangMakanCrew(c.id)"
+                                        class="transition-colors"
+                                        :class="
+                                            uangMakanUsedCrewIdsForCurrentRange.has(c.id)
+                                                ? 'bg-slate-50/80 opacity-60 cursor-not-allowed'
+                                                : uangMakanForm.crew_ids.includes(c.id)
+                                                    ? 'bg-sky-50/80 cursor-pointer'
+                                                    : 'hover:bg-slate-50 cursor-pointer'
+                                        "
                                     >
                                         <td class="px-3 py-2 text-center" @click.stop>
                                             <input
                                                 type="checkbox"
                                                 :checked="uangMakanForm.crew_ids.includes(c.id)"
+                                                :disabled="uangMakanUsedCrewIdsForCurrentRange.has(c.id)"
                                                 @change="toggleUangMakanCrew(c.id)"
-                                                class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                                                class="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer disabled:cursor-not-allowed"
                                             />
                                         </td>
                                         <td class="px-3 py-2 font-mono text-slate-600 whitespace-nowrap">{{ c.nik || '-' }}</td>
-                                        <td class="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">{{ c.nama }}</td>
+                                        <td class="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">
+                                            <div class="inline-flex items-center gap-1.5">
+                                                <span>{{ c.nama }}</span>
+                                                <span
+                                                    v-if="uangMakanUsedCrewIdsForCurrentRange.has(c.id)"
+                                                    class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-semibold"
+                                                >
+                                                    Sudah Diajukan
+                                                </span>
+                                            </div>
+                                        </td>
                                         <td class="px-3 py-2 text-slate-500 whitespace-nowrap">{{ c.jabatan || '-' }}</td>
                                         <td class="px-3 py-2 whitespace-nowrap">
                                             <span
@@ -1310,6 +1327,15 @@
                             class="h-[34px] px-2.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Reset Filter
+                        </button>
+                        <button
+                            v-if="selectedUangMakanList.length > 0 && (authStore.can('uang_makan', 'delete') || authStore.can('slip_gaji', 'delete'))"
+                            type="button"
+                            @click="bulkDeleteSelectedUangMakan"
+                            class="inline-flex items-center gap-1.5 h-[34px] px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                            <Trash2 class="w-3.5 h-3.5" />
+                            Hapus Terpilih ({{ selectedUangMakanList.length }})
                         </button>
                         <button
                             v-if="selectedUangMakanList.length > 0"
@@ -3349,14 +3375,42 @@ const filteredUangMakanPickerCrews = computed(() => {
     });
 });
 
+const uangMakanUsedCrewIdsForCurrentRange = computed(() => {
+    const start = String(uangMakanForm.tanggal_mulai || '').slice(0, 10);
+    const end = String(uangMakanForm.tanggal_selesai || '').slice(0, 10);
+    const used = new Set();
+    if (!start || !end) return used;
+    for (const um of uangMakanList.value) {
+        if (editingUangMakanId.value && um.id === editingUangMakanId.value) continue;
+        const uStart = String(um.tanggal_mulai || '').slice(0, 10);
+        const uEnd = String(um.tanggal_selesai || '').slice(0, 10);
+        if (uStart && uEnd && uStart <= end && uEnd >= start && um.crew_id) {
+            used.add(Number(um.crew_id));
+        }
+    }
+    return used;
+});
+
+watch(uangMakanUsedCrewIdsForCurrentRange, (usedSet) => {
+    if (!uangMakanForm.crew_ids.length) return;
+    const filtered = uangMakanForm.crew_ids.filter((id) => !usedSet.has(Number(id)));
+    if (filtered.length !== uangMakanForm.crew_ids.length) {
+        uangMakanForm.crew_ids = filtered;
+    }
+});
+
+const selectableUangMakanPickerCrews = computed(() =>
+    filteredUangMakanPickerCrews.value.filter((c) => !uangMakanUsedCrewIdsForCurrentRange.value.has(Number(c.id)))
+);
+
 const allFilteredUangMakanSelected = computed(
     () =>
-        filteredUangMakanPickerCrews.value.length > 0 &&
-        filteredUangMakanPickerCrews.value.every((c) => uangMakanForm.crew_ids.includes(c.id))
+        selectableUangMakanPickerCrews.value.length > 0 &&
+        selectableUangMakanPickerCrews.value.every((c) => uangMakanForm.crew_ids.includes(c.id))
 );
 
 function toggleAllFilteredUangMakan(e) {
-    const visibleIds = filteredUangMakanPickerCrews.value.map((c) => c.id);
+    const visibleIds = selectableUangMakanPickerCrews.value.map((c) => c.id);
     if (e.target.checked) {
         uangMakanForm.crew_ids = Array.from(new Set([...uangMakanForm.crew_ids, ...visibleIds]));
     } else {
@@ -3365,6 +3419,7 @@ function toggleAllFilteredUangMakan(e) {
 }
 
 function toggleUangMakanCrew(id) {
+    if (uangMakanUsedCrewIdsForCurrentRange.value.has(Number(id))) return;
     const idx = uangMakanForm.crew_ids.indexOf(id);
     if (idx >= 0) {
         uangMakanForm.crew_ids.splice(idx, 1);
@@ -4024,6 +4079,21 @@ const deleteUangMakan = (um) => {
     if (!window.confirm(`Hapus uang makan ${um.crew?.nama} (${um.proyek_status?.nama})?`)) return;
     if (editingUangMakanId.value === um.id) cancelEditUangMakan();
     runAction(() => apiRequest(`/api/payroll/uang-makan/${um.id}`, { method: 'DELETE' }));
+};
+
+const bulkDeleteSelectedUangMakan = () => {
+    const ids = selectedUangMakanList.value.map((um) => um.id);
+    if (!ids.length) return;
+    if (!window.confirm(`Hapus ${ids.length} data uang makan terpilih sekaligus?`)) return;
+    if (editingUangMakanId.value && ids.includes(editingUangMakanId.value)) cancelEditUangMakan();
+    runAction(async () => {
+        const res = await apiRequest('/api/payroll/uang-makan/bulk-delete', {
+            method: 'POST',
+            body: JSON.stringify({ ids }),
+        });
+        selectedUangMakanIds.value = [];
+        return res;
+    });
 };
 
 function escapeHtml(value) {

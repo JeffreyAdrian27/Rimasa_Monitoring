@@ -942,6 +942,21 @@ class PayrollController extends Controller
             ], 422);
         }
 
+        $duplicateCrews = UangMakanCrew::with('crew:id,nama')
+            ->whereIn('crew_id', $crewIds)
+            ->whereDate('tanggal_mulai', '<=', $tglSelesai->toDateString())
+            ->whereDate('tanggal_selesai', '>=', $tglMulai->toDateString())
+            ->get()
+            ->map(fn (UangMakanCrew $u) => $u->crew?->nama ?? ('Crew #' . $u->crew_id))
+            ->unique()
+            ->values();
+
+        if ($duplicateCrews->isNotEmpty()) {
+            return response()->json([
+                'message' => 'Crew berikut sudah diajukan uang makan pada periode yang sama / tumpang tindih: ' . $duplicateCrews->implode(', ') . '.',
+            ], 422);
+        }
+
         foreach ($crewIds as $crewId) {
             UangMakanCrew::create([
                 'bulan' => $bulan,
@@ -1017,6 +1032,18 @@ class PayrollController extends Controller
         $total = round($tarif * $jumlahHari);
         $bulan = $tglMulai->format('Y-m');
 
+        $hasDuplicate = UangMakanCrew::where('crew_id', (int) $data['crew_id'])
+            ->where('id', '!=', $uangMakan->id)
+            ->whereDate('tanggal_mulai', '<=', $tglSelesai->toDateString())
+            ->whereDate('tanggal_selesai', '>=', $tglMulai->toDateString())
+            ->exists();
+
+        if ($hasDuplicate) {
+            return response()->json([
+                'message' => "Crew {$targetCrew->nama} sudah memiliki data uang makan pada periode yang sama / tumpang tindih.",
+            ], 422);
+        }
+
         $oldCrewId = (int) $uangMakan->crew_id;
         $old = $uangMakan->only(['tanggal_mulai', 'tanggal_selesai', 'crew_id', 'proyek_status_id', 'jenis', 'jumlah_hari', 'tarif', 'total', 'keterangan']);
 
@@ -1062,6 +1089,33 @@ class PayrollController extends Controller
         self::recalculateOpenGeneratedPeriodes([$crewId]);
 
         return response()->json(['message' => 'Data uang makan dihapus.']);
+    }
+
+    public function bulkDeleteUangMakan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $ids = array_values(array_unique($data['ids']));
+        $rows = UangMakanCrew::whereIn('id', $ids)->get(['id', 'crew_id']);
+        $crewIds = $rows->pluck('crew_id')->unique()->values()->all();
+        $deletedCount = UangMakanCrew::whereIn('id', $rows->pluck('id')->all())->delete();
+
+        if ($deletedCount > 0) {
+            AuditLog::record('bulk_delete_uang_makan', 'penggajian', 'UangMakanCrew', 'bulk:' . $deletedCount, null, [
+                'deleted_count' => $deletedCount,
+                'ids' => $rows->pluck('id')->all(),
+            ]);
+            if (! empty($crewIds)) {
+                self::recalculateOpenGeneratedPeriodes($crewIds);
+            }
+        }
+
+        return response()->json([
+            'message' => "{$deletedCount} data uang makan terpilih berhasil dihapus.",
+        ]);
     }
 
     private function formatPeriodeCutoffName(string $mulai, string $selesai): string
