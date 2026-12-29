@@ -1165,11 +1165,11 @@ export async function exportUangMakanXlsx(
 
     const infoCols = [
         { header: 'No', key: 'no', width: 6, align: 'center', type: 'int' },
-        { header: 'Periode', key: 'rentang', width: 32, minWidth: 32, align: 'center', type: 'text' },
+        { header: 'Periode', key: 'rentang', width: 34, minWidth: 34, align: 'center', type: 'text' },
         { header: 'NIK', key: 'nik', width: 12, minWidth: 12, align: 'center', type: 'text' },
-        { header: 'Nama Crew', key: 'nama', width: 28, minWidth: 24, align: 'left', type: 'text' },
+        { header: 'Nama Crew', key: 'nama', width: 28, minWidth: 26, align: 'left', type: 'text' },
         { header: 'Jabatan', key: 'jabatan', width: 24, minWidth: 22, align: 'left', type: 'text' },
-        { header: 'Armada', key: 'armada', width: 18, minWidth: 14, align: 'left', type: 'text' },
+        { header: 'Armada', key: 'armada', width: 18, minWidth: 15, align: 'left', type: 'text' },
     ];
 
     const detailCols = [
@@ -1183,8 +1183,8 @@ export async function exportUangMakanXlsx(
                   {
                       header: `Titipan ke\n${transferRecipient.nama || 'Penerima'} (Rp)`,
                       key: 'titipan',
-                      width: 22,
-                      minWidth: 20,
+                      width: 26,
+                      minWidth: 24,
                       align: 'right',
                       type: 'currency',
                   },
@@ -1204,7 +1204,7 @@ export async function exportUangMakanXlsx(
     const bankCols = [
         { header: 'Bank', key: 'bank', width: 14, minWidth: 12, align: 'left', type: 'text', isBank: true },
         { header: 'No. Rekening', key: 'norek', width: 24, minWidth: 22, align: 'left', type: 'text', isBank: true },
-        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 28, minWidth: 24, align: 'left', type: 'text', isBank: true },
+        { header: 'Nama Pemilik Rekening', key: 'atas_nama', width: 30, minWidth: 28, align: 'left', type: 'text', isBank: true },
     ];
 
     const allCols = [...infoCols, ...detailCols, ...bankCols];
@@ -1268,7 +1268,7 @@ export async function exportUangMakanXlsx(
 
     // Row 5: Column Headers
     const headerRow = ws.getRow(5);
-    headerRow.height = 44;
+    headerRow.height = isSplitTransfer ? 56 : 44;
     allCols.forEach((col, idx) => {
         const cNum = idx + 1;
         const cell = headerRow.getCell(cNum);
@@ -1340,19 +1340,16 @@ export async function exportUangMakanXlsx(
             if (Number(um.crew_id) !== recipientCrewId) {
                 const effPerHari = Math.min(Number(um.tarif || 0), splitPerHari);
                 const titipAmt = Math.round(effPerHari * Number(um.jumlah_hari || 0));
-                rowObj.titipan = {
-                    formula: `-MIN(${tarifColL}${rowNum},${splitPerHari})*${hariColL}${rowNum}`,
-                    result: -titipAmt,
-                };
+                rowObj.titipan = '';
                 rowObj.total_transfer = {
-                    formula: `${totalColL}${rowNum}+${titipanColL}${rowNum}`,
+                    formula: `${totalColL}${rowNum}-MIN(${tarifColL}${rowNum},${splitPerHari})*${hariColL}${rowNum}`,
                     result: Number(um.total || 0) - titipAmt,
                 };
             } else if (idx === recipientPrimaryIdx) {
-                const sumRefs = nonRecipientRowNums.map((r) => `${titipanColL}${r}`).join('+');
-                rowObj.titipan = sumRefs
+                const diffRefs = nonRecipientRowNums.map((r) => `(${totalColL}${r}-${totalTransferColL}${r})`).join('+');
+                rowObj.titipan = diffRefs
                     ? {
-                          formula: `-(${sumRefs})`,
+                          formula: diffRefs,
                           result: totalTitipanPool,
                       }
                     : 0;
@@ -1361,16 +1358,16 @@ export async function exportUangMakanXlsx(
                     result: Number(um.total || 0) + totalTitipanPool,
                 };
             } else {
-                rowObj.titipan = 0;
+                rowObj.titipan = '';
                 rowObj.total_transfer = {
-                    formula: `${totalColL}${rowNum}+${titipanColL}${rowNum}`,
+                    formula: `${totalColL}${rowNum}`,
                     result: Number(um.total || 0),
                 };
             }
         }
 
         const excelRow = ws.addRow(rowObj);
-        excelRow.height = 30;
+        excelRow.height = 34;
 
         allCols.forEach((col, cIdx) => {
             const cell = excelRow.getCell(cIdx + 1);
