@@ -298,20 +298,25 @@ export function parseMaritimeDocumentText(rawText, armadaList = [], jenisDokumen
 }
 
 async function runImageOcr(imageSource, onProgress) {
-    const Tesseract = await import('tesseract.js');
-    const worker = await Tesseract.createWorker('eng+ind', 1, {
-        logger: (m) => {
-            if (m.status === 'recognizing text' && typeof onProgress === 'function') {
-                onProgress(Math.round((m.progress || 0) * 100), 'Membaca teks dari gambar (OCR)...');
-            }
-        },
-    });
-
     try {
-        const { data } = await worker.recognize(imageSource);
-        return data?.text || '';
-    } finally {
-        await worker.terminate();
+        const Tesseract = await import('tesseract.js');
+        const worker = await Tesseract.createWorker('eng+ind', 1, {
+            logger: (m) => {
+                if (m.status === 'recognizing text' && typeof onProgress === 'function') {
+                    onProgress(Math.round((m.progress || 0) * 100), 'Membaca teks dari gambar (OCR)...');
+                }
+            },
+        });
+
+        try {
+            const { data } = await worker.recognize(imageSource);
+            return data?.text || '';
+        } finally {
+            await worker.terminate();
+        }
+    } catch {
+        // Fallback aman bila worker OCR / CDN traineddata diblokir atau offline — tetap lanjut baca dari nama file
+        return '';
     }
 }
 
@@ -320,41 +325,46 @@ export async function scanDocumentFile(file, armadaList, jenisDokumenList, onPro
     let rawText = '';
 
     if (isPdf) {
-        onProgress?.(15, 'Membuka file PDF...');
-        const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-            'pdfjs-dist/build/pdf.worker.min.mjs',
-            import.meta.url
-        ).toString();
+        try {
+            onProgress?.(15, 'Membuka file PDF...');
+            const pdfjsLib = await import('pdfjs-dist');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+                'pdfjs-dist/build/pdf.worker.min.mjs',
+                import.meta.url
+            ).toString();
 
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        const maxPages = Math.min(3, pdf.numPages);
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const maxPages = Math.min(3, pdf.numPages);
 
-        for (let p = 1; p <= maxPages; p++) {
-            const page = await pdf.getPage(p);
-            const content = await page.getTextContent();
-            rawText += content.items.map((item) => item.str || '').join(' ') + '\n';
-        }
+            for (let p = 1; p <= maxPages; p++) {
+                const page = await pdf.getPage(p);
+                const content = await page.getTextContent();
+                rawText += content.items.map((item) => item.str || '').join(' ') + '\n';
+            }
 
-        // Ignore CamScanner watermark text when deciding whether PDF is a scanned image
-        const meaningfulText = rawText
-            .replace(/dipindai\s+dengan\s+camscanner|scanned\s+with\s+camscanner|\bcs\b/gi, '')
-            .trim();
+            // Ignore CamScanner watermark text when deciding whether PDF is a scanned image
+            const meaningfulText = rawText
+                .replace(/dipindai\s+dengan\s+camscanner|scanned\s+with\s+camscanner|\bcs\b/gi, '')
+                .trim();
 
-        // If PDF is a scanned image, OCR page 1 (Kapal, Jenis Sertifikat & Penerbit are on page 1 — 2x faster)
-        if (meaningfulText.length < 100) {
-            onProgress?.(25, 'PDF scan terdeteksi, menjalankan OCR halaman 1...');
-            const page = await pdf.getPage(1);
-            const viewport = page.getViewport({ scale: 2.0 });
-            const canvas = document.createElement('canvas');
-            canvas.width = viewport.width;
-            canvas.height = viewport.height;
-            const ctx = canvas.getContext('2d');
-            await page.render({ canvasContext: ctx, viewport }).promise;
-            rawText = await runImageOcr(canvas, onProgress);
-        } else {
-            onProgress?.(95, 'Mengekstrak data sertifikat...');
+            // If PDF is a scanned image, OCR page 1 (Kapal, Jenis Sertifikat & Penerbit are on page 1 — 2x faster)
+            if (meaningfulText.length < 100) {
+                onProgress?.(25, 'PDF scan terdeteksi, menjalankan OCR halaman 1...');
+                const page = await pdf.getPage(1);
+                const viewport = page.getViewport({ scale: 2.0 });
+                const canvas = document.createElement('canvas');
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+                const ctx = canvas.getContext('2d');
+                await page.render({ canvasContext: ctx, viewport }).promise;
+                const ocrText = await runImageOcr(canvas, onProgress);
+                if (ocrText) rawText = ocrText;
+            } else {
+                onProgress?.(95, 'Mengekstrak data sertifikat...');
+            }
+        } catch {
+            // Bila worker PDF.js gagal di browser/CSP, tetap lanjut baca Kapal & Jenis Sertifikat dari nama file
         }
     } else {
         onProgress?.(10, 'Menyiapkan OCR gambar...');
