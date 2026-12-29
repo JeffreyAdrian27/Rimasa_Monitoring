@@ -1032,7 +1032,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-semibold text-slate-900">Input Uang Makan Crew (Darat & Laut per Lokasi)</h3>
-                        <p class="text-xs text-slate-500">Terpisah dari Cut Off Penggajian. Pilih rentang tanggal, jenis (Darat / Laut), lokasi, lalu pilih crew (bisa filter per armada atau semua crew).</p>
+                        <p class="text-xs text-slate-500">Terpisah dari Cut Off Penggajian. Crew HO tidak mendapat uang makan (kecuali jabatan <strong>Site Engineer</strong> &amp; <strong>Site Engineer Manager</strong>).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
                         <button type="button" @click="setUangMakanShortcut('1_15')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium cursor-pointer">Tgl 1–15</button>
@@ -3320,9 +3320,16 @@ const armadaFilterOptions = computed(() => [
     ...armadaList.value.map((a) => ({ value: a.id, label: `${a.kode} — ${a.nama}`, badge: a.lokasi || '' })),
 ]);
 
+function isCrewEligibleForUangMakan(c) {
+    if (c.armada_id) return true;
+    const jab = String(c.jabatan || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return jab === 'site engineer' || jab === 'site engineer manager';
+}
+
 const filteredUangMakanPickerCrews = computed(() => {
     const q = uangMakanCrewSearch.value.trim().toLowerCase();
     return crewSettings.value.filter((c) => {
+        if (!isCrewEligibleForUangMakan(c)) return false;
         if (uangMakanOnlySelected.value && !uangMakanForm.crew_ids.includes(c.id)) return false;
         if (Number(uangMakanArmadaFilter.value) === -1) {
             if (c.armada_id) return false;

@@ -885,6 +885,17 @@ class PayrollController extends Controller
         return response()->json(['message' => 'Data potongan cuti dihapus.']);
     }
 
+    private static function isCrewEligibleForUangMakan(Crew $crew): bool
+    {
+        if ($crew->armada_id !== null) {
+            return true;
+        }
+
+        $jabatan = mb_strtolower(preg_replace('/\s+/', ' ', trim((string) ($crew->jabatan?->nama ?? ''))));
+
+        return in_array($jabatan, ['site engineer', 'site engineer manager'], true);
+    }
+
     public function storeUangMakan(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -918,6 +929,18 @@ class PayrollController extends Controller
         $total = round($tarif * $jumlahHari);
         $bulan = $tglMulai->format('Y-m');
         $crewIds = array_values(array_unique($data['crew_ids']));
+        $ineligibleHoCrews = Crew::with('jabatan:id,nama')
+            ->whereIn('id', $crewIds)
+            ->get()
+            ->filter(fn (Crew $c) => ! self::isCrewEligibleForUangMakan($c))
+            ->pluck('nama')
+            ->values();
+
+        if ($ineligibleHoCrews->isNotEmpty()) {
+            return response()->json([
+                'message' => 'Crew HO tidak mendapat uang makan (kecuali jabatan Site Engineer & Site Engineer Manager): ' . $ineligibleHoCrews->implode(', ') . '.',
+            ], 422);
+        }
 
         foreach ($crewIds as $crewId) {
             UangMakanCrew::create([
@@ -966,6 +989,13 @@ class PayrollController extends Controller
             'jumlah_hari' => ['nullable', 'integer', 'min:1', 'max:62'],
             'keterangan' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $targetCrew = Crew::with('jabatan:id,nama')->findOrFail((int) $data['crew_id']);
+        if (! self::isCrewEligibleForUangMakan($targetCrew)) {
+            return response()->json([
+                'message' => "Crew HO ({$targetCrew->nama}) tidak mendapat uang makan kecuali jabatan Site Engineer atau Site Engineer Manager.",
+            ], 422);
+        }
 
         $lokasi = ProyekStatus::findOrFail($data['proyek_status_id']);
         $tarif = $data['jenis'] === 'laut'
