@@ -1302,6 +1302,11 @@ export async function exportUangMakanXlsx(
         });
     }
 
+    let grandHari = 0;
+    let grandTotalUangMakan = 0;
+    let grandTitipan = 0;
+    let grandTotalTransfer = 0;
+
     sortedItems.forEach((um, idx) => {
         const rowNum = dataStartRow + idx;
         const armadaLabel = um.crew?.armada ? (um.crew.armada.nama || um.crew.armada.kode) : 'Rumah / HO';
@@ -1320,6 +1325,9 @@ export async function exportUangMakanXlsx(
         const displayTotal = isNonRecipientSplit
             ? Math.round(displayTarif * Number(um.jumlah_hari || 0))
             : Number(um.total || 0);
+
+        grandHari += Number(um.jumlah_hari || 0);
+        grandTotalUangMakan += displayTotal;
 
         const rowObj = {
             no: idx + 1,
@@ -1353,6 +1361,7 @@ export async function exportUangMakanXlsx(
                     formula: `${effCashPerHari}*${hariColL}${rowNum}`,
                     result: crewTransferAmt,
                 };
+                grandTotalTransfer += crewTransferAmt;
             } else if (idx === recipientPrimaryIdx) {
                 const sumRefs = nonRecipientRowNums.map((r) => `${totalColL}${r}`).join('+');
                 rowObj.titipan = sumRefs
@@ -1365,12 +1374,15 @@ export async function exportUangMakanXlsx(
                     formula: `${totalColL}${rowNum}+${titipanColL}${rowNum}`,
                     result: displayTotal + totalTitipanPool,
                 };
+                grandTitipan += totalTitipanPool;
+                grandTotalTransfer += displayTotal + totalTitipanPool;
             } else {
                 rowObj.titipan = '';
                 rowObj.total_transfer = {
                     formula: `${totalColL}${rowNum}`,
                     result: displayTotal,
                 };
+                grandTotalTransfer += displayTotal;
             }
         }
 
@@ -1417,15 +1429,15 @@ export async function exportUangMakanXlsx(
         const cell = totalRow.getCell(colNum);
 
         if (col.key === 'hari') {
-            cell.value = { formula: `SUM(${hariColL}${dataStartRow}:${hariColL}${dataEndRow})` };
+            cell.value = { formula: `SUM(${hariColL}${dataStartRow}:${hariColL}${dataEndRow})`, result: grandHari };
         } else if (col.key === 'total') {
-            cell.value = { formula: `SUM(${totalColL}${dataStartRow}:${totalColL}${dataEndRow})` };
+            cell.value = { formula: `SUM(${totalColL}${dataStartRow}:${totalColL}${dataEndRow})`, result: grandTotalUangMakan };
             cell.numFmt = CURRENCY_FMT;
         } else if (col.key === 'titipan') {
-            cell.value = { formula: `SUM(${titipanColL}${dataStartRow}:${titipanColL}${dataEndRow})` };
+            cell.value = { formula: `SUM(${titipanColL}${dataStartRow}:${titipanColL}${dataEndRow})`, result: grandTitipan };
             cell.numFmt = CURRENCY_FMT;
         } else if (col.key === 'total_transfer') {
-            cell.value = { formula: `SUM(${totalTransferColL}${dataStartRow}:${totalTransferColL}${dataEndRow})` };
+            cell.value = { formula: `SUM(${totalTransferColL}${dataStartRow}:${totalTransferColL}${dataEndRow})`, result: grandTotalTransfer };
             cell.numFmt = CURRENCY_FMT;
         } else if (colNum > infoEnd) {
             cell.value = '';
