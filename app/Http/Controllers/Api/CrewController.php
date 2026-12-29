@@ -121,7 +121,7 @@ class CrewController extends Controller
         }
 
         $data = $request->validate([
-            'nik' => ['required', 'string', 'max:40', 'unique:crews,nik'],
+            'nik' => ['required', 'string', 'max:40', Rule::unique('crews', 'nik')->where(fn ($q) => $q->whereNull('tgl_resign'))],
             'pin' => ['required', 'string', 'max:20', 'unique:crews,pin'],
             'nama' => ['required', 'string', 'max:120'],
             'jabatan_id' => ['required', 'exists:jabatan,id'],
@@ -314,7 +314,7 @@ class CrewController extends Controller
             }
             $jabatanId = $jabatanMap[$jabKey];
 
-            $existingByNik = Crew::where('nik', $nik)->first();
+            $existingByNik = Crew::where('nik', $nik)->whereNull('tgl_resign')->first();
             $existingByPin = Crew::where('pin', $pin)->first();
 
             if ($existingByNik && $existingByPin && $existingByNik->id !== $existingByPin->id) {
@@ -454,7 +454,7 @@ class CrewController extends Controller
         }
 
         $data = $request->validate([
-            'nik' => ['required', 'string', 'max:40', Rule::unique('crews', 'nik')->ignore($crew->id)],
+            'nik' => ['required', 'string', 'max:40', Rule::unique('crews', 'nik')->where(fn ($q) => $q->whereNull('tgl_resign'))->ignore($crew->id)],
             'pin' => ['required', 'string', 'max:20', Rule::unique('crews', 'pin')->ignore($crew->id)],
             'nama' => ['required', 'string', 'max:120'],
             'jabatan_id' => ['required', 'exists:jabatan,id'],
