@@ -1315,6 +1315,17 @@
                                 compact
                             />
                         </div>
+                        <div v-if="uangMakanTransferToCrewId" class="w-full sm:w-44">
+                            <input
+                                v-model.number="uangMakanTransferPerHari"
+                                type="number"
+                                min="0"
+                                step="1000"
+                                placeholder="Rp/hari ke penerima (0 = semua)"
+                                title="Nominal per hari dari crew lain yang ditransfer ke penerima terpilih. Kosongkan / 0 jika 100% ditransfer ke penerima."
+                                class="w-full h-[34px] px-3 rounded-lg border border-sky-300 bg-sky-50/40 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                            />
+                        </div>
                         <input
                             v-model="uangMakanBulanFilter"
                             type="month"
@@ -1323,7 +1334,7 @@
                         <button
                             v-if="uangMakanBulanFilter || uangMakanListArmadaFilter || uangMakanTransferToCrewId || uangMakanListSearch.trim()"
                             type="button"
-                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanTransferToCrewId = 0; uangMakanListSearch = ''"
+                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanTransferToCrewId = 0; uangMakanTransferPerHari = 0; uangMakanListSearch = ''"
                             class="h-[34px] px-2.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Reset Filter
@@ -2775,9 +2786,14 @@ async function exportUangMakanExcel() {
         if (arm) parts.push(`Armada: ${arm.nama || arm.kode}`);
     }
     const transferRecipient = selectedUangMakanTransferCrew.value;
+    const splitPerHari = transferRecipient ? Math.max(0, Math.round(Number(uangMakanTransferPerHari.value || 0))) : 0;
     if (transferRecipient) {
         const atasNama = transferRecipient.nama_pemilik_rekening || transferRecipient.nama || '-';
-        parts.push(`Ditransfer ke: ${atasNama} (${transferRecipient.nama_bank || '-'} ${transferRecipient.no_rekening || '-'})`);
+        if (splitPerHari > 0) {
+            parts.push(`Titipan ${formatRupiah(splitPerHari)}/hr ke: ${atasNama} (${transferRecipient.nama_bank || '-'} ${transferRecipient.no_rekening || '-'})`);
+        } else {
+            parts.push(`Ditransfer ke: ${atasNama} (${transferRecipient.nama_bank || '-'} ${transferRecipient.no_rekening || '-'})`);
+        }
     }
     if (uangMakanListSearch.value.trim()) {
         parts.push(`Cari: "${uangMakanListSearch.value.trim()}"`);
@@ -2786,7 +2802,7 @@ async function exportUangMakanExcel() {
     const filterLabel = selectedUangMakanList.value.length > 0 ? `${baseLabel} — ${targetList.length} Data Terpilih` : baseLabel;
     const slug = `${uangMakanBulanFilter.value || 'semua-bulan'}${selectedUangMakanList.value.length > 0 ? '-terpilih' : ''}`;
     const { exportUangMakanXlsx } = await import('@/utils/payrollExcel');
-    await exportUangMakanXlsx(targetList, `rekap-uang-makan-${slug}.xlsx`, filterLabel, transferRecipient);
+    await exportUangMakanXlsx(targetList, `rekap-uang-makan-${slug}.xlsx`, filterLabel, transferRecipient, splitPerHari);
 }
 
 const slipCrewSearch = ref('');
@@ -2864,6 +2880,7 @@ const armadaList = ref([]);
 const uangMakanBulanFilter = ref('');
 const uangMakanListArmadaFilter = ref(0);
 const uangMakanTransferToCrewId = ref(0);
+const uangMakanTransferPerHari = ref(0);
 const uangMakanListSearch = ref('');
 const uangMakanPage = ref(1);
 const uangMakanPerPage = 20;
@@ -3548,6 +3565,13 @@ watch(uangMakanTransferCrewPool, (pool) => {
     const id = Number(uangMakanTransferToCrewId.value || 0);
     if (id && !pool.some((c) => Number(c.id) === id)) {
         uangMakanTransferToCrewId.value = 0;
+        uangMakanTransferPerHari.value = 0;
+    }
+});
+
+watch(uangMakanTransferToCrewId, (val) => {
+    if (!Number(val || 0)) {
+        uangMakanTransferPerHari.value = 0;
     }
 });
 
