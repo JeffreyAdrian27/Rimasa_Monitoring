@@ -1289,14 +1289,13 @@ export async function exportUangMakanXlsx(
     const dataStartRow = 6;
     const dataEndRow = dataStartRow + sortedItems.length - 1;
 
-    // Precompute total pooled titipan from all non-recipient crews when split mode is active
+    // Precompute total pooled uang makan from all non-recipient crews when split mode is active
     let totalTitipanPool = 0;
     const nonRecipientRowNums = [];
     if (isSplitTransfer) {
         sortedItems.forEach((um, idx) => {
             if (Number(um.crew_id) !== recipientCrewId) {
-                const effPerHari = Math.min(Number(um.tarif || 0), splitPerHari);
-                totalTitipanPool += Math.round(effPerHari * Number(um.jumlah_hari || 0));
+                totalTitipanPool += Number(um.total || 0);
                 nonRecipientRowNums.push(dataStartRow + idx);
             }
         });
@@ -1338,18 +1337,17 @@ export async function exportUangMakanXlsx(
 
         if (isSplitTransfer) {
             if (Number(um.crew_id) !== recipientCrewId) {
-                const effPerHari = Math.min(Number(um.tarif || 0), splitPerHari);
-                const titipAmt = Math.round(effPerHari * Number(um.jumlah_hari || 0));
+                const crewTransferAmt = Math.round(splitPerHari * Number(um.jumlah_hari || 0));
                 rowObj.titipan = '';
                 rowObj.total_transfer = {
-                    formula: `${totalColL}${rowNum}-MIN(${tarifColL}${rowNum},${splitPerHari})*${hariColL}${rowNum}`,
-                    result: Number(um.total || 0) - titipAmt,
+                    formula: `${splitPerHari}*${hariColL}${rowNum}`,
+                    result: crewTransferAmt,
                 };
             } else if (idx === recipientPrimaryIdx) {
-                const diffRefs = nonRecipientRowNums.map((r) => `(${totalColL}${r}-${totalTransferColL}${r})`).join('+');
-                rowObj.titipan = diffRefs
+                const sumRefs = nonRecipientRowNums.map((r) => `${totalColL}${r}`).join('+');
+                rowObj.titipan = sumRefs
                     ? {
-                          formula: diffRefs,
+                          formula: sumRefs,
                           result: totalTitipanPool,
                       }
                     : 0;
