@@ -302,8 +302,9 @@ function autoFitColumns(ws, allCols, headerRowNum, dataStartRow, totalRowNum) {
         const headerWords = String(col.header || '').split(/[\s\n]+/);
         const longestHeaderWord = Math.max(...headerWords.map((w) => w.length), 0);
         const target = Math.ceil(Math.max(dataMax + 2, longestHeaderWord + 2) * scale);
-        const maxCap = col.key === 'nama' || col.key === 'atas_nama' ? 34 : col.key === 'jabatan' ? 25 : 26;
-        ws.getColumn(cNum).width = Math.min(maxCap, Math.max(10, target));
+        const maxCap = col.key === 'nama' || col.key === 'atas_nama' || col.key === 'rentang' ? 36 : col.key === 'jabatan' ? 25 : 26;
+        const minFloor = col.minWidth ? Math.min(maxCap, col.minWidth) : 10;
+        ws.getColumn(cNum).width = Math.min(maxCap, Math.max(minFloor, target));
     });
 }
 
@@ -1289,15 +1290,15 @@ export async function exportUangMakanXlsx(
     const dataStartRow = 6;
     const dataEndRow = dataStartRow + sortedItems.length - 1;
 
-    // Precompute total pooled uang makan (tarif - splitPerHari) * hari from all non-recipient crews
+    // Precompute total pooled titipan (min(tarif, splitPerHari) * hari) from all non-recipient crews
     let totalTitipanPool = 0;
-    const nonRecipientRowNums = [];
+    const nonRecipientTitipTerms = [];
     if (isSplitTransfer) {
         sortedItems.forEach((um, idx) => {
             if (Number(um.crew_id) !== recipientCrewId) {
-                const sisaTarif = Math.max(0, Number(um.tarif || 0) - splitPerHari);
-                totalTitipanPool += Math.round(sisaTarif * Number(um.jumlah_hari || 0));
-                nonRecipientRowNums.push(dataStartRow + idx);
+                const effTitipPerHari = Math.min(Number(um.tarif || 0), splitPerHari);
+                totalTitipanPool += Math.round(effTitipPerHari * Number(um.jumlah_hari || 0));
+                nonRecipientTitipTerms.push(`(${effTitipPerHari}*${hariColL}${dataStartRow + idx})`);
             }
         });
     }
@@ -1354,16 +1355,14 @@ export async function exportUangMakanXlsx(
 
         if (isSplitTransfer) {
             if (isNonRecipientSplit) {
-                const effCashPerHari = Math.min(Number(um.tarif || 0), splitPerHari);
-                const crewTransferAmt = Math.round(effCashPerHari * Number(um.jumlah_hari || 0));
                 rowObj.titipan = '';
                 rowObj.total_transfer = {
-                    formula: `${effCashPerHari}*${hariColL}${rowNum}`,
-                    result: crewTransferAmt,
+                    formula: `${totalColL}${rowNum}`,
+                    result: displayTotal,
                 };
-                grandTotalTransfer += crewTransferAmt;
+                grandTotalTransfer += displayTotal;
             } else if (idx === recipientPrimaryIdx) {
-                const sumRefs = nonRecipientRowNums.map((r) => `${totalColL}${r}`).join('+');
+                const sumRefs = nonRecipientTitipTerms.join('+');
                 rowObj.titipan = sumRefs
                     ? {
                           formula: sumRefs,

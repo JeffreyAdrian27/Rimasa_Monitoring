@@ -1315,14 +1315,35 @@
                                 compact
                             />
                         </div>
-                        <div v-if="uangMakanTransferToCrewId" class="w-full sm:w-44">
+                        <div
+                            v-if="uangMakanTransferToCrewId"
+                            class="inline-flex items-center rounded-lg border border-slate-300 bg-slate-100 p-0.5 h-[34px] text-[11px] font-semibold"
+                        >
+                            <button
+                                type="button"
+                                @click="uangMakanTransferMode = 'full'"
+                                class="px-2.5 h-full rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                                :class="uangMakanTransferMode === 'full' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                            >
+                                Transfer Semua
+                            </button>
+                            <button
+                                type="button"
+                                @click="uangMakanTransferMode = 'split'"
+                                class="px-2.5 h-full rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                                :class="uangMakanTransferMode === 'split' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                            >
+                                Potong Titipan
+                            </button>
+                        </div>
+                        <div v-if="uangMakanTransferToCrewId && uangMakanTransferMode === 'split'" class="w-full sm:w-44">
                             <input
                                 v-model.number="uangMakanTransferPerHari"
                                 type="number"
-                                min="0"
+                                min="1000"
                                 step="1000"
-                                placeholder="Rp/hari ke penerima (0 = semua)"
-                                title="Nominal per hari dari crew lain yang ditransfer ke penerima terpilih. Kosongkan / 0 jika 100% ditransfer ke penerima."
+                                placeholder="Potong Rp/hr (mis. 20000)"
+                                title="Nominal per hari yang dipotong dari crew lain untuk dititipkan ke penerima terpilih"
                                 class="w-full h-[34px] px-3 rounded-lg border border-sky-300 bg-sky-50/40 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                             />
                         </div>
@@ -1334,7 +1355,7 @@
                         <button
                             v-if="uangMakanBulanFilter || uangMakanListArmadaFilter || uangMakanTransferToCrewId || uangMakanListSearch.trim()"
                             type="button"
-                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanTransferToCrewId = 0; uangMakanTransferPerHari = 0; uangMakanListSearch = ''"
+                            @click="uangMakanBulanFilter = ''; uangMakanListArmadaFilter = 0; uangMakanTransferToCrewId = 0; uangMakanTransferMode = 'full'; uangMakanTransferPerHari = 20000; uangMakanListSearch = ''"
                             class="h-[34px] px-2.5 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
                         >
                             Reset Filter
@@ -2786,7 +2807,10 @@ async function exportUangMakanExcel() {
         if (arm) parts.push(`Armada: ${arm.nama || arm.kode}`);
     }
     const transferRecipient = selectedUangMakanTransferCrew.value;
-    const splitPerHari = transferRecipient ? Math.max(0, Math.round(Number(uangMakanTransferPerHari.value || 0))) : 0;
+    const splitPerHari =
+        transferRecipient && uangMakanTransferMode.value === 'split'
+            ? Math.max(0, Math.round(Number(uangMakanTransferPerHari.value || 0)))
+            : 0;
     if (transferRecipient) {
         const atasNama = transferRecipient.nama_pemilik_rekening || transferRecipient.nama || '-';
         if (splitPerHari > 0) {
@@ -2880,7 +2904,8 @@ const armadaList = ref([]);
 const uangMakanBulanFilter = ref('');
 const uangMakanListArmadaFilter = ref(0);
 const uangMakanTransferToCrewId = ref(0);
-const uangMakanTransferPerHari = ref(0);
+const uangMakanTransferMode = ref('full');
+const uangMakanTransferPerHari = ref(20000);
 const uangMakanListSearch = ref('');
 const uangMakanPage = ref(1);
 const uangMakanPerPage = 20;
@@ -3565,13 +3590,13 @@ watch(uangMakanTransferCrewPool, (pool) => {
     const id = Number(uangMakanTransferToCrewId.value || 0);
     if (id && !pool.some((c) => Number(c.id) === id)) {
         uangMakanTransferToCrewId.value = 0;
-        uangMakanTransferPerHari.value = 0;
+        uangMakanTransferMode.value = 'full';
     }
 });
 
 watch(uangMakanTransferToCrewId, (val) => {
     if (!Number(val || 0)) {
-        uangMakanTransferPerHari.value = 0;
+        uangMakanTransferMode.value = 'full';
     }
 });
 
