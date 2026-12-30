@@ -1295,9 +1295,9 @@
                             v-model="uangMakanListSearch"
                             type="text"
                             placeholder="Cari PIN / nama / NIK..."
-                            class="w-full sm:w-52 h-[34px] px-3 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                            class="w-full sm:w-44 h-[34px] px-3 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                         />
-                        <div class="w-full sm:w-52">
+                        <div class="w-full sm:w-44">
                             <SearchableSelect
                                 v-model="uangMakanListArmadaFilter"
                                 :options="armadaFilterOptions"
@@ -1306,7 +1306,7 @@
                                 compact
                             />
                         </div>
-                        <div class="w-full sm:w-56">
+                        <div class="w-full sm:w-48">
                             <SearchableSelect
                                 v-model="uangMakanTransferToCrewId"
                                 :options="uangMakanTransferOptions"
@@ -1317,34 +1317,35 @@
                         </div>
                         <div
                             v-if="uangMakanTransferToCrewId"
-                            class="inline-flex items-center rounded-lg border border-slate-300 bg-slate-100 p-0.5 h-[34px] text-[11px] font-semibold"
+                            class="inline-flex items-center gap-1.5 shrink-0"
                         >
-                            <button
-                                type="button"
-                                @click="uangMakanTransferMode = 'full'"
-                                class="px-2.5 h-full rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                                :class="uangMakanTransferMode === 'full' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-                            >
-                                Transfer Semua
-                            </button>
-                            <button
-                                type="button"
-                                @click="uangMakanTransferMode = 'split'"
-                                class="px-2.5 h-full rounded-md transition-colors cursor-pointer whitespace-nowrap"
-                                :class="uangMakanTransferMode === 'split' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-                            >
-                                Potong Titipan
-                            </button>
-                        </div>
-                        <div v-if="uangMakanTransferToCrewId && uangMakanTransferMode === 'split'" class="w-full sm:w-44">
+                            <div class="inline-flex items-center rounded-lg border border-slate-300 bg-slate-100 p-0.5 h-[34px] text-[11px] font-semibold">
+                                <button
+                                    type="button"
+                                    @click="uangMakanTransferMode = 'full'"
+                                    class="px-2.5 h-full rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                                    :class="uangMakanTransferMode === 'full' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                                >
+                                    Transfer Semua
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="uangMakanTransferMode = 'split'"
+                                    class="px-2.5 h-full rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                                    :class="uangMakanTransferMode === 'split' ? 'bg-sky-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                                >
+                                    Potong Titipan
+                                </button>
+                            </div>
                             <input
+                                v-if="uangMakanTransferMode === 'split'"
                                 v-model.number="uangMakanTransferPerHari"
                                 type="number"
                                 min="1000"
                                 step="1000"
-                                placeholder="Potong Rp/hr (mis. 20000)"
+                                placeholder="Rp/hr"
                                 title="Nominal per hari yang dipotong dari crew lain untuk dititipkan ke penerima terpilih"
-                                class="w-full h-[34px] px-3 rounded-lg border border-sky-300 bg-sky-50/40 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                                class="w-28 h-[34px] px-2.5 rounded-lg border border-sky-300 bg-sky-50/40 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                             />
                         </div>
                         <input
