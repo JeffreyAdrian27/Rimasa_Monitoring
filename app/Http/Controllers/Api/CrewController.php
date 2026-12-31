@@ -1307,14 +1307,23 @@ class CrewController extends Controller
         $user = $request->user();
         if ($user->isAdmin()) {
             return response()->json([
-                'message' => 'Admin tidak menginput kenaikan gaji secara langsung. Klik tombol Naik Gaji untuk memberi izin, lalu Pegawai yang menginput nominal baru.',
+                'message' => 'Admin tidak menginput kenaikan gaji secara langsung. Pengajuan kenaikan gaji dilakukan oleh Pegawai lalu di-ACC oleh Admin.',
             ], 403);
         }
 
-        if ($crew->approval_status !== 'naik_gaji') {
+        if (! $crew->is_active || $crew->tgl_resign) {
             return response()->json([
-                'message' => "Belum ada izin kenaikan gaji dari Admin untuk {$crew->nama}.",
-            ], 403);
+                'message' => "Crew {$crew->nama} tidak aktif / sudah resign sehingga tidak dapat diajukan kenaikan gaji.",
+            ], 422);
+        }
+
+        $status = $crew->approval_status ?: 'approved';
+        if (! in_array($status, ['approved', 'naik_gaji'], true)) {
+            return response()->json([
+                'message' => $status === 'naik_gaji_acc'
+                    ? "Pengajuan kenaikan gaji {$crew->nama} sedang menunggu ACC Admin."
+                    : "Pengajuan kenaikan gaji hanya tersedia untuk crew yang sudah berstatus Approved.",
+            ], 422);
         }
 
         $data = $request->validate([

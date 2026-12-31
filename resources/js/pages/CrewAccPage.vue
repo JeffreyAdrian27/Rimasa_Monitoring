@@ -151,11 +151,10 @@
                                     <div v-if="r.approved_by_name" class="text-[10px] text-slate-400 mt-0.5">{{ r.approved_by_name }}</div>
                                 </div>
                                 <div v-else-if="r.approval_status === 'naik_gaji'">
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 whitespace-nowrap">
-                                        <TrendingUp class="w-3 h-3 shrink-0" /> Izin Naik Gaji
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">
+                                        <TrendingUp class="w-3 h-3 shrink-0" /> Revisi Naik Gaji
                                     </span>
-                                    <div class="text-[10px] text-indigo-600 mt-0.5">Menunggu input pegawai</div>
-                                    <div v-if="r.approval_note" class="text-[11px] text-slate-500 mt-0.5 max-w-[200px] whitespace-normal">{{ r.approval_note }}</div>
+                                    <div v-if="r.approval_note" class="text-[11px] text-rose-600 mt-0.5 max-w-[200px] whitespace-normal">{{ r.approval_note }}</div>
                                 </div>
                                 <div v-else-if="r.approval_status === 'naik_gaji_acc'">
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">
@@ -214,16 +213,6 @@
                                         </button>
                                     </template>
                                     <template v-else-if="authStore.can('acc_crew', 'approve') && r.approval_status === 'approved'">
-                                        <button
-                                            v-if="r.is_active && !r.tgl_resign"
-                                            type="button"
-                                            :disabled="processing"
-                                            @click="openAllowRaiseModal(r)"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 disabled:opacity-50 text-indigo-700 text-[11px] font-semibold cursor-pointer"
-                                        >
-                                            <TrendingUp class="w-3.5 h-3.5" />
-                                            Naik Gaji
-                                        </button>
                                         <button
                                             type="button"
                                             :disabled="processing"
