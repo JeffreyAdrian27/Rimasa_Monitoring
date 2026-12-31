@@ -389,7 +389,7 @@
                                 <th class="px-4 py-2.5 text-center">Detail Cuti</th>
                                 <th class="px-4 py-2.5 text-center">History Tagihan</th>
                                 <th class="px-4 py-2.5 text-center">Status</th>
-                                <th v-if="!authStore.user?.is_admin && canEditOrDelete" class="px-4 py-2.5 text-right">Aksi</th>
+                                <th v-if="(!authStore.user?.is_admin && canEditOrDelete) || (authStore.user?.is_admin && authStore.can('acc_crew', 'approve'))" class="px-4 py-2.5 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -446,6 +446,25 @@
                                             Menunggu ACC
                                         </span>
                                     </div>
+                                    <div v-else-if="c.approval_status === 'naik_gaji'" class="inline-flex flex-col items-center">
+                                        <span
+                                            :title="c.approval_note || 'Izin kenaikan gaji dari Admin'"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700"
+                                        >
+                                            <TrendingUp class="w-3 h-3" /> Izin Naik Gaji
+                                        </span>
+                                        <span v-if="c.approval_note" class="text-[10px] text-indigo-600 mt-0.5 max-w-[140px] truncate" :title="c.approval_note">
+                                            {{ c.approval_note }}
+                                        </span>
+                                    </div>
+                                    <div v-else-if="c.approval_status === 'naik_gaji_acc'" class="inline-flex flex-col items-center">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                                            <TrendingUp class="w-3 h-3" /> Menunggu ACC Gaji
+                                        </span>
+                                        <span v-if="canViewSensitive && c.pending_gaji_pokok != null" class="text-[10px] text-emerald-700 font-semibold tabular-nums mt-0.5">
+                                            → {{ formatRupiah(c.pending_gaji_pokok) }}
+                                        </span>
+                                    </div>
                                     <div v-else-if="c.approval_status === 'revision'" class="inline-flex flex-col items-center">
                                         <span
                                             :title="c.approval_note || 'Perlu revisi'"
@@ -476,8 +495,37 @@
                                         Not Recruited
                                     </span>
                                 </td>
-                                <td v-if="!authStore.user?.is_admin && canEditOrDelete" class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1">
+                                <td v-if="(!authStore.user?.is_admin && canEditOrDelete) || (authStore.user?.is_admin && authStore.can('acc_crew', 'approve'))" class="px-4 py-2.5 text-right whitespace-nowrap">
+                                    <div v-if="authStore.user?.is_admin" class="inline-flex items-center gap-1">
+                                        <button
+                                            v-if="c.is_active && !c.tgl_resign && c.approval_status === 'approved'"
+                                            type="button"
+                                            @click="openAllowRaiseModal(c)"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                            <TrendingUp class="w-3.5 h-3.5" />
+                                            Naik Gaji
+                                        </button>
+                                        <button
+                                            v-else-if="c.approval_status === 'naik_gaji'"
+                                            type="button"
+                                            @click="cancelSalaryRaiseAdmin(c)"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                            Batal Izin
+                                        </button>
+                                    </div>
+                                    <div v-else class="inline-flex items-center gap-1">
+                                        <button
+                                            v-if="c.approval_status === 'naik_gaji' && authStore.can(pageKey, 'edit')"
+                                            type="button"
+                                            @click="openSalaryRaiseModal(c)"
+                                            title="Input Kenaikan Gaji Pokok"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                            <TrendingUp class="w-3.5 h-3.5" />
+                                            Naik Gaji
+                                        </button>
                                         <button
                                             v-if="c.is_active && (c.approval_status === 'approved' || c.approval_status === 'revision') && authStore.can(pageKey, 'edit')"
                                             @click="openResignModal(c)"
@@ -1648,6 +1696,118 @@
             </div>
         </div>
 
+        <!-- Modal Beri Izin Naik Gaji (Admin) -->
+        <div
+            v-if="allowRaiseCrew"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+            @mousedown.self="allowRaiseCrew = null"
+        >
+            <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 bg-indigo-50">
+                    <h3 class="text-base font-bold text-indigo-900">Beri Izin Kenaikan Gaji</h3>
+                    <p class="text-xs text-indigo-700 mt-0.5">
+                        {{ allowRaiseCrew.nama }} (PIN {{ allowRaiseCrew.pin || '-' }} · {{ allowRaiseCrew.jabatan || '-' }})
+                    </p>
+                </div>
+                <form @submit.prevent="submitAllowRaiseAdmin" class="p-6 space-y-4">
+                    <div v-if="canViewSensitive" class="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">Gaji Pokok Saat Ini</span>
+                        <span class="font-bold text-slate-900 tabular-nums">{{ formatRupiah(allowRaiseCrew.gaji_pokok || 0) }}</span>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                        Pegawai akan mendapat tombol <strong>Naik Gaji</strong> untuk menginput gaji pokok baru, lalu pengajuan masuk ke <strong>Acc Crew</strong> untuk Anda ACC.
+                    </p>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Catatan (opsional)</label>
+                        <input
+                            v-model="allowRaiseNote"
+                            placeholder="mis. Kenaikan gaji berkala / promosi..."
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                        />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            @click="allowRaiseCrew = null"
+                            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="salaryRaiseSaving"
+                            class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            {{ salaryRaiseSaving ? 'Memproses...' : 'Beri Izin Naik Gaji' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Input Kenaikan Gaji (Pegawai) -->
+        <div
+            v-if="salaryRaiseCrew"
+            class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
+            @mousedown.self="salaryRaiseCrew = null"
+        >
+            <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200 bg-indigo-50">
+                    <h3 class="text-base font-bold text-indigo-900">Input Kenaikan Gaji Pokok</h3>
+                    <p class="text-xs text-indigo-700 mt-0.5">
+                        {{ salaryRaiseCrew.nama }} (PIN {{ salaryRaiseCrew.pin || '-' }} · {{ salaryRaiseCrew.jabatan || '-' }})
+                    </p>
+                </div>
+                <form @submit.prevent="submitSalaryRaisePegawai" class="p-6 space-y-4">
+                    <div v-if="salaryRaiseCrew.approval_note" class="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-800">
+                        <strong>Catatan Admin:</strong> {{ salaryRaiseCrew.approval_note }}
+                    </div>
+                    <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                        <span class="text-slate-500">Gaji Pokok Saat Ini</span>
+                        <span class="font-bold text-slate-900 tabular-nums">{{ formatRupiah(salaryRaiseCrew.gaji_pokok || 0) }}</span>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Gaji Pokok Baru / Bulan (Rp) <span class="text-rose-500">*</span></label>
+                        <input
+                            v-model.number="salaryRaiseForm.gaji_pokok"
+                            type="number"
+                            min="0"
+                            step="1000"
+                            required
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-right font-semibold tabular-nums"
+                        />
+                        <div class="text-[11px] mt-1 text-right tabular-nums" :class="(Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'">
+                            Selisih: {{ (Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) >= 0 ? '+' : '' }}{{ formatRupiah(Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) }}
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan (opsional)</label>
+                        <input
+                            v-model="salaryRaiseForm.note"
+                            placeholder="mis. Efektif mulai periode berikutnya..."
+                            class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+                        />
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            @click="salaryRaiseCrew = null"
+                            class="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="salaryRaiseSaving"
+                            class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                        >
+                            {{ salaryRaiseSaving ? 'Mengirim...' : 'Ajukan Kenaikan Gaji' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <!-- Modal Proses Resign Crew -->
         <div
             v-if="resignModalCrew"
@@ -1854,7 +2014,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
-import { CalendarDays, Download, FileSpreadsheet, Pencil, ReceiptText, SlidersHorizontal, Trash2, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
+import { CalendarDays, Download, FileSpreadsheet, Pencil, ReceiptText, SlidersHorizontal, Trash2, TrendingUp, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
@@ -2983,6 +3143,81 @@ async function deleteLokasi(l) {
     }
 }
 
+// --- NAIK GAJI (IZIN ADMIN & INPUT PEGAWAI) ---
+const allowRaiseCrew = ref(null);
+const allowRaiseNote = ref('');
+const salaryRaiseCrew = ref(null);
+const salaryRaiseSaving = ref(false);
+const salaryRaiseForm = reactive({ gaji_pokok: 0, note: '' });
+
+function openAllowRaiseModal(c) {
+    allowRaiseCrew.value = c;
+    allowRaiseNote.value = '';
+}
+
+async function submitAllowRaiseAdmin() {
+    if (!allowRaiseCrew.value) return;
+    notice.value = '';
+    errorMsg.value = '';
+    salaryRaiseSaving.value = true;
+    try {
+        const res = await apiRequest(`/api/crews/${allowRaiseCrew.value.id}/allow-salary-raise`, {
+            method: 'POST',
+            body: JSON.stringify({ note: allowRaiseNote.value.trim() }),
+        });
+        notice.value = res.message;
+        allowRaiseCrew.value = null;
+        allowRaiseNote.value = '';
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal memberikan izin kenaikan gaji.';
+    } finally {
+        salaryRaiseSaving.value = false;
+    }
+}
+
+async function cancelSalaryRaiseAdmin(c) {
+    if (!window.confirm(`Batalkan izin kenaikan gaji untuk ${c.nama}?`)) return;
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest(`/api/crews/${c.id}/cancel-salary-raise`, { method: 'POST' });
+        notice.value = res.message;
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal membatalkan izin kenaikan gaji.';
+    }
+}
+
+function openSalaryRaiseModal(c) {
+    salaryRaiseCrew.value = c;
+    salaryRaiseForm.gaji_pokok = Number(c.gaji_pokok || 0);
+    salaryRaiseForm.note = '';
+}
+
+async function submitSalaryRaisePegawai() {
+    if (!salaryRaiseCrew.value) return;
+    notice.value = '';
+    errorMsg.value = '';
+    salaryRaiseSaving.value = true;
+    try {
+        const res = await apiRequest(`/api/crews/${salaryRaiseCrew.value.id}/submit-salary-raise`, {
+            method: 'POST',
+            body: JSON.stringify({
+                gaji_pokok: Number(salaryRaiseForm.gaji_pokok || 0),
+                note: salaryRaiseForm.note.trim(),
+            }),
+        });
+        notice.value = res.message;
+        salaryRaiseCrew.value = null;
+        await load();
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal mengajukan kenaikan gaji.';
+    } finally {
+        salaryRaiseSaving.value = false;
+    }
+}
+
 onMounted(load);
 useAutoRefresh(load, {
     pauseWhen: () =>
@@ -2994,7 +3229,9 @@ useAutoRefresh(load, {
                 importModalOpen.value ||
                 leaveModalOpen.value ||
                 jabatanRulesModalOpen.value ||
-                resignModalCrew.value
+                resignModalCrew.value ||
+                allowRaiseCrew.value ||
+                salaryRaiseCrew.value
         ),
 });
 </script>

@@ -28,6 +28,29 @@ use Illuminate\Validation\Rule;
 
 class CrewController extends Controller
 {
+    private static function parseSalaryRaiseMeta(Crew $c): array
+    {
+        $raw = (string) ($c->approval_note ?? '');
+        if ($raw !== '' && str_starts_with($raw, '{')) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && ($decoded['type'] ?? null) === 'naik_gaji') {
+                return [
+                    'is_salary_raise' => true,
+                    'old_gaji_pokok' => isset($decoded['old']) ? (float) $decoded['old'] : $c->gaji_pokok,
+                    'pending_gaji_pokok' => isset($decoded['new']) ? (float) $decoded['new'] : null,
+                    'display_note' => trim((string) ($decoded['note'] ?? '')) ?: null,
+                ];
+            }
+        }
+
+        return [
+            'is_salary_raise' => in_array($c->approval_status, ['naik_gaji', 'naik_gaji_acc'], true),
+            'old_gaji_pokok' => $c->gaji_pokok,
+            'pending_gaji_pokok' => null,
+            'display_note' => $raw !== '' ? $raw : null,
+        ];
+    }
+
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -81,7 +104,7 @@ class CrewController extends Controller
                     'cuti_quota' => $c->leaveQuotaForDate(),
                     'is_active' => $c->is_active,
                     'approval_status' => $approvalStatus,
-                    'approval_note' => $c->approval_note,
+                    'approval_note' => self::parseSalaryRaiseMeta($c)['display_note'],
                     'submitted_by_name' => $c->submittedUser?->name,
                     'approved_by_name' => $c->approvedUser?->name,
                     'approved_at' => $c->approved_at?->toDateTimeString(),
@@ -89,7 +112,9 @@ class CrewController extends Controller
                 ];
 
                 if ($canViewSensitive) {
+                    $meta = self::parseSalaryRaiseMeta($c);
                     $row['gaji_pokok'] = $c->gaji_pokok;
+                    $row['pending_gaji_pokok'] = $meta['pending_gaji_pokok'];
                     $row['pph'] = (float) ($c->pph ?? 0);
                 }
 
@@ -960,17 +985,17 @@ class CrewController extends Controller
             });
         }
 
-        $pendingCount = (clone $baseQuery)->where('approval_status', 'pending')->count();
-        $revisionCount = (clone $baseQuery)->where('approval_status', 'revision')->count();
+        $pendingCount = (clone $baseQuery)->whereIn('approval_status', ['pending', 'naik_gaji_acc'])->count();
+        $revisionCount = (clone $baseQuery)->whereIn('approval_status', ['revision', 'naik_gaji'])->count();
         $approvedCount = (clone $baseQuery)->where(function ($q) {
             $q->where('approval_status', 'approved')->orWhereNull('approval_status');
         })->count();
 
         $listQuery = clone $baseQuery;
         if ($status === 'pending') {
-            $listQuery->where('approval_status', 'pending');
+            $listQuery->whereIn('approval_status', ['pending', 'naik_gaji_acc']);
         } elseif ($status === 'revision') {
-            $listQuery->where('approval_status', 'revision');
+            $listQuery->whereIn('approval_status', ['revision', 'naik_gaji']);
         } elseif ($status === 'approved') {
             $listQuery->where(function ($q) {
                 $q->where('approval_status', 'approved')->orWhereNull('approval_status');
@@ -978,11 +1003,12 @@ class CrewController extends Controller
         }
 
         $records = $listQuery
-            ->orderByRaw("CASE approval_status WHEN 'pending' THEN 0 WHEN 'revision' THEN 1 ELSE 2 END ASC")
+            ->orderByRaw("CASE approval_status WHEN 'naik_gaji_acc' THEN 0 WHEN 'pending' THEN 1 WHEN 'naik_gaji' THEN 2 WHEN 'revision' THEN 3 ELSE 4 END ASC")
             ->orderByDesc('id')
             ->get()
             ->map(function (Crew $c) use ($canViewSensitive) {
                 $approvalStatus = $c->approval_status ?: 'approved';
+                $meta = self::parseSalaryRaiseMeta($c);
                 $row = [
                     'id' => $c->id,
                     'pin' => $c->pin,
@@ -994,6 +1020,7 @@ class CrewController extends Controller
                     'no_rekening' => $c->no_rekening,
                     'nama_pemilik_rekening' => $c->nama_pemilik_rekening,
                     'tgl_hired' => $c->tgl_hired?->toDateString(),
+                    'tgl_resign' => $c->tgl_resign?->toDateString(),
                     'tempat_lahir' => $c->tempat_lahir,
                     'tgl_lahir' => $c->tgl_lahir?->toDateString(),
                     'alamat' => $c->alamat,
@@ -1017,7 +1044,7 @@ class CrewController extends Controller
                     'kode_bpjs_tk' => $c->kode_bpjs_tk,
                     'is_active' => (bool) $c->is_active,
                     'approval_status' => $approvalStatus,
-                    'approval_note' => $c->approval_note,
+                    'approval_note' => $meta['display_note'],
                     'submitted_by_name' => $c->submittedUser?->name,
                     'approved_by_name' => $c->approvedUser?->name,
                     'approved_at' => $c->approved_at?->toDateTimeString(),
@@ -1025,6 +1052,7 @@ class CrewController extends Controller
                 ];
                 if ($canViewSensitive) {
                     $row['gaji_pokok'] = $c->gaji_pokok;
+                    $row['pending_gaji_pokok'] = $meta['pending_gaji_pokok'];
                     $row['pph'] = (float) ($c->pph ?? 0);
                 }
                 return $row;
@@ -1046,6 +1074,45 @@ class CrewController extends Controller
 
     public function approveCrew(Request $request, Crew $crew): JsonResponse
     {
+        if ($crew->approval_status === 'naik_gaji') {
+            return response()->json([
+                'message' => "Menunggu pegawai menginputkan nominal gaji baru untuk {$crew->nama}.",
+            ], 422);
+        }
+
+        if ($crew->approval_status === 'naik_gaji_acc') {
+            $meta = self::parseSalaryRaiseMeta($crew);
+            $oldGaji = $crew->gaji_pokok;
+            $newGaji = $meta['pending_gaji_pokok'];
+            if ($newGaji === null || $newGaji < 0) {
+                return response()->json([
+                    'message' => 'Nominal kenaikan gaji tidak valid. Kembalikan ke pegawai untuk diinput ulang.',
+                ], 422);
+            }
+
+            $crew->setGajiPokokValue($newGaji);
+            $crew->approval_status = 'approved';
+            $crew->approval_note = null;
+            $crew->approved_by = $request->user()->id;
+            $crew->approved_at = now();
+            $crew->save();
+
+            AuditLog::record('approve_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+                'gaji_pokok' => $oldGaji,
+            ], [
+                'nama' => $crew->nama,
+                'pin' => $crew->pin,
+                'gaji_pokok' => $newGaji,
+                'note' => $meta['display_note'],
+            ]);
+
+            PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
+
+            return response()->json([
+                'message' => "Kenaikan gaji {$crew->nama} (Rp " . number_format($oldGaji, 0, ',', '.') . ' -> Rp ' . number_format($newGaji, 0, ',', '.') . ') berhasil di-ACC dan diterapkan.',
+            ]);
+        }
+
         $crew->update([
             'approval_status' => 'approved',
             'approval_note' => null,
@@ -1074,18 +1141,42 @@ class CrewController extends Controller
         ]);
 
         $crews = Crew::whereIn('id', $data['ids'])
-            ->where('approval_status', '!=', 'approved')
+            ->whereIn('approval_status', ['pending', 'revision', 'naik_gaji_acc'])
             ->get();
 
         $approvedIds = [];
         foreach ($crews as $crew) {
-            $crew->update([
-                'approval_status' => 'approved',
-                'approval_note' => null,
-                'is_active' => $crew->tgl_resign ? false : true,
-                'approved_by' => $request->user()->id,
-                'approved_at' => now(),
-            ]);
+            if ($crew->approval_status === 'naik_gaji_acc') {
+                $meta = self::parseSalaryRaiseMeta($crew);
+                $oldGaji = $crew->gaji_pokok;
+                $newGaji = $meta['pending_gaji_pokok'];
+                if ($newGaji === null || $newGaji < 0) {
+                    continue;
+                }
+                $crew->setGajiPokokValue($newGaji);
+                $crew->approval_status = 'approved';
+                $crew->approval_note = null;
+                $crew->approved_by = $request->user()->id;
+                $crew->approved_at = now();
+                $crew->save();
+
+                AuditLog::record('approve_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+                    'gaji_pokok' => $oldGaji,
+                ], [
+                    'nama' => $crew->nama,
+                    'pin' => $crew->pin,
+                    'gaji_pokok' => $newGaji,
+                    'note' => $meta['display_note'],
+                ]);
+            } else {
+                $crew->update([
+                    'approval_status' => 'approved',
+                    'approval_note' => null,
+                    'is_active' => $crew->tgl_resign ? false : true,
+                    'approved_by' => $request->user()->id,
+                    'approved_at' => now(),
+                ]);
+            }
             $approvedIds[] = (int) $crew->id;
         }
 
@@ -1109,6 +1200,24 @@ class CrewController extends Controller
         ]);
 
         $note = trim($data['note']);
+
+        if ($crew->approval_status === 'naik_gaji_acc') {
+            $crew->update([
+                'approval_status' => 'naik_gaji',
+                'approval_note' => $note,
+                'approved_by' => $request->user()->id,
+            ]);
+
+            AuditLog::record('revise_salary_raise', 'crew', 'Crew', (string) $crew->id, null, [
+                'nama' => $crew->nama,
+                'note' => $note,
+            ]);
+
+            return response()->json([
+                'message' => "Pengajuan kenaikan gaji {$crew->nama} dikembalikan ke pegawai untuk diperbaiki.",
+            ]);
+        }
+
         $wasPending = $crew->approval_status === 'pending';
         $crew->update([
             'approval_status' => 'revision',
@@ -1127,6 +1236,119 @@ class CrewController extends Controller
 
         return response()->json([
             'message' => "Crew {$crew->nama} dikembalikan untuk revisi.",
+        ]);
+    }
+
+    public function allowSalaryRaise(Request $request, Crew $crew): JsonResponse
+    {
+        if (! $crew->is_active || $crew->tgl_resign) {
+            return response()->json([
+                'message' => "Crew {$crew->nama} tidak aktif / sudah resign sehingga tidak dapat diberikan izin kenaikan gaji.",
+            ], 422);
+        }
+
+        $status = $crew->approval_status ?: 'approved';
+        if ($status !== 'approved') {
+            return response()->json([
+                'message' => "Izin kenaikan gaji hanya dapat diberikan untuk crew yang sudah berstatus Approved.",
+            ], 422);
+        }
+
+        $data = $request->validate([
+            'note' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $note = trim((string) ($data['note'] ?? ''));
+
+        $crew->update([
+            'approval_status' => 'naik_gaji',
+            'approval_note' => $note !== '' ? $note : 'Izin kenaikan gaji dari Admin',
+            'approved_by' => $request->user()->id,
+        ]);
+
+        AuditLog::record('allow_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+            'gaji_pokok' => $crew->gaji_pokok,
+        ], [
+            'nama' => $crew->nama,
+            'note' => $crew->approval_note,
+        ]);
+
+        return response()->json([
+            'message' => "Izin kenaikan gaji untuk {$crew->nama} berhasil dibuka. Pegawai sekarang dapat menginput gaji pokok baru di Master Crew.",
+        ]);
+    }
+
+    public function cancelSalaryRaise(Request $request, Crew $crew): JsonResponse
+    {
+        if (! in_array($crew->approval_status, ['naik_gaji', 'naik_gaji_acc'], true)) {
+            return response()->json([
+                'message' => "Crew {$crew->nama} tidak sedang dalam proses kenaikan gaji.",
+            ], 422);
+        }
+
+        $crew->update([
+            'approval_status' => 'approved',
+            'approval_note' => null,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        AuditLog::record('cancel_salary_raise', 'crew', 'Crew', (string) $crew->id, null, [
+            'nama' => $crew->nama,
+        ]);
+
+        return response()->json([
+            'message' => "Izin kenaikan gaji untuk {$crew->nama} dibatalkan dan data kembali terkunci.",
+        ]);
+    }
+
+    public function submitSalaryRaise(Request $request, Crew $crew): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->isAdmin()) {
+            return response()->json([
+                'message' => 'Admin tidak menginput kenaikan gaji secara langsung. Klik tombol Naik Gaji untuk memberi izin, lalu Pegawai yang menginput nominal baru.',
+            ], 403);
+        }
+
+        if ($crew->approval_status !== 'naik_gaji') {
+            return response()->json([
+                'message' => "Belum ada izin kenaikan gaji dari Admin untuk {$crew->nama}.",
+            ], 403);
+        }
+
+        $data = $request->validate([
+            'gaji_pokok' => ['required', 'numeric', 'min:0'],
+            'note' => ['nullable', 'string', 'max:250'],
+        ]);
+
+        $oldGaji = $crew->gaji_pokok;
+        $newGaji = round((float) $data['gaji_pokok']);
+        $note = trim((string) ($data['note'] ?? ''));
+
+        $payload = json_encode([
+            'type' => 'naik_gaji',
+            'old' => $oldGaji,
+            'new' => $newGaji,
+            'note' => $note !== '' ? $note : null,
+        ], JSON_UNESCAPED_UNICODE);
+
+        $crew->update([
+            'approval_status' => 'naik_gaji_acc',
+            'approval_note' => $payload,
+            'submitted_by' => $user->id,
+        ]);
+
+        AuditLog::record('submit_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+            'gaji_pokok' => $oldGaji,
+        ], [
+            'nama' => $crew->nama,
+            'pending_gaji_pokok' => $newGaji,
+            'note' => $note,
+        ]);
+
+        return response()->json([
+            'message' => "Pengajuan kenaikan gaji {$crew->nama} (Rp " . number_format($oldGaji, 0, ',', '.') . ' -> Rp ' . number_format($newGaji, 0, ',', '.') . ') berhasil dikirim ke Admin untuk di-ACC.',
         ]);
     }
 

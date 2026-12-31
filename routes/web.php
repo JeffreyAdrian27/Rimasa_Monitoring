@@ -37,6 +37,12 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:acc_crew,approve');
     Route::post('/crews/{crew}/revise', [CrewController::class, 'reviseCrew'])
         ->middleware('permission:acc_crew,approve');
+    Route::post('/crews/{crew}/allow-salary-raise', [CrewController::class, 'allowSalaryRaise'])
+        ->middleware('permission:acc_crew,approve');
+    Route::post('/crews/{crew}/cancel-salary-raise', [CrewController::class, 'cancelSalaryRaise'])
+        ->middleware('permission:acc_crew,approve');
+    Route::post('/crews/{crew}/submit-salary-raise', [CrewController::class, 'submitSalaryRaise'])
+        ->middleware('permission:master_crew,edit');
     Route::get('/crews/{crew}/leave-detail', [CrewController::class, 'leaveDetail'])
         ->middleware('permission:master_crew,view');
     Route::get('/crews/{crew}/tagihan-history', [CrewController::class, 'tagihanHistory'])

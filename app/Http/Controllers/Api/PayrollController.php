@@ -1622,12 +1622,22 @@ class PayrollController extends Controller
                 ->where('status_kehadiran', 'cuti')
                 ->count();
 
-            $hariAlfaEksplisit = AbsensiHarian::where('crew_id', $crew->id)
+            $periodeMulaiDate = $periode->tanggal_mulai->copy()->startOfDay();
+            $periodeSelesaiDate = $periode->tanggal_selesai->copy()->startOfDay();
+            $crewHiredDate = $crew->tgl_hired ? $crew->tgl_hired->copy()->startOfDay() : null;
+            $hariBelumJoinRaw = ($crewHiredDate && $crewHiredDate->gt($periodeMulaiDate))
+                ? (int) $periodeMulaiDate->diffInDays(min($crewHiredDate, $periodeSelesaiDate->copy()->addDay()))
+                : 0;
+
+            $alfaQuery = AbsensiHarian::where('crew_id', $crew->id)
                 ->whereDate('tanggal', '>=', $mulaiStr)
                 ->whereDate('tanggal', '<=', $selesaiStr)
                 ->where('is_approved', true)
-                ->whereIn('status_kehadiran', ['alfa', 'sakit', 'izin'])
-                ->count();
+                ->whereIn('status_kehadiran', ['alfa', 'sakit', 'izin']);
+            if ($crewHiredDate && $crewHiredDate->gt($periodeMulaiDate)) {
+                $alfaQuery->whereDate('tanggal', '>=', $crewHiredDate->toDateString());
+            }
+            $hariAlfaEksplisit = $alfaQuery->count();
 
             $quota = $crew->leaveQuotaForDate($periode->tanggal_selesai);
             $usedBeforePeriod = AbsensiHarian::where('crew_id', $crew->id)
@@ -1661,8 +1671,10 @@ class PayrollController extends Controller
             }
 
             $divisorBasic = $isHoPeriod ? 25 : 30;
-            $potonganAbsensi = $totalHariAlfa > 0 && $gajiPokok > 0
-                ? round(($gajiPokok / $divisorBasic) * $totalHariAlfa)
+            $hariBelumJoin = min($divisorBasic, $hariBelumJoinRaw);
+            $totalHariPotonganAbsensi = min($divisorBasic, $totalHariAlfa + $hariBelumJoin);
+            $potonganAbsensi = $totalHariPotonganAbsensi > 0 && $gajiPokok > 0
+                ? round(($gajiPokok / $divisorBasic) * $totalHariPotonganAbsensi)
                 : 0;
 
             $pendapatanDetails = [
@@ -1832,11 +1844,11 @@ class PayrollController extends Controller
                 }
             }
 
-            // Potongan Absensi (total dari sakit, alpha, izin, dan kelebihan cuti)
-            if ($totalHariAlfa > 0 && $potonganAbsensi > 0) {
+            // Potongan Absensi (sakit, alpha, izin, kelebihan cuti, dan hari sebelum tanggal join)
+            if ($totalHariPotonganAbsensi > 0 && $potonganAbsensi > 0) {
                 $pengurangDetails[] = [
                     'jenis' => 'pengurang',
-                    'komponen' => "Potongan Absensi ({$totalHariAlfa} hr)",
+                    'komponen' => "Potongan Absensi ({$totalHariPotonganAbsensi} hr)",
                     'nominal' => $potonganAbsensi,
                 ];
             }
