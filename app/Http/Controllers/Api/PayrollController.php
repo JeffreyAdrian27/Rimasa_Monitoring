@@ -1581,10 +1581,31 @@ class PayrollController extends Controller
             }
         }
 
+        $periodeMulaiDate = $periode->tanggal_mulai->copy()->startOfDay();
+        $periodeSelesaiDate = $periode->tanggal_selesai->copy()->startOfDay();
         $crews = $crewQuery->get();
         $generated = 0;
 
+        $removeDraftSlipInPeriode = function (int $crewId) use ($periode): void {
+            $existingDraft = SlipGaji::where('periode_cutoff_id', $periode->id)
+                ->where('crew_id', $crewId)
+                ->where('status', 'draft')
+                ->first();
+            if ($existingDraft) {
+                $existingDraft->details()->delete();
+                $existingDraft->delete();
+            }
+        };
+
         foreach ($crews as $crew) {
+            $crewHiredDate = $crew->tgl_hired ? $crew->tgl_hired->copy()->startOfDay() : null;
+
+            // Jika crew baru join setelah periode cut off berakhir, jangan dihitung & hapus slip draft jika ada
+            if ($crewHiredDate && $crewHiredDate->gt($periodeSelesaiDate)) {
+                $removeDraftSlipInPeriode($crew->id);
+                continue;
+            }
+
             $gajiPokok = $crew->gaji_pokok;
             // Upah harian SELALU gaji_pokok / 30 (terlepas bulan 28/29/30/31 hari)
             $upahHarian = $gajiPokok / 30;
@@ -1625,9 +1646,6 @@ class PayrollController extends Controller
                 ->where('status_kehadiran', 'cuti')
                 ->count();
 
-            $periodeMulaiDate = $periode->tanggal_mulai->copy()->startOfDay();
-            $periodeSelesaiDate = $periode->tanggal_selesai->copy()->startOfDay();
-            $crewHiredDate = $crew->tgl_hired ? $crew->tgl_hired->copy()->startOfDay() : null;
             $hariBelumJoinRaw = ($crewHiredDate && $crewHiredDate->gt($periodeMulaiDate))
                 ? (int) $periodeMulaiDate->diffInDays(min($crewHiredDate, $periodeSelesaiDate->copy()->addDay()))
                 : 0;
@@ -1641,6 +1659,13 @@ class PayrollController extends Controller
                 $alfaQuery->whereDate('tanggal', '>=', $crewHiredDate->toDateString());
             }
             $hariAlfaEksplisit = $alfaQuery->count();
+
+            // Jika crew sama sekali belum memiliki absensi approved di periode ini, jangan dihitung & jangan muncul di rekap
+            $totalAbsensiPeriode = $absensiApproved->count() + $hariStandby + $hariHoRaw + $hariCuti + $hariAlfaEksplisit;
+            if ($totalAbsensiPeriode === 0) {
+                $removeDraftSlipInPeriode($crew->id);
+                continue;
+            }
 
             $quota = $crew->leaveQuotaForDate($periode->tanggal_selesai);
             $usedBeforePeriod = AbsensiHarian::where('crew_id', $crew->id)
