@@ -1610,6 +1610,23 @@ class CrewController extends Controller
         ]);
     }
 
+    public function destroyKontrakLog(AuditLog $auditLog): JsonResponse
+    {
+        if ($auditLog->action !== 'print_surat_kontrak') {
+            return response()->json([
+                'message' => 'Data yang dipilih bukan riwayat surat kontrak.',
+            ], 422);
+        }
+
+        $val = is_array($auditLog->new_values) ? $auditLog->new_values : [];
+        $nomor = $val['nomor_surat'] ?? ('#' . $auditLog->id);
+        $auditLog->delete();
+
+        return response()->json([
+            'message' => "Riwayat surat kontrak {$nomor} berhasil dihapus.",
+        ]);
+    }
+
     public function crewHistory(Request $request, Crew $crew): JsonResponse
     {
         $canViewSensitive = $request->user()->hasPagePermission('slip_gaji', 'view');

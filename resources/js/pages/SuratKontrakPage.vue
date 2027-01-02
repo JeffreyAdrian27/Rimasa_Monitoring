@@ -474,13 +474,25 @@
                                 <div class="text-[10px] text-slate-400">{{ h.printed_at || '-' }}</div>
                             </td>
                             <td class="px-3 py-2.5 text-right whitespace-nowrap">
-                                <button
-                                    type="button"
-                                    @click="loadHistoryToForm(h)"
-                                    class="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold cursor-pointer"
-                                >
-                                    Muat ke Form
-                                </button>
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        @click="loadHistoryToForm(h)"
+                                        class="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold cursor-pointer"
+                                    >
+                                        Muat ke Form
+                                    </button>
+                                    <button
+                                        v-if="authStore.can('surat_kontrak', 'delete')"
+                                        type="button"
+                                        @click="deleteHistory(h)"
+                                        title="Hapus Riwayat Kontrak"
+                                        aria-label="Hapus riwayat kontrak"
+                                        class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    >
+                                        <Trash2 class="w-4 h-4" />
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                         <tr v-if="!filteredHistory.length">
@@ -497,9 +509,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { AlertTriangle, Eye, Printer } from 'lucide-vue-next';
+import { AlertTriangle, Eye, Printer, Trash2 } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
+import { authStore } from '@/stores/auth';
 
 const ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const BULAN_ID = [
@@ -1230,6 +1243,22 @@ async function printBulkKontrak() {
         errorMsg.value = e.message || 'Gagal mencatat / mencetak surat kontrak massal.';
     } finally {
         printing.value = false;
+    }
+}
+
+async function deleteHistory(h) {
+    if (!window.confirm(`Hapus riwayat surat kontrak ${h.nomor_surat} (${h.crew_nama})? Nomor urut kontrak crew akan otomatis menyesuaikan.`)) return;
+    notice.value = '';
+    errorMsg.value = '';
+    try {
+        const res = await apiRequest(`/api/crews/kontrak/${h.id}`, { method: 'DELETE' });
+        notice.value = res.message;
+        await load();
+        if (selectedCrew.value && selectedCrew.value.id === h.crew_id) {
+            onSelectCrew();
+        }
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal menghapus riwayat surat kontrak.';
     }
 }
 

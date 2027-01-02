@@ -35,6 +35,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:surat_kontrak,view');
     Route::post('/crews/{crew}/kontrak/log', [CrewController::class, 'logKontrakPrint'])
         ->middleware('permission:surat_kontrak,view');
+    Route::delete('/crews/kontrak/{auditLog}', [CrewController::class, 'destroyKontrakLog'])
+        ->middleware('permission:surat_kontrak,delete');
     Route::get('/crews/acc-list', [CrewController::class, 'accList'])
         ->middleware('permission:acc_crew,view');
     Route::post('/crews/approve-bulk', [CrewController::class, 'approveBulk'])
