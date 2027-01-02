@@ -1086,9 +1086,12 @@ class CrewController extends Controller
             $newGaji = $meta['pending_gaji_pokok'];
             if ($newGaji === null || $newGaji < 0) {
                 return response()->json([
-                    'message' => 'Nominal kenaikan gaji tidak valid. Kembalikan ke pegawai untuk diinput ulang.',
+                    'message' => 'Nominal perubahan gaji tidak valid. Kembalikan ke pegawai untuk diinput ulang.',
                 ], 422);
             }
+
+            $isDown = $newGaji < $oldGaji;
+            $labelPerubahan = $isDown ? 'Penurunan gaji' : 'Kenaikan gaji';
 
             $crew->setGajiPokokValue($newGaji);
             $crew->approval_status = 'approved';
@@ -1097,19 +1100,20 @@ class CrewController extends Controller
             $crew->approved_at = now();
             $crew->save();
 
-            AuditLog::record('approve_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+            AuditLog::record($isDown ? 'approve_salary_decrease' : 'approve_salary_raise', 'crew', 'Crew', (string) $crew->id, [
                 'gaji_pokok' => $oldGaji,
             ], [
                 'nama' => $crew->nama,
                 'pin' => $crew->pin,
                 'gaji_pokok' => $newGaji,
+                'direction' => $isDown ? 'turun' : 'naik',
                 'note' => $meta['display_note'],
             ]);
 
             PayrollController::recalculateOpenGeneratedPeriodes([$crew->id]);
 
             return response()->json([
-                'message' => "Kenaikan gaji {$crew->nama} (Rp " . number_format($oldGaji, 0, ',', '.') . ' -> Rp ' . number_format($newGaji, 0, ',', '.') . ') berhasil di-ACC dan diterapkan.',
+                'message' => "{$labelPerubahan} {$crew->nama} (Rp " . number_format($oldGaji, 0, ',', '.') . ' -> Rp ' . number_format($newGaji, 0, ',', '.') . ') berhasil di-ACC dan diterapkan.',
             ]);
         }
 
@@ -1153,6 +1157,7 @@ class CrewController extends Controller
                 if ($newGaji === null || $newGaji < 0) {
                     continue;
                 }
+                $isDown = $newGaji < $oldGaji;
                 $crew->setGajiPokokValue($newGaji);
                 $crew->approval_status = 'approved';
                 $crew->approval_note = null;
@@ -1160,12 +1165,13 @@ class CrewController extends Controller
                 $crew->approved_at = now();
                 $crew->save();
 
-                AuditLog::record('approve_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+                AuditLog::record($isDown ? 'approve_salary_decrease' : 'approve_salary_raise', 'crew', 'Crew', (string) $crew->id, [
                     'gaji_pokok' => $oldGaji,
                 ], [
                     'nama' => $crew->nama,
                     'pin' => $crew->pin,
                     'gaji_pokok' => $newGaji,
+                    'direction' => $isDown ? 'turun' : 'naik',
                     'note' => $meta['display_note'],
                 ]);
             } else {
@@ -1208,13 +1214,13 @@ class CrewController extends Controller
                 'approved_by' => $request->user()->id,
             ]);
 
-            AuditLog::record('revise_salary_raise', 'crew', 'Crew', (string) $crew->id, null, [
+            AuditLog::record('revise_salary_change', 'crew', 'Crew', (string) $crew->id, null, [
                 'nama' => $crew->nama,
                 'note' => $note,
             ]);
 
             return response()->json([
-                'message' => "Pengajuan kenaikan gaji {$crew->nama} dikembalikan ke pegawai untuk diperbaiki.",
+                'message' => "Pengajuan perubahan gaji {$crew->nama} dikembalikan ke pegawai untuk diperbaiki.",
             ]);
         }
 
@@ -1333,12 +1339,21 @@ class CrewController extends Controller
 
         $oldGaji = $crew->gaji_pokok;
         $newGaji = round((float) $data['gaji_pokok']);
+        if ($newGaji === round($oldGaji)) {
+            return response()->json([
+                'message' => 'Nominal gaji pokok baru harus berbeda dari gaji pokok saat ini.',
+            ], 422);
+        }
+
+        $isDown = $newGaji < $oldGaji;
+        $labelPerubahan = $isDown ? 'penurunan gaji' : 'kenaikan gaji';
         $note = trim((string) ($data['note'] ?? ''));
 
         $payload = json_encode([
             'type' => 'naik_gaji',
             'old' => $oldGaji,
             'new' => $newGaji,
+            'direction' => $isDown ? 'turun' : 'naik',
             'note' => $note !== '' ? $note : null,
         ], JSON_UNESCAPED_UNICODE);
 
@@ -1348,16 +1363,17 @@ class CrewController extends Controller
             'submitted_by' => $user->id,
         ]);
 
-        AuditLog::record('submit_salary_raise', 'crew', 'Crew', (string) $crew->id, [
+        AuditLog::record($isDown ? 'submit_salary_decrease' : 'submit_salary_raise', 'crew', 'Crew', (string) $crew->id, [
             'gaji_pokok' => $oldGaji,
         ], [
             'nama' => $crew->nama,
             'pending_gaji_pokok' => $newGaji,
+            'direction' => $isDown ? 'turun' : 'naik',
             'note' => $note,
         ]);
 
         return response()->json([
-            'message' => "Pengajuan kenaikan gaji {$crew->nama} (Rp " . number_format($oldGaji, 0, ',', '.') . ' -> Rp ' . number_format($newGaji, 0, ',', '.') . ') berhasil dikirim ke Admin untuk di-ACC.',
+            'message' => "Pengajuan {$labelPerubahan} {$crew->nama} (Rp " . number_format($oldGaji, 0, ',', '.') . ' -> Rp ' . number_format($newGaji, 0, ',', '.') . ') berhasil dikirim ke Admin untuk di-ACC.',
         ]);
     }
 

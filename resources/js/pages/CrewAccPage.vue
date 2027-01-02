@@ -133,7 +133,7 @@
                             <td v-if="canViewSensitive" class="px-3 py-2.5 text-right tabular-nums text-xs font-semibold text-slate-800 whitespace-nowrap">
                                 <template v-if="r.approval_status === 'naik_gaji_acc' && r.pending_gaji_pokok != null">
                                     <div class="text-[11px] text-slate-400 line-through font-normal">{{ formatRupiah(r.gaji_pokok) }}</div>
-                                    <div class="text-emerald-700 font-bold">{{ formatRupiah(r.pending_gaji_pokok) }}</div>
+                                    <div class="font-bold" :class="r.pending_gaji_pokok >= r.gaji_pokok ? 'text-emerald-700' : 'text-rose-700'">{{ formatRupiah(r.pending_gaji_pokok) }}</div>
                                     <div class="text-[10px]" :class="r.pending_gaji_pokok >= r.gaji_pokok ? 'text-emerald-600' : 'text-rose-600'">
                                         {{ r.pending_gaji_pokok >= r.gaji_pokok ? '+' : '' }}{{ formatRupiah(r.pending_gaji_pokok - r.gaji_pokok) }}
                                     </div>
@@ -152,13 +152,18 @@
                                 </div>
                                 <div v-else-if="r.approval_status === 'naik_gaji'">
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">
-                                        <TrendingUp class="w-3 h-3 shrink-0" /> Revisi Naik Gaji
+                                        <TrendingUp class="w-3 h-3 shrink-0" /> Revisi Ubah Gaji
                                     </span>
                                     <div v-if="r.approval_note" class="text-[11px] text-rose-600 mt-0.5 max-w-[200px] whitespace-normal">{{ r.approval_note }}</div>
                                 </div>
                                 <div v-else-if="r.approval_status === 'naik_gaji_acc'">
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">
-                                        <TrendingUp class="w-3 h-3 shrink-0" /> ACC Naik Gaji
+                                    <span
+                                        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap"
+                                        :class="r.pending_gaji_pokok != null && r.pending_gaji_pokok < r.gaji_pokok ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'"
+                                    >
+                                        <TrendingDown v-if="r.pending_gaji_pokok != null && r.pending_gaji_pokok < r.gaji_pokok" class="w-3 h-3 shrink-0" />
+                                        <TrendingUp v-else class="w-3 h-3 shrink-0" />
+                                        {{ r.pending_gaji_pokok != null && r.pending_gaji_pokok < r.gaji_pokok ? 'ACC Turun Gaji' : 'ACC Naik Gaji' }}
                                     </span>
                                     <div v-if="r.approval_note" class="text-[11px] text-slate-600 mt-0.5 max-w-[200px] whitespace-normal">{{ r.approval_note }}</div>
                                 </div>
@@ -381,7 +386,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { CheckCircle2, Lock, RotateCcw, TrendingUp } from 'lucide-vue-next';
+import { CheckCircle2, Lock, RotateCcw, TrendingDown, TrendingUp } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest } from '@/services/api';
 import { authStore } from '@/stores/auth';

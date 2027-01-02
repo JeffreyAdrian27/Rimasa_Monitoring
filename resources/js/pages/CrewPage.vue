@@ -448,20 +448,29 @@
                                     </div>
                                     <div v-else-if="c.approval_status === 'naik_gaji'" class="inline-flex flex-col items-center">
                                         <span
-                                            :title="c.approval_note || 'Revisi kenaikan gaji'"
+                                            :title="c.approval_note || 'Revisi perubahan gaji'"
                                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700"
                                         >
-                                            <TrendingUp class="w-3 h-3" /> Revisi Naik Gaji
+                                            <TrendingUp class="w-3 h-3" /> Revisi Ubah Gaji
                                         </span>
                                         <span v-if="c.approval_note" class="text-[10px] text-rose-600 mt-0.5 max-w-[140px] truncate" :title="c.approval_note">
                                             {{ c.approval_note }}
                                         </span>
                                     </div>
                                     <div v-else-if="c.approval_status === 'naik_gaji_acc'" class="inline-flex flex-col items-center">
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
-                                            <TrendingUp class="w-3 h-3" /> Menunggu ACC Gaji
+                                        <span
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                            :class="c.pending_gaji_pokok != null && c.pending_gaji_pokok < c.gaji_pokok ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'"
+                                        >
+                                            <TrendingDown v-if="c.pending_gaji_pokok != null && c.pending_gaji_pokok < c.gaji_pokok" class="w-3 h-3" />
+                                            <TrendingUp v-else class="w-3 h-3" />
+                                            {{ c.pending_gaji_pokok != null && c.pending_gaji_pokok < c.gaji_pokok ? 'ACC Turun Gaji' : 'ACC Naik Gaji' }}
                                         </span>
-                                        <span v-if="canViewSensitive && c.pending_gaji_pokok != null" class="text-[10px] text-emerald-700 font-semibold tabular-nums mt-0.5">
+                                        <span
+                                            v-if="canViewSensitive && c.pending_gaji_pokok != null"
+                                            class="text-[10px] font-semibold tabular-nums mt-0.5"
+                                            :class="c.pending_gaji_pokok < c.gaji_pokok ? 'text-rose-700' : 'text-emerald-700'"
+                                        >
                                             → {{ formatRupiah(c.pending_gaji_pokok) }}
                                         </span>
                                     </div>
@@ -501,11 +510,11 @@
                                             v-if="c.is_active && !c.tgl_resign && (c.approval_status === 'approved' || c.approval_status === 'naik_gaji') && authStore.can(pageKey, 'edit')"
                                             type="button"
                                             @click="openSalaryRaiseModal(c)"
-                                            title="Ajukan Kenaikan Gaji Pokok"
+                                            title="Ajukan Kenaikan / Penurunan Gaji Pokok"
                                             class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition-colors cursor-pointer"
                                         >
                                             <TrendingUp class="w-3.5 h-3.5" />
-                                            Naik Gaji
+                                            Ubah Gaji
                                         </button>
                                         <button
                                             v-if="c.is_active && (c.approval_status === 'approved' || c.approval_status === 'revision') && authStore.can(pageKey, 'edit')"
@@ -1726,22 +1735,33 @@
             </div>
         </div>
 
-        <!-- Modal Input Kenaikan Gaji (Pegawai) -->
+        <!-- Modal Input Naik / Turun Gaji (Pegawai) -->
         <div
             v-if="salaryRaiseCrew"
             class="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
             @mousedown.self="salaryRaiseCrew = null"
         >
             <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-200 bg-indigo-50">
-                    <h3 class="text-base font-bold text-indigo-900">Input Kenaikan Gaji Pokok</h3>
-                    <p class="text-xs text-indigo-700 mt-0.5">
+                <div
+                    class="px-6 py-4 border-b border-slate-200"
+                    :class="Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0) ? 'bg-rose-50' : 'bg-indigo-50'"
+                >
+                    <h3
+                        class="text-base font-bold"
+                        :class="Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0) ? 'text-rose-900' : 'text-indigo-900'"
+                    >
+                        {{ Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0) ? 'Ajukan Penurunan Gaji Pokok' : 'Ajukan Kenaikan / Penurunan Gaji Pokok' }}
+                    </h3>
+                    <p
+                        class="text-xs mt-0.5"
+                        :class="Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0) ? 'text-rose-700' : 'text-indigo-700'"
+                    >
                         {{ salaryRaiseCrew.nama }} (PIN {{ salaryRaiseCrew.pin || '-' }} · {{ salaryRaiseCrew.jabatan || '-' }})
                     </p>
                 </div>
                 <form @submit.prevent="submitSalaryRaisePegawai" class="p-6 space-y-4">
-                    <div v-if="salaryRaiseCrew.approval_note" class="p-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-800">
-                        <strong>Catatan Admin:</strong> {{ salaryRaiseCrew.approval_note }}
+                    <div v-if="salaryRaiseCrew.approval_note && salaryRaiseCrew.approval_status === 'naik_gaji'" class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <strong>Catatan Revisi Admin:</strong> {{ salaryRaiseCrew.approval_note }}
                     </div>
                     <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
                         <span class="text-slate-500">Gaji Pokok Saat Ini</span>
@@ -1757,15 +1777,34 @@
                             required
                             class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm text-right font-semibold tabular-nums"
                         />
-                        <div class="text-[11px] mt-1 text-right tabular-nums" :class="(Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) >= 0 ? 'text-emerald-600 font-semibold' : 'text-rose-600 font-semibold'">
-                            Selisih: {{ (Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) >= 0 ? '+' : '' }}{{ formatRupiah(Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) }}
+                        <div class="flex items-center justify-between text-[11px] mt-1.5">
+                            <span
+                                v-if="Number(salaryRaiseForm.gaji_pokok || 0) > Number(salaryRaiseCrew.gaji_pokok || 0)"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold"
+                            >
+                                <TrendingUp class="w-3 h-3" /> Naik Gaji
+                            </span>
+                            <span
+                                v-else-if="Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0)"
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold"
+                            >
+                                <TrendingDown class="w-3 h-3" /> Turun Gaji
+                            </span>
+                            <span v-else class="text-slate-400">Belum ada perubahan</span>
+
+                            <span
+                                class="tabular-nums font-semibold"
+                                :class="Number(salaryRaiseForm.gaji_pokok || 0) > Number(salaryRaiseCrew.gaji_pokok || 0) ? 'text-emerald-600' : (Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0) ? 'text-rose-600' : 'text-slate-400')"
+                            >
+                                Selisih: {{ (Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) > 0 ? '+' : '' }}{{ formatRupiah(Number(salaryRaiseForm.gaji_pokok || 0) - Number(salaryRaiseCrew.gaji_pokok || 0)) }}
+                            </span>
                         </div>
                     </div>
                     <div>
                         <label class="block text-[11px] font-medium text-slate-600 mb-1">Keterangan (opsional)</label>
                         <input
                             v-model="salaryRaiseForm.note"
-                            placeholder="mis. Efektif mulai periode berikutnya..."
+                            placeholder="mis. Kenaikan gaji berkala / penyesuaian jabatan..."
                             class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
                         />
                     </div>
@@ -1779,10 +1818,17 @@
                         </button>
                         <button
                             type="submit"
-                            :disabled="salaryRaiseSaving"
-                            class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                            :disabled="salaryRaiseSaving || Number(salaryRaiseForm.gaji_pokok || 0) === Number(salaryRaiseCrew.gaji_pokok || 0)"
+                            class="px-4 py-2 rounded-lg disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                            :class="Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0) ? 'bg-rose-600 hover:bg-rose-500' : 'bg-indigo-600 hover:bg-indigo-500'"
                         >
-                            {{ salaryRaiseSaving ? 'Mengirim...' : 'Ajukan Kenaikan Gaji' }}
+                            {{
+                                salaryRaiseSaving
+                                    ? 'Mengirim...'
+                                    : Number(salaryRaiseForm.gaji_pokok || 0) < Number(salaryRaiseCrew.gaji_pokok || 0)
+                                      ? 'Ajukan Turun Gaji'
+                                      : 'Ajukan Naik Gaji'
+                            }}
                         </button>
                     </div>
                 </form>
@@ -1995,7 +2041,7 @@
 
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
-import { CalendarDays, Download, FileSpreadsheet, Pencil, ReceiptText, SlidersHorizontal, Trash2, TrendingUp, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
+import { CalendarDays, Download, FileSpreadsheet, Pencil, ReceiptText, SlidersHorizontal, Trash2, TrendingDown, TrendingUp, Upload, UserCheck, UserMinus, UserX } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import PaginationBar from '@/components/PaginationBar.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
