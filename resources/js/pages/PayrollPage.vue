@@ -120,6 +120,13 @@
                                 Close & Kunci
                             </button>
                             <button
+                                v-else-if="p.status === 'closed' && authStore.can('slip_gaji', 'edit')"
+                                @click="reopenPeriode(p)"
+                                class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold cursor-pointer"
+                            >
+                                Buka Kunci
+                            </button>
+                            <button
                                 v-if="p.status === 'open' && authStore.can('slip_gaji', 'edit')"
                                 @click="editPeriode(p)"
                                 title="Edit Periode Cut Off"
