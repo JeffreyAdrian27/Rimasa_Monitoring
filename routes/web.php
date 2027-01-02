@@ -31,6 +31,8 @@ Route::prefix('api')->middleware(['auth', 'session.active'])->group(function () 
         ->middleware('permission:master_crew|acc_crew|surat_kontrak|master_armada|posisi_armada|master_proyek,view');
     Route::get('/crews/kontrak', [CrewController::class, 'kontrakIndex'])
         ->middleware('permission:surat_kontrak,view');
+    Route::post('/crews/kontrak/log-bulk', [CrewController::class, 'logKontrakPrintBulk'])
+        ->middleware('permission:surat_kontrak,view');
     Route::post('/crews/{crew}/kontrak/log', [CrewController::class, 'logKontrakPrint'])
         ->middleware('permission:surat_kontrak,view');
     Route::get('/crews/acc-list', [CrewController::class, 'accList'])

@@ -8,24 +8,55 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <button
-                    v-if="selectedCrew"
-                    type="button"
-                    @click="showPreview = !showPreview"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
-                >
-                    <Eye class="w-3.5 h-3.5" />
-                    {{ showPreview ? 'Sembunyikan Preview' : 'Preview 4 Halaman' }}
-                </button>
-                <button
-                    type="button"
-                    :disabled="!selectedCrew || printing"
-                    @click="printKontrak"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
-                >
-                    <Printer class="w-3.5 h-3.5" />
-                    {{ printing ? 'Menyiapkan...' : 'Cetak / Print PDF' }}
-                </button>
+                <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs font-semibold">
+                    <button
+                        type="button"
+                        @click="mode = 'single'"
+                        class="px-3 py-1.5 rounded-md transition-colors cursor-pointer"
+                        :class="mode === 'single' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                    >
+                        1 Crew (Custom)
+                    </button>
+                    <button
+                        type="button"
+                        @click="mode = 'bulk'"
+                        class="px-3 py-1.5 rounded-md transition-colors cursor-pointer"
+                        :class="mode === 'bulk' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                    >
+                        Pilih Banyak Crew ({{ bulkSelectedIds.length }})
+                    </button>
+                </div>
+                <template v-if="mode === 'single'">
+                    <button
+                        v-if="selectedCrew"
+                        type="button"
+                        @click="showPreview = !showPreview"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                        <Eye class="w-3.5 h-3.5" />
+                        {{ showPreview ? 'Sembunyikan Preview' : 'Preview 4 Halaman' }}
+                    </button>
+                    <button
+                        type="button"
+                        :disabled="!selectedCrew || printing"
+                        @click="printKontrak"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        <Printer class="w-3.5 h-3.5" />
+                        {{ printing ? 'Menyiapkan...' : 'Cetak / Print PDF' }}
+                    </button>
+                </template>
+                <template v-else>
+                    <button
+                        type="button"
+                        :disabled="!bulkSelectedIds.length || printing"
+                        @click="printBulkKontrak"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                    >
+                        <Printer class="w-3.5 h-3.5" />
+                        {{ printing ? 'Menyiapkan...' : `Cetak ${bulkSelectedIds.length} Crew (${bulkSelectedIds.length * 4} Hal)` }}
+                    </button>
+                </template>
             </div>
         </div>
 
@@ -36,8 +67,68 @@
             {{ errorMsg }}
         </div>
 
-        <!-- Form Pengisian Surat Kontrak -->
-        <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+        <!-- Peringatan Kontrak Akan Habis (<= 1 Bulan) / Sudah Habis -->
+        <div
+            v-if="renewalAlerts.length"
+            class="bg-amber-50/90 border border-amber-300 rounded-xl p-4 space-y-3"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <AlertTriangle class="w-4 h-4 text-amber-600 shrink-0" />
+                    <h3 class="text-sm font-bold text-amber-900">
+                        Perlu Cetak Kontrak Perpanjangan ({{ renewalAlerts.length }} Crew)
+                    </h3>
+                </div>
+                <span class="text-[11px] font-medium text-amber-800">
+                    Tanda otomatis muncul ≤ 30 hari sebelum kontrak berakhir
+                </span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                <div
+                    v-for="c in renewalAlerts"
+                    :key="c.id"
+                    class="bg-white rounded-lg border p-3 flex items-center justify-between gap-3"
+                    :class="c.renewal_status === 'expired' ? 'border-rose-300' : 'border-amber-200'"
+                >
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-mono text-[11px] font-bold text-sky-700">{{ c.pin || '-' }}</span>
+                            <span class="text-xs font-bold text-slate-900 truncate">{{ c.nama }}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">
+                            Kontrak ke-{{ c.last_kontrak_ke }} habis: <strong class="text-slate-800">{{ formatTanggalPanjang(c.last_tanggal_selesai) }}</strong>
+                        </div>
+                        <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                            <span
+                                class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                :class="c.renewal_status === 'expired' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'"
+                            >
+                                {{
+                                    c.renewal_status === 'expired'
+                                        ? `Lewat ${Math.abs(c.days_until_expiry)} hari`
+                                        : c.days_until_expiry === 0
+                                          ? 'Habis Hari Ini'
+                                          : `Sisa ${c.days_until_expiry} hari`
+                                }}
+                            </span>
+                            <span class="text-[10px] text-emerald-700 font-semibold">
+                                Kontrak ke-{{ c.next_kontrak_ke }} mulai {{ formatTanggalPanjang(c.next_mulai_kerja) }}
+                            </span>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        @click="prepareRenewal(c)"
+                        class="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                        Cetak ke-{{ c.next_kontrak_ke }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Form Pengisian Surat Kontrak (Mode 1 Crew) -->
+        <div v-if="mode === 'single'" class="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
             <!-- Pilih Crew & Nomor Surat -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
                 <div class="lg:col-span-5">
@@ -133,8 +224,20 @@
                             <input v-model="form.mulai_kerja" type="date" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs" />
                         </div>
                         <div>
-                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Jangka Waktu (Pasal 1)</label>
-                            <input v-model="form.jangka_waktu" placeholder="mis. 6 Bulan" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs" />
+                            <label class="block text-[11px] font-medium text-slate-600 mb-1">Lama Kontrak (Bulan)</label>
+                            <div class="flex items-center gap-2">
+                                <input
+                                    v-model.number="form.jangka_waktu_bulan"
+                                    type="number"
+                                    min="1"
+                                    max="120"
+                                    class="w-20 h-[36px] px-2.5 rounded-lg border border-slate-300 text-xs font-semibold text-center tabular-nums"
+                                />
+                                <div class="flex-1 h-[36px] px-2.5 rounded-lg border border-emerald-200 bg-emerald-50/70 flex items-center justify-between text-[11px]">
+                                    <span class="text-slate-500">s/d</span>
+                                    <span class="font-semibold text-emerald-800 tabular-nums">{{ formatTanggalPanjang(tanggalSelesaiOtomatis) }}</span>
+                                </div>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-[11px] font-medium text-slate-600 mb-1">Tempat Penerimaan (Pasal 1)</label>
@@ -156,8 +259,159 @@
             </div>
         </div>
 
+        <!-- Mode Cetak Massal (Pilih Banyak Crew) -->
+        <div v-if="mode === 'bulk'" class="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pb-4 border-b border-slate-100">
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Pihak Pertama</label>
+                    <input v-model="form.pihak_pertama_nama" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Jabatan Pihak Pertama</label>
+                    <input v-model="form.pihak_pertama_jabatan" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tanggal Surat / TTD</label>
+                    <input v-model="form.tanggal_surat" type="date" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Lama Kontrak Default (Bln)</label>
+                    <input v-model.number="bulkDefaultMonths" type="number" min="1" max="120" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs font-semibold tabular-nums" />
+                </div>
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Tempat Penerimaan</label>
+                    <input v-model="form.tempat_penerimaan" class="w-full h-[36px] px-3 rounded-lg border border-slate-300 text-xs" />
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                    <input
+                        v-model="bulkSearch"
+                        type="text"
+                        placeholder="Cari PIN / Nama / Jabatan / Armada..."
+                        class="w-full sm:w-64 px-3 h-[34px] rounded-lg border border-slate-300 text-xs"
+                    />
+                    <button
+                        type="button"
+                        @click="selectAllBulkFiltered"
+                        class="px-3 h-[34px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                        Pilih Semua ({{ bulkFilteredCrews.length }})
+                    </button>
+                    <button
+                        v-if="renewalAlerts.length"
+                        type="button"
+                        @click="selectRenewalAlertsBulk"
+                        class="px-3 h-[34px] rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold cursor-pointer"
+                    >
+                        Pilih Perlu Perpanjangan ({{ renewalAlerts.length }})
+                    </button>
+                    <button
+                        v-if="bulkSelectedIds.length"
+                        type="button"
+                        @click="bulkSelectedIds = []"
+                        class="px-3 h-[34px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold cursor-pointer"
+                    >
+                        Kosongkan
+                    </button>
+                </div>
+                <span class="text-xs font-semibold text-sky-700 tabular-nums">
+                    {{ bulkSelectedIds.length }} crew dipilih ({{ bulkSelectedIds.length * 4 }} halaman)
+                </span>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+                <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+                            <tr>
+                                <th class="px-3 py-2.5 w-10 text-center">
+                                    <input
+                                        type="checkbox"
+                                        :checked="allBulkChecked"
+                                        :disabled="!bulkFilteredCrews.length"
+                                        @change="toggleBulkAll"
+                                        class="rounded"
+                                    />
+                                </th>
+                                <th class="px-3 py-2.5">PIN &amp; Nama Crew</th>
+                                <th class="px-3 py-2.5">Jabatan &amp; Penempatan</th>
+                                <th class="px-3 py-2.5">Nomor Surat (Otomatis)</th>
+                                <th class="px-3 py-2.5">Periode Kontrak (Otomatis)</th>
+                                <th class="px-3 py-2.5 text-right">Upah Pokok</th>
+                                <th class="px-3 py-2.5 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr
+                                v-for="c in bulkFilteredCrews"
+                                :key="c.id"
+                                class="hover:bg-slate-50 cursor-pointer"
+                                :class="bulkSelectedIds.includes(c.id) ? 'bg-sky-50/60' : ''"
+                                @click="toggleBulkCrew(c.id)"
+                            >
+                                <td class="px-3 py-2 text-center" @click.stop>
+                                    <input type="checkbox" :value="c.id" v-model="bulkSelectedIds" class="rounded" />
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    <div class="font-semibold text-slate-900">{{ c.nama }}</div>
+                                    <div class="text-[11px] text-slate-400 font-mono">PIN {{ c.pin || '-' }} · Kontrak ke-{{ c.next_kontrak_ke }}</div>
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap">
+                                    <div class="text-slate-800">{{ c.jabatan || '-' }}</div>
+                                    <div class="text-[11px] text-slate-400">{{ c.armada_label }}</div>
+                                </td>
+                                <td class="px-3 py-2 font-mono text-[11px] font-semibold text-sky-800 whitespace-nowrap">
+                                    {{ formatNomorSuratFor(c.pin, c.next_kontrak_ke) }}
+                                </td>
+                                <td class="px-3 py-2 whitespace-nowrap tabular-nums">
+                                    <div class="text-slate-800">
+                                        {{ formatTanggalPanjang(c.next_mulai_kerja || c.tgl_hired) }} s/d
+                                        {{ formatTanggalPanjang(addMonthsMinusOneDay(c.next_mulai_kerja || c.tgl_hired, bulkDefaultMonths)) }}
+                                    </div>
+                                    <div class="text-[11px] text-slate-400">{{ bulkDefaultMonths }} Bulan</div>
+                                </td>
+                                <td class="px-3 py-2 text-right font-semibold tabular-nums whitespace-nowrap">
+                                    {{ formatRupiah(c.gaji_pokok) }}
+                                </td>
+                                <td class="px-3 py-2 text-center whitespace-nowrap">
+                                    <span
+                                        v-if="c.renewal_status === 'expired'"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700"
+                                    >
+                                        Lewat {{ Math.abs(c.days_until_expiry) }} hr
+                                    </span>
+                                    <span
+                                        v-else-if="c.renewal_status === 'due_soon'"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800"
+                                    >
+                                        Sisa {{ c.days_until_expiry }} hr
+                                    </span>
+                                    <span
+                                        v-else-if="c.last_kontrak_ke > 0"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-700"
+                                    >
+                                        Aktif ({{ c.days_until_expiry }} hr)
+                                    </span>
+                                    <span v-else class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                                        Kontrak Baru
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr v-if="!bulkFilteredCrews.length">
+                                <td colspan="7" class="px-4 py-8 text-center text-xs text-slate-400">
+                                    Tidak ada crew yang cocok dengan pencarian.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- Live Preview 4 Halaman -->
-        <div v-if="showPreview && selectedCrew" class="bg-slate-200/70 border border-slate-300 rounded-xl p-4 sm:p-6 overflow-x-auto">
+        <div v-if="mode === 'single' && showPreview && selectedCrew" class="bg-slate-200/70 border border-slate-300 rounded-xl p-4 sm:p-6 overflow-x-auto">
             <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-semibold text-slate-700">Preview Dokumen PKWT (4 Halaman A4)</span>
                 <button
@@ -211,7 +465,7 @@
                                 <div class="text-[11px] text-slate-400">{{ h.penempatan }}</div>
                             </td>
                             <td class="px-3 py-2.5 whitespace-nowrap tabular-nums">
-                                <div>{{ formatTanggalPanjang(h.mulai_kerja) }}</div>
+                                <div>{{ formatTanggalPanjang(h.mulai_kerja) }}<span v-if="h.tanggal_selesai"> s/d {{ formatTanggalPanjang(h.tanggal_selesai) }}</span></div>
                                 <div class="text-[11px] text-slate-400">{{ h.jangka_waktu }}</div>
                             </td>
                             <td class="px-3 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap">{{ formatRupiah(h.upah_pokok) }}</td>
@@ -243,7 +497,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Eye, Printer } from 'lucide-vue-next';
+import { AlertTriangle, Eye, Printer } from 'lucide-vue-next';
 import SearchableSelect from '@/components/SearchableSelect.vue';
 import { apiRequest, formatRupiah } from '@/services/api';
 
@@ -279,6 +533,17 @@ function formatTanggalPanjang(iso) {
     return `${day} ${monthName} ${parts[0]}`;
 }
 
+function addMonthsMinusOneDay(iso, months) {
+    if (!iso) return '';
+    const parts = String(iso).slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+    const m = Math.max(1, Number(months || 6));
+    // Target: same day + m months, minus 1 day (e.g. 2026-02-01 + 6 months -> 2026-07-31)
+    const d = new Date(parts[0], parts[1] - 1 + m, parts[2] - 1);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function formatAngkaId(val) {
     return Math.round(Number(val || 0)).toLocaleString('id-ID');
 }
@@ -299,7 +564,11 @@ function normalizeGender(val) {
 
 const crews = ref([]);
 const history = ref([]);
+const mode = ref('single');
 const selectedCrewId = ref(0);
+const bulkSelectedIds = ref([]);
+const bulkSearch = ref('');
+const bulkDefaultMonths = ref(6);
 const historySearch = ref('');
 const showPreview = ref(false);
 const printing = ref(false);
@@ -325,7 +594,7 @@ const form = reactive({
     jabatan: '',
     penempatan: '',
     mulai_kerja: todayIso(),
-    jangka_waktu: '6 Bulan',
+    jangka_waktu_bulan: 6,
     tempat_penerimaan: 'Surabaya',
     upah_pokok: 0,
     hari_kerja: 'Senin s/d Minggu',
@@ -334,19 +603,88 @@ const form = reactive({
 });
 
 const crewOptions = computed(() =>
-    crews.value.map((c) => ({
-        value: c.id,
-        label: `${c.pin || '-'} · ${c.nama}${c.jabatan ? ' (' + c.jabatan + ')' : ''}${!c.is_active ? ' [Nonaktif]' : ''}`,
-    }))
+    crews.value.map((c) => {
+        let tag = '';
+        if (c.renewal_status === 'expired') {
+            tag = ` [⚠ Perlu Kontrak ke-${c.next_kontrak_ke} · Lewat ${Math.abs(c.days_until_expiry)} hr]`;
+        } else if (c.renewal_status === 'due_soon') {
+            tag = ` [⚠ Perlu Kontrak ke-${c.next_kontrak_ke} · Sisa ${c.days_until_expiry} hr]`;
+        } else if (!c.is_active) {
+            tag = ' [Nonaktif]';
+        }
+        return {
+            value: c.id,
+            label: `${c.pin || '-'} · ${c.nama}${c.jabatan ? ' (' + c.jabatan + ')' : ''}${tag}`,
+        };
+    })
+);
+
+const renewalAlerts = computed(() =>
+    crews.value
+        .filter((c) => c.is_active && !c.tgl_resign && (c.renewal_status === 'expired' || c.renewal_status === 'due_soon'))
+        .sort((a, b) => (a.days_until_expiry ?? 9999) - (b.days_until_expiry ?? 9999))
 );
 
 const selectedCrew = computed(() => crews.value.find((c) => c.id === Number(selectedCrewId.value)) || null);
 
-const nomorSurat = computed(() => {
-    const pin = selectedCrew.value?.pin || '00000';
-    const ke = Math.max(1, Number(form.kontrak_ke || 1));
-    return `${pin}-${ke}/HRD/MINERA/PKWT/${printRomanMonth.value}/${printYear.value}`;
+const tanggalSelesaiOtomatis = computed(() => addMonthsMinusOneDay(form.mulai_kerja, form.jangka_waktu_bulan));
+
+const jangkaWaktuLabel = computed(() => {
+    const bln = Math.max(1, Number(form.jangka_waktu_bulan || 6));
+    const selesai = tanggalSelesaiOtomatis.value;
+    return selesai ? `${bln} Bulan (s/d ${formatTanggalPanjang(selesai)})` : `${bln} Bulan`;
 });
+
+function formatNomorSuratFor(pin, ke) {
+    const p = pin || '00000';
+    const k = Math.max(1, Number(ke || 1));
+    return `${p}-${k}/HRD/MINERA/PKWT/${printRomanMonth.value}/${printYear.value}`;
+}
+
+const nomorSurat = computed(() => formatNomorSuratFor(selectedCrew.value?.pin, form.kontrak_ke));
+
+const bulkFilteredCrews = computed(() => {
+    const q = bulkSearch.value.trim().toLowerCase();
+    return crews.value.filter((c) => {
+        if (!c.is_active || c.tgl_resign) return false;
+        if (!q) return true;
+        return (
+            String(c.pin || '').toLowerCase().includes(q) ||
+            String(c.nama || '').toLowerCase().includes(q) ||
+            String(c.jabatan || '').toLowerCase().includes(q) ||
+            String(c.armada_label || '').toLowerCase().includes(q)
+        );
+    });
+});
+
+const allBulkChecked = computed(
+    () => bulkFilteredCrews.value.length > 0 && bulkFilteredCrews.value.every((c) => bulkSelectedIds.value.includes(c.id))
+);
+
+function toggleBulkAll(e) {
+    const visibleIds = bulkFilteredCrews.value.map((c) => c.id);
+    if (e.target.checked) {
+        bulkSelectedIds.value = Array.from(new Set([...bulkSelectedIds.value, ...visibleIds]));
+    } else {
+        bulkSelectedIds.value = bulkSelectedIds.value.filter((id) => !visibleIds.includes(id));
+    }
+}
+
+function toggleBulkCrew(id) {
+    if (bulkSelectedIds.value.includes(id)) {
+        bulkSelectedIds.value = bulkSelectedIds.value.filter((x) => x !== id);
+    } else {
+        bulkSelectedIds.value = [...bulkSelectedIds.value, id];
+    }
+}
+
+function selectAllBulkFiltered() {
+    bulkSelectedIds.value = Array.from(new Set([...bulkSelectedIds.value, ...bulkFilteredCrews.value.map((c) => c.id)]));
+}
+
+function selectRenewalAlertsBulk() {
+    bulkSelectedIds.value = renewalAlerts.value.map((c) => c.id);
+}
 
 const filteredHistory = computed(() => {
     const q = historySearch.value.trim().toLowerCase();
@@ -373,18 +711,32 @@ function onSelectCrew() {
     form.tanggal_surat = todayIso();
     form.jabatan = c.jabatan || '';
     form.penempatan = c.armada_label || 'HO / Surabaya';
-    form.mulai_kerja = c.tgl_hired || todayIso();
+    form.mulai_kerja = c.next_mulai_kerja || c.tgl_hired || todayIso();
+    form.jangka_waktu_bulan = Number(c.last_jangka_waktu_bulan || 6);
     form.upah_pokok = Number(c.gaji_pokok || 0);
     form.cuti_hari = Number(c.jatah_cuti_tipe || 6);
 }
 
+function prepareRenewal(c) {
+    mode.value = 'single';
+    selectedCrewId.value = c.id;
+    onSelectCrew();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function loadHistoryToForm(h) {
+    mode.value = 'single';
     selectedCrewId.value = h.crew_id;
     onSelectCrew();
     form.kontrak_ke = h.kontrak_ke || 1;
     if (h.tanggal_surat) form.tanggal_surat = h.tanggal_surat;
     if (h.mulai_kerja) form.mulai_kerja = h.mulai_kerja;
-    if (h.jangka_waktu) form.jangka_waktu = h.jangka_waktu;
+    if (h.jangka_waktu_bulan) {
+        form.jangka_waktu_bulan = Number(h.jangka_waktu_bulan);
+    } else if (h.jangka_waktu) {
+        const m = String(h.jangka_waktu).match(/\d+/);
+        if (m) form.jangka_waktu_bulan = Number(m[0]);
+    }
     if (h.penempatan) form.penempatan = h.penempatan;
     if (h.jabatan) form.jabatan = h.jabatan;
     if (h.upah_pokok) form.upah_pokok = Number(h.upah_pokok);
@@ -420,21 +772,44 @@ function buildFooterHtml() {
     `;
 }
 
-function buildDocumentPagesHtml() {
-    const ttl = [form.tempat_lahir?.trim(), form.tgl_lahir ? formatTanggalPanjang(form.tgl_lahir) : '']
+function buildDocumentPagesHtml(d = null) {
+    const src = d || {
+        nomor_surat: nomorSurat.value,
+        pihak_pertama_nama: form.pihak_pertama_nama,
+        pihak_pertama_jabatan: form.pihak_pertama_jabatan,
+        pihak_pertama_perusahaan: form.pihak_pertama_perusahaan,
+        pihak_pertama_alamat: form.pihak_pertama_alamat,
+        nama_lengkap: form.nama_lengkap,
+        tempat_lahir: form.tempat_lahir,
+        tgl_lahir: form.tgl_lahir,
+        jenis_kelamin: form.jenis_kelamin,
+        no_ktp: form.no_ktp,
+        tanggal_surat: form.tanggal_surat,
+        jabatan: form.jabatan,
+        penempatan: form.penempatan,
+        mulai_kerja: form.mulai_kerja,
+        jangka_waktu_label: jangkaWaktuLabel.value,
+        tempat_penerimaan: form.tempat_penerimaan,
+        upah_pokok: form.upah_pokok,
+        hari_kerja: form.hari_kerja,
+        jam_kerja: form.jam_kerja,
+        cuti_hari: form.cuti_hari,
+    };
+
+    const ttl = [src.tempat_lahir?.trim(), src.tgl_lahir ? formatTanggalPanjang(src.tgl_lahir) : '']
         .filter(Boolean)
         .join(', ') || '-';
-    const tglSuratPanjang = formatTanggalPanjang(form.tanggal_surat);
-    const mulaiKerjaPanjang = formatTanggalPanjang(form.mulai_kerja);
-    const upahFormatted = formatAngkaId(form.upah_pokok);
-    const cutiHari = Number(form.cuti_hari || 6);
+    const tglSuratPanjang = formatTanggalPanjang(src.tanggal_surat);
+    const mulaiKerjaPanjang = formatTanggalPanjang(src.mulai_kerja);
+    const upahFormatted = formatAngkaId(src.upah_pokok);
+    const cutiHari = Number(src.cuti_hari || 6);
 
     const page1 = `
         <section class="pkwt-page">
             ${buildHeaderHtml()}
             <div class="pkwt-body">
                 <div class="pkwt-doc-title">PERJANJIAN KERJA WAKTU TERTENTU (PKWT)</div>
-                <div class="pkwt-doc-no">Nomor : ${esc(nomorSurat.value)}</div>
+                <div class="pkwt-doc-no">Nomor : ${esc(src.nomor_surat)}</div>
 
                 <p class="pkwt-p">Yang bertanda tangan dibawah ini :</p>
 
@@ -442,13 +817,13 @@ function buildDocumentPagesHtml() {
                     <div class="pkwt-party-num">1.</div>
                     <div class="pkwt-party-content">
                         <table class="pkwt-kv">
-                            <tr><td class="k">Nama</td><td class="c">:</td><td>${esc(form.pihak_pertama_nama)}</td></tr>
-                            <tr><td class="k">Jabatan</td><td class="c">:</td><td>${esc(form.pihak_pertama_jabatan)}</td></tr>
+                            <tr><td class="k">Nama</td><td class="c">:</td><td>${esc(src.pihak_pertama_nama)}</td></tr>
+                            <tr><td class="k">Jabatan</td><td class="c">:</td><td>${esc(src.pihak_pertama_jabatan)}</td></tr>
                         </table>
                         <div class="pkwt-line">Bertindak untuk dan atas nama</div>
                         <table class="pkwt-kv">
-                            <tr><td class="k">Perusahaan</td><td class="c">:</td><td>${esc(form.pihak_pertama_perusahaan)}</td></tr>
-                            <tr><td class="k">Alamat</td><td class="c">:</td><td>${esc(form.pihak_pertama_alamat)}</td></tr>
+                            <tr><td class="k">Perusahaan</td><td class="c">:</td><td>${esc(src.pihak_pertama_perusahaan)}</td></tr>
+                            <tr><td class="k">Alamat</td><td class="c">:</td><td>${esc(src.pihak_pertama_alamat)}</td></tr>
                         </table>
                         <div class="pkwt-line">Disebut dengan <strong><u>Pihak Pertama</u></strong></div>
                     </div>
@@ -458,10 +833,10 @@ function buildDocumentPagesHtml() {
                     <div class="pkwt-party-num">2.</div>
                     <div class="pkwt-party-content">
                         <table class="pkwt-kv">
-                            <tr><td class="k">Nama Lengkap</td><td class="c">:</td><td>${esc(form.nama_lengkap)}</td></tr>
+                            <tr><td class="k">Nama Lengkap</td><td class="c">:</td><td>${esc(src.nama_lengkap)}</td></tr>
                             <tr><td class="k">Tempat/Tgl/Lahir</td><td class="c">:</td><td>${esc(ttl)}</td></tr>
-                            <tr><td class="k">Jenis Kelamin</td><td class="c">:</td><td>${esc(form.jenis_kelamin)}</td></tr>
-                            <tr><td class="k">No. KTP</td><td class="c">:</td><td>${esc(form.no_ktp)}</td></tr>
+                            <tr><td class="k">Jenis Kelamin</td><td class="c">:</td><td>${esc(src.jenis_kelamin)}</td></tr>
+                            <tr><td class="k">No. KTP</td><td class="c">:</td><td>${esc(src.no_ktp)}</td></tr>
                         </table>
                         <div class="pkwt-line">Bertindak untuk dan atas namanya sendiri</div>
                         <div class="pkwt-line">selanjutnya disebut dengan <strong><u>Pihak Kedua</u></strong></div>
@@ -474,14 +849,14 @@ function buildDocumentPagesHtml() {
 
                 <div class="pkwt-pasal">Pasal 1 &ndash; Dasar</div>
                 <p class="pkwt-p">
-                    <strong>Pihak pertama</strong> bersedia menerima dan mempekerjakan <strong>Pihak kedua</strong> sebagai pekerja di ${esc(form.pihak_pertama_perusahaan)} dengan rincian sebagai berikut :
+                    <strong>Pihak pertama</strong> bersedia menerima dan mempekerjakan <strong>Pihak kedua</strong> sebagai pekerja di ${esc(src.pihak_pertama_perusahaan)} dengan rincian sebagai berikut :
                 </p>
                 <table class="pkwt-kv pkwt-kv-wide">
-                    <tr><td class="k">Jabatan</td><td class="c">:</td><td>${esc(form.jabatan)}</td></tr>
-                    <tr><td class="k">Penempatan</td><td class="c">:</td><td>${esc(form.penempatan)}</td></tr>
+                    <tr><td class="k">Jabatan</td><td class="c">:</td><td>${esc(src.jabatan)}</td></tr>
+                    <tr><td class="k">Penempatan</td><td class="c">:</td><td>${esc(src.penempatan)}</td></tr>
                     <tr><td class="k">Mulai kerja</td><td class="c">:</td><td>${esc(mulaiKerjaPanjang)}</td></tr>
-                    <tr><td class="k">Jangka Waktu</td><td class="c">:</td><td>${esc(form.jangka_waktu)}</td></tr>
-                    <tr><td class="k">Tempat penerimaan</td><td class="c">:</td><td>${esc(form.tempat_penerimaan)}</td></tr>
+                    <tr><td class="k">Jangka Waktu</td><td class="c">:</td><td>${esc(src.jangka_waktu_label)}</td></tr>
+                    <tr><td class="k">Tempat penerimaan</td><td class="c">:</td><td>${esc(src.tempat_penerimaan)}</td></tr>
                 </table>
 
                 <div class="pkwt-pasal">Pasal 2 - Kesediaan Pihak Kedua</div>
@@ -519,8 +894,8 @@ function buildDocumentPagesHtml() {
 
                 <div class="pkwt-pasal">Pasal 6 &ndash; Hari Kerja, Jam Kerja dan Libur</div>
                 <p class="pkwt-p">
-                    Hari kerja pihak kedua adalah <strong><u>${esc(form.hari_kerja)}</u></strong><br />
-                    Jam kerja pihak kedua adalah <strong><u>${esc(form.jam_kerja)}</u></strong><br />
+                    Hari kerja pihak kedua adalah <strong><u>${esc(src.hari_kerja)}</u></strong><br />
+                    Jam kerja pihak kedua adalah <strong><u>${esc(src.jam_kerja)}</u></strong><br />
                     Hari minggu dan Tanggal Merah tidak dihitung Lembur.<br />
                     Libur kerja pihak kedua dalam 1 bulan menyesuaikan liburnya Proyek.
                 </p>
@@ -620,18 +995,18 @@ function buildDocumentPagesHtml() {
                     Demikian Perjanjian ini dibuat, dan telah dibaca dengan teliti serta dimengerti oleh kedua belah pihak, dan sanggup untuk melaksanakan ketentuan &ndash; ketentuan sesuai yang tercantum di dalam Perjanjian Kerja ini, tanpa paksaan dari pihak manapun. Perjanjian ini mempunyai kekuatan hukum yang mengikat bagi kedua belah pihak.
                 </p>
 
-                <div class="pkwt-sign-date">${esc(form.tempat_penerimaan)}, ${esc(tglSuratPanjang)}</div>
+                <div class="pkwt-sign-date">${esc(src.tempat_penerimaan)}, ${esc(tglSuratPanjang)}</div>
                 <table class="pkwt-sign-table">
                     <tr>
                         <td class="pkwt-sign-col">
                             <div class="pkwt-sign-role">PIHAK PERUSAHAAN</div>
                             <div class="pkwt-sign-space"></div>
-                            <div class="pkwt-sign-name">${esc(form.pihak_pertama_nama)}</div>
+                            <div class="pkwt-sign-name">${esc(src.pihak_pertama_nama)}</div>
                         </td>
                         <td class="pkwt-sign-col">
                             <div class="pkwt-sign-role">PIHAK PEKERJA</div>
                             <div class="pkwt-sign-space"></div>
-                            <div class="pkwt-sign-name">${esc(form.nama_lengkap)}</div>
+                            <div class="pkwt-sign-name">${esc(src.nama_lengkap)}</div>
                         </td>
                     </tr>
                 </table>
@@ -722,7 +1097,9 @@ async function printKontrak() {
                 nomor_surat: nomorSurat.value,
                 tanggal_surat: form.tanggal_surat || todayIso(),
                 mulai_kerja: form.mulai_kerja || null,
-                jangka_waktu: form.jangka_waktu || '6 Bulan',
+                tanggal_selesai: tanggalSelesaiOtomatis.value || null,
+                jangka_waktu_bulan: Math.max(1, Number(form.jangka_waktu_bulan || 6)),
+                jangka_waktu: jangkaWaktuLabel.value,
                 penempatan: form.penempatan || '-',
                 jabatan: form.jabatan || '-',
                 upah_pokok: Number(form.upah_pokok || 0),
@@ -749,6 +1126,108 @@ async function printKontrak() {
         notice.value = `Surat kontrak ${nomorSurat.value} siap dicetak dan dicatat ke riwayat.`;
     } catch (e) {
         errorMsg.value = e.message || 'Gagal mencatat / mencetak surat kontrak.';
+    } finally {
+        printing.value = false;
+    }
+}
+
+async function printBulkKontrak() {
+    const selected = crews.value.filter((c) => bulkSelectedIds.value.includes(c.id));
+    if (!selected.length) return;
+
+    nowPrint.value = new Date();
+    notice.value = '';
+    errorMsg.value = '';
+    printing.value = true;
+
+    const months = Math.max(1, Number(bulkDefaultMonths.value || 6));
+    const logItems = [];
+    const pagesHtml = [];
+
+    for (const c of selected) {
+        const ke = Math.max(1, Number(c.next_kontrak_ke || 1));
+        const noSurat = formatNomorSuratFor(c.pin, ke);
+        const mulai = c.next_mulai_kerja || c.tgl_hired || todayIso();
+        const selesai = addMonthsMinusOneDay(mulai, months);
+        const jangkaLabel = selesai ? `${months} Bulan (s/d ${formatTanggalPanjang(selesai)})` : `${months} Bulan`;
+
+        logItems.push({
+            crew_id: c.id,
+            kontrak_ke: ke,
+            nomor_surat: noSurat,
+            tanggal_surat: form.tanggal_surat || todayIso(),
+            mulai_kerja: mulai,
+            tanggal_selesai: selesai || null,
+            jangka_waktu_bulan: months,
+            jangka_waktu: jangkaLabel,
+            penempatan: c.armada_label || 'HO / Surabaya',
+            jabatan: c.jabatan || '-',
+            upah_pokok: Number(c.gaji_pokok || 0),
+            tempat_penerimaan: form.tempat_penerimaan || 'Surabaya',
+            pihak_pertama_nama: form.pihak_pertama_nama || 'Hendra',
+            pihak_pertama_jabatan: form.pihak_pertama_jabatan || 'HRGA Manager',
+        });
+
+        pagesHtml.push(
+            buildDocumentPagesHtml({
+                nomor_surat: noSurat,
+                pihak_pertama_nama: form.pihak_pertama_nama || 'Hendra',
+                pihak_pertama_jabatan: form.pihak_pertama_jabatan || 'HRGA Manager',
+                pihak_pertama_perusahaan: form.pihak_pertama_perusahaan,
+                pihak_pertama_alamat: form.pihak_pertama_alamat,
+                nama_lengkap: c.nama || '',
+                tempat_lahir: c.tempat_lahir || '',
+                tgl_lahir: c.tgl_lahir || '',
+                jenis_kelamin: normalizeGender(c.jenis_kelamin),
+                no_ktp: c.nik || '',
+                tanggal_surat: form.tanggal_surat || todayIso(),
+                jabatan: c.jabatan || '-',
+                penempatan: c.armada_label || 'HO / Surabaya',
+                mulai_kerja: mulai,
+                jangka_waktu_label: jangkaLabel,
+                tempat_penerimaan: form.tempat_penerimaan || 'Surabaya',
+                upah_pokok: Number(c.gaji_pokok || 0),
+                hari_kerja: form.hari_kerja,
+                jam_kerja: form.jam_kerja,
+                cuti_hari: Number(c.jatah_cuti_tipe || 6),
+            })
+        );
+    }
+
+    const htmlDoc = `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>PKWT Massal (${selected.length} Crew)</title>
+<style>${PRINT_STYLES}</style>
+</head>
+<body>${pagesHtml.join('')}</body>
+</html>`;
+
+    try {
+        await apiRequest('/api/crews/kontrak/log-bulk', {
+            method: 'POST',
+            body: JSON.stringify({ items: logItems }),
+        });
+
+        const win = window.open('', '_blank', 'width=900,height=1100');
+        if (win) {
+            win.document.open();
+            win.document.write(htmlDoc);
+            win.document.close();
+            setTimeout(() => {
+                win.focus();
+                win.print();
+            }, 400);
+        } else {
+            errorMsg.value = 'Popup browser diblokir. Izinkan popup untuk mencetak surat kontrak.';
+        }
+
+        bulkSelectedIds.value = [];
+        await load();
+        notice.value = `${selected.length} surat kontrak (${selected.length * 4} halaman) berhasil dicatat ke riwayat dan siap dicetak.`;
+    } catch (e) {
+        errorMsg.value = e.message || 'Gagal mencatat / mencetak surat kontrak massal.';
     } finally {
         printing.value = false;
     }

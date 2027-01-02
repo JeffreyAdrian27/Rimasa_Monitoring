@@ -1385,14 +1385,37 @@ class CrewController extends Controller
             ->limit(300)
             ->get();
 
-        $maxKontrakByCrew = [];
+        $latestKontrakByCrew = [];
         $history = [];
         foreach ($logs as $log) {
             $crewId = (int) $log->target_id;
             $val = is_array($log->new_values) ? $log->new_values : [];
             $ke = (int) ($val['kontrak_ke'] ?? 0);
-            if ($crewId > 0 && $ke > ($maxKontrakByCrew[$crewId] ?? 0)) {
-                $maxKontrakByCrew[$crewId] = $ke;
+            if ($crewId > 0) {
+                $existing = $latestKontrakByCrew[$crewId] ?? null;
+                if (! $existing || $ke > ($existing['kontrak_ke'] ?? 0)) {
+                    $mulai = $val['mulai_kerja'] ?? null;
+                    $bulan = isset($val['jangka_waktu_bulan']) ? (int) $val['jangka_waktu_bulan'] : 6;
+                    if ($bulan < 1 && ! empty($val['jangka_waktu']) && preg_match('/\d+/', (string) $val['jangka_waktu'], $m)) {
+                        $bulan = max(1, (int) $m[0]);
+                    }
+                    $selesai = $val['tanggal_selesai'] ?? null;
+                    if (! $selesai && $mulai) {
+                        try {
+                            $selesai = Carbon::parse($mulai)->addMonthsNoOverflow($bulan)->subDay()->toDateString();
+                        } catch (\Throwable) {
+                            $selesai = null;
+                        }
+                    }
+                    $latestKontrakByCrew[$crewId] = [
+                        'kontrak_ke' => $ke ?: 1,
+                        'mulai_kerja' => $mulai,
+                        'tanggal_selesai' => $selesai,
+                        'jangka_waktu_bulan' => $bulan,
+                        'penempatan' => $val['penempatan'] ?? null,
+                        'nomor_surat' => $val['nomor_surat'] ?? null,
+                    ];
+                }
             }
             if (count($history) < 100) {
                 $history[] = [
@@ -1404,7 +1427,9 @@ class CrewController extends Controller
                     'kontrak_ke' => $ke ?: 1,
                     'tanggal_surat' => $val['tanggal_surat'] ?? null,
                     'mulai_kerja' => $val['mulai_kerja'] ?? null,
+                    'tanggal_selesai' => $val['tanggal_selesai'] ?? null,
                     'jangka_waktu' => $val['jangka_waktu'] ?? '6 Bulan',
+                    'jangka_waktu_bulan' => isset($val['jangka_waktu_bulan']) ? (int) $val['jangka_waktu_bulan'] : 6,
                     'penempatan' => $val['penempatan'] ?? '-',
                     'jabatan' => $val['jabatan'] ?? '-',
                     'upah_pokok' => isset($val['upah_pokok']) ? (float) $val['upah_pokok'] : 0,
@@ -1414,6 +1439,7 @@ class CrewController extends Controller
             }
         }
 
+        $today = Carbon::today();
         $crews = Crew::with(['jabatan', 'armada'])
             ->where(function ($q) {
                 $q->where('approval_status', 'approved')
@@ -1422,8 +1448,34 @@ class CrewController extends Controller
             })
             ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
             ->get()
-            ->map(function (Crew $c) use ($maxKontrakByCrew) {
-                $lastKe = (int) ($maxKontrakByCrew[$c->id] ?? 0);
+            ->map(function (Crew $c) use ($latestKontrakByCrew, $today) {
+                $latest = $latestKontrakByCrew[$c->id] ?? null;
+                $lastKe = (int) ($latest['kontrak_ke'] ?? 0);
+                $lastSelesai = $latest['tanggal_selesai'] ?? null;
+                $lastBulan = (int) ($latest['jangka_waktu_bulan'] ?? 6);
+                $nextMulai = $c->tgl_hired?->toDateString() ?? $today->toDateString();
+                $daysUntilExpiry = null;
+                $renewalStatus = 'none'; // none | active | due_soon | expired
+
+                if ($lastSelesai) {
+                    try {
+                        $endDate = Carbon::parse($lastSelesai)->startOfDay();
+                        // Mulai kerja kontrak berikutnya = tepat +1 hari setelah kontrak sebelumnya berakhir
+                        // Contoh: 1 Jan + 6 bln -> selesai 30 Jun -> kontrak ke-2 mulai 1 Jul
+                        $nextMulai = $endDate->copy()->addDay()->toDateString();
+                        $daysUntilExpiry = (int) $today->diffInDays($endDate, false);
+                        if ($daysUntilExpiry < 0) {
+                            $renewalStatus = 'expired';
+                        } elseif ($daysUntilExpiry <= 30) {
+                            $renewalStatus = 'due_soon';
+                        } else {
+                            $renewalStatus = 'active';
+                        }
+                    } catch (\Throwable) {
+                        // ignore invalid date
+                    }
+                }
+
                 $armadaLabel = $c->armada
                     ? trim(($c->armada->nama ?: $c->armada->kode))
                     : 'HO / Surabaya';
@@ -1446,6 +1498,11 @@ class CrewController extends Controller
                     'tgl_resign' => $c->tgl_resign?->toDateString(),
                     'last_kontrak_ke' => $lastKe,
                     'next_kontrak_ke' => $lastKe + 1,
+                    'last_tanggal_selesai' => $lastSelesai,
+                    'last_jangka_waktu_bulan' => $lastBulan,
+                    'next_mulai_kerja' => $nextMulai,
+                    'days_until_expiry' => $daysUntilExpiry,
+                    'renewal_status' => $renewalStatus,
                 ];
             })
             ->values();
@@ -1463,7 +1520,9 @@ class CrewController extends Controller
             'nomor_surat' => ['required', 'string', 'max:120'],
             'tanggal_surat' => ['required', 'date'],
             'mulai_kerja' => ['nullable', 'date'],
-            'jangka_waktu' => ['required', 'string', 'max:60'],
+            'tanggal_selesai' => ['nullable', 'date'],
+            'jangka_waktu_bulan' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'jangka_waktu' => ['required', 'string', 'max:100'],
             'penempatan' => ['required', 'string', 'max:120'],
             'jabatan' => ['required', 'string', 'max:120'],
             'upah_pokok' => ['required', 'numeric', 'min:0'],
@@ -1479,6 +1538,8 @@ class CrewController extends Controller
             'nomor_surat' => trim($data['nomor_surat']),
             'tanggal_surat' => $data['tanggal_surat'],
             'mulai_kerja' => $data['mulai_kerja'] ?? null,
+            'tanggal_selesai' => $data['tanggal_selesai'] ?? null,
+            'jangka_waktu_bulan' => isset($data['jangka_waktu_bulan']) ? (int) $data['jangka_waktu_bulan'] : null,
             'jangka_waktu' => trim($data['jangka_waktu']),
             'penempatan' => trim($data['penempatan']),
             'jabatan' => trim($data['jabatan']),
@@ -1491,6 +1552,61 @@ class CrewController extends Controller
         return response()->json([
             'message' => 'Riwayat cetak surat kontrak berhasil dicatat.',
             'next_kontrak_ke' => ((int) $data['kontrak_ke']) + 1,
+        ]);
+    }
+
+    public function logKontrakPrintBulk(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'items' => ['required', 'array', 'min:1', 'max:200'],
+            'items.*.crew_id' => ['required', 'integer', 'exists:crews,id'],
+            'items.*.kontrak_ke' => ['required', 'integer', 'min:1', 'max:999'],
+            'items.*.nomor_surat' => ['required', 'string', 'max:120'],
+            'items.*.tanggal_surat' => ['required', 'date'],
+            'items.*.mulai_kerja' => ['nullable', 'date'],
+            'items.*.tanggal_selesai' => ['nullable', 'date'],
+            'items.*.jangka_waktu_bulan' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'items.*.jangka_waktu' => ['required', 'string', 'max:100'],
+            'items.*.penempatan' => ['required', 'string', 'max:120'],
+            'items.*.jabatan' => ['required', 'string', 'max:120'],
+            'items.*.upah_pokok' => ['required', 'numeric', 'min:0'],
+            'items.*.tempat_penerimaan' => ['nullable', 'string', 'max:100'],
+            'items.*.pihak_pertama_nama' => ['nullable', 'string', 'max:120'],
+            'items.*.pihak_pertama_jabatan' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $crewIds = collect($payload['items'])->pluck('crew_id')->unique()->all();
+        $crewMap = Crew::whereIn('id', $crewIds)->get()->keyBy('id');
+
+        $count = 0;
+        foreach ($payload['items'] as $item) {
+            $crew = $crewMap->get((int) $item['crew_id']);
+            if (! $crew) {
+                continue;
+            }
+            AuditLog::record('print_surat_kontrak', 'crew', 'Crew', (string) $crew->id, null, [
+                'crew_nama' => $crew->nama,
+                'pin' => $crew->pin,
+                'kontrak_ke' => (int) $item['kontrak_ke'],
+                'nomor_surat' => trim($item['nomor_surat']),
+                'tanggal_surat' => $item['tanggal_surat'],
+                'mulai_kerja' => $item['mulai_kerja'] ?? null,
+                'tanggal_selesai' => $item['tanggal_selesai'] ?? null,
+                'jangka_waktu_bulan' => isset($item['jangka_waktu_bulan']) ? (int) $item['jangka_waktu_bulan'] : null,
+                'jangka_waktu' => trim($item['jangka_waktu']),
+                'penempatan' => trim($item['penempatan']),
+                'jabatan' => trim($item['jabatan']),
+                'upah_pokok' => (float) $item['upah_pokok'],
+                'tempat_penerimaan' => trim((string) ($item['tempat_penerimaan'] ?? 'Surabaya')),
+                'pihak_pertama_nama' => trim((string) ($item['pihak_pertama_nama'] ?? 'Hendra')),
+                'pihak_pertama_jabatan' => trim((string) ($item['pihak_pertama_jabatan'] ?? 'HRGA Manager')),
+            ]);
+            $count++;
+        }
+
+        return response()->json([
+            'message' => "{$count} surat kontrak berhasil dicatat ke riwayat dan siap dicetak.",
+            'count' => $count,
         ]);
     }
 
