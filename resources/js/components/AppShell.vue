@@ -911,6 +911,7 @@ function iconFor(key) {
         dashboard_crew: CalendarRange,
         master_crew: Users,
         acc_crew: UserCheck,
+        surat_kontrak: FileText,
         absensi_harian: CalendarCheck,
         acc_absensi: CheckCircle2,
         delete_absensi: Trash2,

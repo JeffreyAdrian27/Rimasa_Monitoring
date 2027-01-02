@@ -6,6 +6,7 @@ import DashboardPage from '@/pages/DashboardPage.vue';
 import CrewDashboardPage from '@/pages/CrewDashboardPage.vue';
 import CrewPage from '@/pages/CrewPage.vue';
 import CrewAccPage from '@/pages/CrewAccPage.vue';
+import SuratKontrakPage from '@/pages/SuratKontrakPage.vue';
 import ArmadaPosisiPage from '@/pages/ArmadaPosisiPage.vue';
 import AbsensiPage from '@/pages/AbsensiPage.vue';
 import AbsensiAccPage from '@/pages/AbsensiAccPage.vue';
@@ -27,6 +28,7 @@ const routes = [
     { path: '/crew-dashboard', name: 'crew-dashboard', component: CrewDashboardPage, meta: { pageKey: 'dashboard_crew' } },
     { path: '/crew', name: 'crew', component: CrewPage, props: { section: 'crew' }, meta: { pageKey: 'master_crew' } },
     { path: '/crew/acc', name: 'crew-acc', component: CrewAccPage, meta: { pageKey: 'acc_crew', title: 'Acc Crew' } },
+    { path: '/crew/kontrak', name: 'crew-kontrak', component: SuratKontrakPage, meta: { pageKey: 'surat_kontrak', title: 'Surat Kontrak' } },
     { path: '/absensi', name: 'absensi', component: AbsensiPage, meta: { pageKey: 'absensi_harian' } },
     { path: '/absensi/acc', name: 'absensi-acc', component: AbsensiAccPage, meta: { pageKey: 'acc_absensi' } },
     { path: '/absensi/delete', name: 'absensi-delete', component: AbsensiDeletePage, meta: { pageKey: 'delete_absensi', title: 'Delete Absensi' } },

@@ -1377,6 +1377,123 @@ class CrewController extends Controller
         ]);
     }
 
+    public function kontrakIndex(Request $request): JsonResponse
+    {
+        $logs = AuditLog::with('user:id,name')
+            ->where('action', 'print_surat_kontrak')
+            ->orderByDesc('id')
+            ->limit(300)
+            ->get();
+
+        $maxKontrakByCrew = [];
+        $history = [];
+        foreach ($logs as $log) {
+            $crewId = (int) $log->target_id;
+            $val = is_array($log->new_values) ? $log->new_values : [];
+            $ke = (int) ($val['kontrak_ke'] ?? 0);
+            if ($crewId > 0 && $ke > ($maxKontrakByCrew[$crewId] ?? 0)) {
+                $maxKontrakByCrew[$crewId] = $ke;
+            }
+            if (count($history) < 100) {
+                $history[] = [
+                    'id' => $log->id,
+                    'crew_id' => $crewId,
+                    'crew_nama' => $val['crew_nama'] ?? '-',
+                    'pin' => $val['pin'] ?? '-',
+                    'nomor_surat' => $val['nomor_surat'] ?? '-',
+                    'kontrak_ke' => $ke ?: 1,
+                    'tanggal_surat' => $val['tanggal_surat'] ?? null,
+                    'mulai_kerja' => $val['mulai_kerja'] ?? null,
+                    'jangka_waktu' => $val['jangka_waktu'] ?? '6 Bulan',
+                    'penempatan' => $val['penempatan'] ?? '-',
+                    'jabatan' => $val['jabatan'] ?? '-',
+                    'upah_pokok' => isset($val['upah_pokok']) ? (float) $val['upah_pokok'] : 0,
+                    'printed_by' => $log->user?->name ?? '-',
+                    'printed_at' => $log->created_at?->toDateTimeString(),
+                ];
+            }
+        }
+
+        $crews = Crew::with(['jabatan', 'armada'])
+            ->where(function ($q) {
+                $q->where('approval_status', 'approved')
+                    ->orWhereIn('approval_status', ['naik_gaji', 'naik_gaji_acc'])
+                    ->orWhereNull('approval_status');
+            })
+            ->orderByRaw("CASE WHEN pin IS NULL OR pin = '' THEN 1 ELSE 0 END, CAST(pin AS UNSIGNED) ASC, pin ASC, nama ASC")
+            ->get()
+            ->map(function (Crew $c) use ($maxKontrakByCrew) {
+                $lastKe = (int) ($maxKontrakByCrew[$c->id] ?? 0);
+                $armadaLabel = $c->armada
+                    ? trim(($c->armada->nama ?: $c->armada->kode))
+                    : 'HO / Surabaya';
+
+                return [
+                    'id' => $c->id,
+                    'pin' => $c->pin,
+                    'nik' => $c->nik,
+                    'nama' => $c->nama,
+                    'jabatan' => $c->jabatan?->nama ?? '',
+                    'armada_id' => $c->armada_id,
+                    'armada_label' => $armadaLabel,
+                    'tempat_lahir' => $c->tempat_lahir ?? '',
+                    'tgl_lahir' => $c->tgl_lahir?->toDateString() ?? '',
+                    'jenis_kelamin' => $c->jenis_kelamin ?? '',
+                    'tgl_hired' => $c->tgl_hired?->toDateString() ?? '',
+                    'gaji_pokok' => $c->gaji_pokok,
+                    'jatah_cuti_tipe' => (int) ($c->jatah_cuti_tipe ?? 6),
+                    'is_active' => (bool) $c->is_active,
+                    'tgl_resign' => $c->tgl_resign?->toDateString(),
+                    'last_kontrak_ke' => $lastKe,
+                    'next_kontrak_ke' => $lastKe + 1,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'crews' => $crews,
+            'history' => $history,
+        ]);
+    }
+
+    public function logKontrakPrint(Request $request, Crew $crew): JsonResponse
+    {
+        $data = $request->validate([
+            'kontrak_ke' => ['required', 'integer', 'min:1', 'max:999'],
+            'nomor_surat' => ['required', 'string', 'max:120'],
+            'tanggal_surat' => ['required', 'date'],
+            'mulai_kerja' => ['nullable', 'date'],
+            'jangka_waktu' => ['required', 'string', 'max:60'],
+            'penempatan' => ['required', 'string', 'max:120'],
+            'jabatan' => ['required', 'string', 'max:120'],
+            'upah_pokok' => ['required', 'numeric', 'min:0'],
+            'tempat_penerimaan' => ['nullable', 'string', 'max:100'],
+            'pihak_pertama_nama' => ['nullable', 'string', 'max:120'],
+            'pihak_pertama_jabatan' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        AuditLog::record('print_surat_kontrak', 'crew', 'Crew', (string) $crew->id, null, [
+            'crew_nama' => $crew->nama,
+            'pin' => $crew->pin,
+            'kontrak_ke' => (int) $data['kontrak_ke'],
+            'nomor_surat' => trim($data['nomor_surat']),
+            'tanggal_surat' => $data['tanggal_surat'],
+            'mulai_kerja' => $data['mulai_kerja'] ?? null,
+            'jangka_waktu' => trim($data['jangka_waktu']),
+            'penempatan' => trim($data['penempatan']),
+            'jabatan' => trim($data['jabatan']),
+            'upah_pokok' => (float) $data['upah_pokok'],
+            'tempat_penerimaan' => trim((string) ($data['tempat_penerimaan'] ?? 'Surabaya')),
+            'pihak_pertama_nama' => trim((string) ($data['pihak_pertama_nama'] ?? 'Hendra')),
+            'pihak_pertama_jabatan' => trim((string) ($data['pihak_pertama_jabatan'] ?? 'HRGA Manager')),
+        ]);
+
+        return response()->json([
+            'message' => 'Riwayat cetak surat kontrak berhasil dicatat.',
+            'next_kontrak_ke' => ((int) $data['kontrak_ke']) + 1,
+        ]);
+    }
+
     public function crewHistory(Request $request, Crew $crew): JsonResponse
     {
         $canViewSensitive = $request->user()->hasPagePermission('slip_gaji', 'view');
